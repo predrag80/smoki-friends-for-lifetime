@@ -25,6 +25,12 @@
     "test": "npm run test -w @sffl/shared && npm run test -w @sffl/frontend && npm run test -w @sffl/backend"
   },
   "devDependencies": {
-    "concurrently": "^9.2.4"
+    "concurrently": "^9.2.5"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.5",
+      "deepmerge-ts": "^8.0.2"
+    }
   }
 }
