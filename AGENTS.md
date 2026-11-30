@@ -11,7 +11,8 @@ next-devtools-mcp server first so Next.js answers come from official documentati
 ## Product Summary
 The user uploads one face photo, picks a life period (JUČE / DANAS / JEDNOG DANA), one of three
 Smoki territories (Relaxing, Socializing, Sport Cheering) and a scene. The system generates a
-personalized AI photo, then a short AI video from that photo. Completing all three periods unlocks
+personalized AI photo, then a short video edited from the generated scene photos (a montage, not an
+AI video model). Completing all three periods unlocks
 an automatically edited final "Friend for a Lifetime" film.
 
 - Result order is fixed: photo → video → share. Photo and video are separate async jobs.
@@ -32,7 +33,8 @@ an automatically edited final "Friend for a Lifetime" film.
 - AI: provider abstraction in `backend/src/modules/generation/providers/` selected by `AI_PROVIDER`:
   `mock` (default; placeholder image built from the user's photo, no external calls) or `gemini`
   (API key, or Vertex AI with `GEMINI_USE_VERTEX=true` — preferred for production because of
-  zero data retention). Video provider TBD (phase 5).
+  zero data retention). No AI video model (decided 2026-11-30): videos are made by a video editing
+  (montage) tool from the generated AI scene photos.
 - Final film montage: ffmpeg in the worker.
 
 ## Markets And Languages
@@ -163,7 +165,8 @@ an automatically edited final "Friend for a Lifetime" film.
    guardian consent for minors, account deletion, branded home and auth screens. (done)
 4. Photo pipeline — upload to private storage, face check, AI photo job (mock provider), status polling,
    regenerate with limits, account purge, `/story` screen with moment builder. (done)
-5. Video pipeline — video job from approved photo, queue/status, fallback on failure.
+5. Video pipeline — montage job that edits a video from the generated scene photos (no AI video),
+   queue/status, fallback on failure.
 6. "Moja Smoki priča" — film strip with three periods, final montage job.
 7. Sharing + return — export, share links/landing for friends, meaningful reminders.
 8. Admin + analytics — success rate, limits, cost per generation, funnel.
