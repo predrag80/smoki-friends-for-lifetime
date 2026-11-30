@@ -4,6 +4,7 @@ export * from "./domain/account.js";
 export * from "./domain/password.js";
 export * from "./domain/life-periods.js";
 export * from "./domain/scenes.js";
+export * from "./domain/moments.js";
 export * from "./domain/generation.js";
 export * from "./domain/shared-moment.js";
 export * from "./contracts/health.js";
