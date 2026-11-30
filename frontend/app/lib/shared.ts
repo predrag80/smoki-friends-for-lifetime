@@ -25,3 +25,8 @@ export function sharedWhen(messages: Messages, period: LifePeriod, yearsOffset: 
   if (period === "SOMEDAY") return format(sh.whenFuture, { years: yearsOffset });
   return sh.whenToday;
 }
+
+/** First letter of a name for an avatar, or "?" when the name is unknown. */
+export function initial(name: string | null | undefined): string {
+  return name?.trim().slice(0, 1).toUpperCase() || "?";
+}

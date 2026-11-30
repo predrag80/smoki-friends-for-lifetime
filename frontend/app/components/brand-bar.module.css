@@ -1,31 +1,32 @@
 .bar {
+  background: var(--cream);
+  border-bottom: 1px solid var(--line);
+}
+
+.inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
   max-width: var(--content-width);
+  min-height: 64px;
   margin: 0 auto;
-  padding: 1.25rem var(--page-gutter);
+  padding: 0.5rem var(--page-gutter);
 }
 
-.wordmark {
-  display: flex;
-  flex-direction: column;
-  text-decoration: none;
-  line-height: 1;
+.logo {
+  display: block;
+  width: 96px;
 }
 
-.smoki {
-  font-family: var(--font-display);
+.logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tagline {
+  font-size: 0.75rem;
   font-weight: 700;
-  font-size: 2rem;
-  color: var(--yellow);
-  letter-spacing: 0.01em;
-}
-
-.product {
-  margin-top: 0.2rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--white);
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
 }

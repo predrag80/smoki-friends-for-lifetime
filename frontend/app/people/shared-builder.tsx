@@ -3,23 +3,24 @@
 import {
   getPeriodAgeRange,
   lifePeriods,
-  territories,
+  momentSceneOptions,
   type CreateSharedMomentRequest,
   type LifePeriod,
-  type Territory
+  type SmokiMoment
 } from "@sffl/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useMessages } from "../components/messages-provider";
-import ui from "../components/ui.module.css";
+import { MomentPicker } from "../components/moment-picker";
+import screen from "../components/screen.module.css";
 import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage } from "../lib/messages";
-import styles from "./story.module.css";
+import { seededRandom } from "../lib/random";
+import { storyQueryKey, type SceneOption } from "../lib/story";
+import styles from "./people.module.css";
 
-type SceneOption = { id: string; territory: Territory; title: string; description: string };
-
-/** Dialog for picking the period and scene of the shared moment (everyone moved by the same number of years). */
+/** Sheet for the shared moment: period, Smoki moment and the proposed scene (everyone moved by the same years). */
 export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onClose: () => void }) {
   const { locale, messages } = useMessages();
   const s = messages.story;
@@ -29,8 +30,9 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
   const queryClient = useQueryClient();
   const periods = lifePeriods.filter((item) => getPeriodAgeRange(item, currentAge) !== null);
   const [period, setPeriod] = useState<LifePeriod>("TODAY");
-  const [territory, setTerritory] = useState<Territory>("SOCIALIZING");
-  const [sceneId, setSceneId] = useState<string | null>(null);
+  const [moment, setMoment] = useState<SmokiMoment | null>(null);
+  const [choice, setChoice] = useState(0);
+  const [seed] = useState(() => Math.random());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,15 +45,18 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
   const scenes = useQuery({
     queryKey: ["scenes", period, currentAge, locale],
     queryFn: () => apiFetch<{ scenes: SceneOption[] }>(`/scenes?period=${period}&currentAge=${currentAge}&locale=${locale}`),
-    staleTime: 60 * 1000
+    staleTime: 5 * 60 * 1000
   });
-  const territoryScenes = (scenes.data?.scenes ?? []).filter((scene) => scene.territory === territory);
-  const selectedScene = territoryScenes.find((scene) => scene.id === sceneId) ?? null;
+  const options = moment
+    ? momentSceneOptions(moment, period, (scenes.data?.scenes ?? []).map((scene) => scene.id), seededRandom(seed))
+    : [];
+  const sceneId = options.length ? options[choice % options.length] : null;
+  const scene = scenes.data?.scenes.find((item) => item.id === sceneId) ?? null;
 
   const submit = useMutation({
     mutationFn: (body: CreateSharedMomentRequest) => apiFetch("/shared", { method: "POST", body }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["story"] });
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
       onClose();
     },
     onError: (failure) => setError(errorCode(failure))
@@ -60,8 +65,8 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (!selectedScene) return setError("SCENE_NOT_AVAILABLE");
-    submit.mutate({ period, sceneId: selectedScene.id });
+    if (!scene) return setError("SCENE_NOT_AVAILABLE");
+    submit.mutate({ period, sceneId: scene.id });
   }
 
   return (
@@ -76,10 +81,10 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
           </button>
         </div>
 
-        <form className={ui.form} onSubmit={onSubmit}>
-          <fieldset className={ui.fieldset}>
-            <legend className={ui.label}>{sh.periodLabel}</legend>
-            <div className={styles.territories}>
+        <form className={screen.stack} onSubmit={onSubmit}>
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.legend}>{sh.periodLabel}</legend>
+            <div className={styles.choices}>
               {periods.map((item) => (
                 <label key={item} className={item === period ? `${styles.choice} ${styles.choiceActive}` : styles.choice}>
                   <input
@@ -89,64 +94,55 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
                     checked={item === period}
                     onChange={() => {
                       setPeriod(item);
-                      setSceneId(null);
+                      setChoice(0);
                     }}
                   />
                   {s.periods[item]}
                 </label>
               ))}
             </div>
-            <p className={ui.hint}>{sh.periodHints[period]}</p>
+            <p className={screen.mini}>{sh.periodHints[period]}</p>
           </fieldset>
 
-          <fieldset className={ui.fieldset}>
-            <legend className={ui.label}>{s.territoryLabel}</legend>
-            <div className={styles.territories}>
-              {territories.map((item) => (
-                <label key={item} className={item === territory ? `${styles.choice} ${styles.choiceActive}` : styles.choice}>
-                  <input
-                    type="radio"
-                    name="territory"
-                    value={item}
-                    checked={item === territory}
-                    onChange={() => setTerritory(item)}
-                  />
-                  {s.territories[item]}
-                </label>
-              ))}
-            </div>
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.legend}>{sh.momentLabel}</legend>
+            <MomentPicker
+              value={moment}
+              onChange={(next) => {
+                setMoment(next);
+                setChoice(0);
+              }}
+            />
           </fieldset>
 
-          <fieldset className={ui.fieldset}>
-            <legend className={ui.label}>{s.sceneLabel}</legend>
-            {scenes.isPending ? <p className={ui.hint}>{s.scenesLoading}</p> : null}
-            {scenes.isError ? <p className={ui.error}>{errorMessage(messages, errorCode(scenes.error))}</p> : null}
-            {scenes.data && territoryScenes.length === 0 ? <p className={ui.hint}>{s.noScenes}</p> : null}
-            <div className={styles.scenes}>
-              {territoryScenes.map((scene) => (
-                <label key={scene.id} className={scene.id === sceneId ? `${styles.scene} ${styles.choiceActive}` : styles.scene}>
-                  <input
-                    type="radio"
-                    name="scene"
-                    value={scene.id}
-                    checked={scene.id === sceneId}
-                    onChange={() => setSceneId(scene.id)}
-                  />
-                  <span className={styles.sceneTitle}>{scene.title}</span>
-                  <span className={styles.sceneText}>{scene.description}</span>
-                </label>
-              ))}
+          {moment ? (
+            <div className={styles.proposal} aria-live="polite">
+              {scenes.isPending ? <p className={screen.mini}>{s.scenesLoading}</p> : null}
+              {scenes.isError ? <p className={screen.error}>{errorMessage(messages, errorCode(scenes.error))}</p> : null}
+              {scenes.data && !scene ? <p className={screen.mini}>{sh.noScene}</p> : null}
+              {scene ? (
+                <>
+                  <span className={screen.eyebrow}>{sh.sceneLabel}</span>
+                  <strong>{scene.title}</strong>
+                  <p className={screen.mini}>{scene.description}</p>
+                  {options.length > 1 ? (
+                    <button type="button" className={styles.linkButton} onClick={() => setChoice((value) => value + 1)}>
+                      {sh.swap}
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
             </div>
-          </fieldset>
+          ) : null}
 
           {error ? (
-            <p className={ui.error} role="alert">
+            <p className={screen.error} role="alert">
               {errorMessage(messages, error)}
             </p>
           ) : null}
 
-          <button className={ui.primary} type="submit" disabled={submit.isPending || !selectedScene}>
-            {submit.isPending ? s.submitting : sh.confirm}
+          <button className={screen.primary} type="submit" disabled={submit.isPending || !scene}>
+            {submit.isPending ? s.generating : sh.confirm}
           </button>
         </form>
       </div>

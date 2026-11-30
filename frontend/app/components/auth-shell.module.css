@@ -1,34 +1,40 @@
 .page {
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--red);
+  background: var(--cream);
 }
 
 .main {
   display: flex;
   justify-content: center;
-  padding: 1rem var(--page-gutter) 4rem;
+  padding: 1.5rem var(--page-gutter) 4rem;
 }
 
 .card {
   width: 100%;
   max-width: 30rem;
-  padding: clamp(1.5rem, 5vw, 2.5rem);
-  background: var(--paper);
-  border-radius: 20px;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 24px;
 }
 
 .wide {
   max-width: 42rem;
 }
 
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--red);
+}
+
 .title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(2rem, 6vw, 2.5rem);
-  line-height: 1.05;
-  color: var(--red-deep);
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.875rem, 6vw, 2.375rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
 .subtitle {
@@ -38,17 +44,4 @@
 
 .body {
   margin-top: 1.5rem;
-}
-
-.action {
-  padding: 0.5rem 1rem;
-  font-weight: 700;
-  color: var(--white);
-  text-decoration: none;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  border-radius: 999px;
-}
-
-.action:hover {
-  border-color: var(--white);
 }

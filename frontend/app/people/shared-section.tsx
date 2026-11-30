@@ -2,17 +2,19 @@
 
 import type { IncomingInvite, SharedMomentDto, SharedSection as SharedSectionData } from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Mail, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { useMessages } from "../components/messages-provider";
+import screen from "../components/screen.module.css";
 import { TextField } from "../components/text-field";
-import ui from "../components/ui.module.css";
 import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage, format } from "../lib/messages";
-import { formatShortDateTime, parseInviteTarget, sharedWhen } from "../lib/shared";
+import { formatShortDateTime, initial, parseInviteTarget, sharedWhen } from "../lib/shared";
+import { storyQueryKey } from "../lib/story";
 import { SharedBuilder } from "./shared-builder";
-import styles from "./story.module.css";
+import styles from "./people.module.css";
 
 /** Runs an action against the API, refreshes the story and keeps the last error code. */
 function useStoryAction<T = void>(run: (input: T) => Promise<unknown>) {
@@ -21,7 +23,7 @@ function useStoryAction<T = void>(run: (input: T) => Promise<unknown>) {
   const mutation = useMutation({
     mutationFn: run,
     onMutate: () => setError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["story"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: storyQueryKey }),
     onError: (failure) => setError(errorCode(failure))
   });
   return { ...mutation, error };
@@ -33,7 +35,7 @@ function ConfirmAction(props: { label: string; confirmLabel: string; text: strin
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
-      <button className={ui.ghost} type="button" onClick={() => setAsking(true)}>
+      <button className={screen.textButton} type="button" onClick={() => setAsking(true)}>
         {props.label}
       </button>
     );
@@ -41,14 +43,12 @@ function ConfirmAction(props: { label: string; confirmLabel: string; text: strin
   return (
     <div className={styles.confirmBox}>
       <p>{props.text}</p>
-      <div className={styles.actions}>
-        <button className={ui.danger} type="button" disabled={props.pending} onClick={props.onConfirm}>
-          {props.confirmLabel}
-        </button>
-        <button className={ui.ghost} type="button" onClick={() => setAsking(false)}>
-          {messages.shared.cancel}
-        </button>
-      </div>
+      <button className={styles.danger} type="button" disabled={props.pending} onClick={props.onConfirm}>
+        {props.confirmLabel}
+      </button>
+      <button className={screen.textButton} type="button" onClick={() => setAsking(false)}>
+        {messages.shared.cancel}
+      </button>
     </div>
   );
 }
@@ -62,27 +62,21 @@ function SharedPhoto({ moment }: { moment: SharedMomentDto }) {
   const sh = messages.shared;
   const showProgress = moment.isOwner && moment.pending;
   return (
-    <div className={styles.sharedPhoto}>
+    <div className={styles.photo}>
       {moment.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
-        <img className={styles.momentImage} src={moment.photoUrl} alt={format(sh.photoAlt, { scene: moment.scene.title })} />
+        <img src={moment.photoUrl} alt={format(sh.photoAlt, { scene: moment.scene.title })} />
       ) : null}
       {showProgress ? (
-        <div className={styles.sharedOverlay} role="status">
-          <span className={styles.pulse} aria-hidden="true" />
+        <div className={styles.overlay} role="status">
+          <span className={screen.spinner} aria-hidden="true" />
           <p>{sh.pending}</p>
-          <p className={styles.frameNote}>{sh.pendingHint}</p>
+          <p className={screen.mini}>{sh.pendingHint}</p>
         </div>
       ) : null}
       {!showProgress && !moment.photoUrl ? (
-        <div className={styles.sharedOverlay}>
-          <p>
-            {moment.isOwner
-              ? moment.error
-                ? errorMessage(messages, moment.error)
-                : sh.waiting
-              : sh.friendComing}
-          </p>
+        <div className={styles.overlay}>
+          <p>{moment.isOwner ? (moment.error ? errorMessage(messages, moment.error) : sh.waiting) : sh.friendComing}</p>
         </div>
       ) : null}
     </div>
@@ -93,8 +87,8 @@ function SceneHeading({ moment }: { moment: SharedMomentDto }) {
   const { messages } = useMessages();
   return (
     <div>
-      <h3 className={styles.sharedScene}>{moment.scene.title}</h3>
-      <p className={ui.hint}>
+      <h3 className={styles.scene}>{moment.scene.title}</h3>
+      <p className={screen.mini}>
         {messages.story.periods[moment.period]} · {sharedWhen(messages, moment.period, moment.yearsOffset)}
       </p>
     </div>
@@ -106,10 +100,13 @@ function People({ moment }: { moment: SharedMomentDto }) {
   const sh = messages.shared;
   return (
     <div>
-      <p className={ui.label}>{sh.people}</p>
+      <p className={styles.label}>{sh.people}</p>
       <ul className={styles.people}>
         {moment.participants.map((person, index) => (
           <li key={`${person.name}-${index}`}>
+            <span className={person.isMe ? `${styles.avatar} ${styles.avatarSelf}` : styles.avatar} aria-hidden="true">
+              {initial(person.name)}
+            </span>
             {person.name}
             {person.role === "OWNER" ? ` · ${sh.owner}` : ""}
             {person.isMe ? ` (${sh.me})` : ""}
@@ -145,7 +142,7 @@ function InviteForm() {
   }
 
   return (
-    <form className={ui.stack} onSubmit={onSubmit} noValidate>
+    <form className={screen.stack} onSubmit={onSubmit} noValidate>
       <TextField
         label={sh.inviteLabel}
         value={value}
@@ -157,12 +154,11 @@ function InviteForm() {
         error={fieldError ?? send.error ?? undefined}
         maxLength={254}
       />
-      {sent ? <p className={ui.hint}>{sh.inviteSent}</p> : null}
-      <div>
-        <button className={ui.primary} type="submit" disabled={send.isPending}>
-          {send.isPending ? sh.inviteSending : sh.inviteSend}
-        </button>
-      </div>
+      {sent ? <p className={screen.mini}>{sh.inviteSent}</p> : null}
+      <button className={screen.primary} type="submit" disabled={send.isPending}>
+        <UserPlus aria-hidden="true" />
+        {send.isPending ? sh.inviteSending : sh.inviteSend}
+      </button>
     </form>
   );
 }
@@ -177,40 +173,45 @@ function MyMoment({ moment }: { moment: SharedMomentDto }) {
   const error = cancel.error ?? regenerate.error ?? remove.error;
 
   return (
-    <article className={styles.sharedCard}>
+    <article className={styles.momentCard}>
       <SharedPhoto moment={moment} />
-      <div className={styles.sharedBody}>
+      <div className={styles.momentBody}>
         <SceneHeading moment={moment} />
         <People moment={moment} />
 
         {friends > 0 && !moment.pending ? (
           moment.generationsLeft > 0 ? (
-            <div>
-              <button className={ui.secondary} type="button" disabled={regenerate.isPending} onClick={() => regenerate.mutate()}>
-                {sh.regenerate} ({format(sh.left, { count: moment.generationsLeft })})
-              </button>
-            </div>
+            <button className={screen.secondary} type="button" disabled={regenerate.isPending} onClick={() => regenerate.mutate()}>
+              {sh.regenerate} ({format(sh.left, { count: moment.generationsLeft })})
+            </button>
           ) : (
-            <p className={ui.hint}>{messages.story.limitReached}</p>
+            <p className={screen.mini}>{messages.story.limitReached}</p>
           )
         ) : null}
 
         {moment.invites.length > 0 ? (
           <div>
-            <p className={ui.label}>{sh.invitesTitle}</p>
-            <ul className={styles.inviteList}>
+            <p className={styles.label}>{sh.invitesTitle}</p>
+            <ul className={styles.invites}>
               {moment.invites.map((invite) => (
                 <li key={invite.id}>
-                  <span>
-                    {invite.label} ·{" "}
-                    {invite.status === "EXPIRED"
-                      ? sh.inviteExpired
-                      : format(sh.inviteExpires, { date: formatShortDateTime(invite.expiresAt) })}
+                  <span className={styles.avatar} aria-hidden="true">
+                    <Mail />
+                  </span>
+                  <span className={styles.inviteText}>
+                    <strong>{invite.label}</strong>
+                    <span className={screen.mini}>
+                      {invite.status === "EXPIRED"
+                        ? sh.inviteExpired
+                        : format(sh.inviteExpires, { date: formatShortDateTime(invite.expiresAt) })}
+                    </span>
                     {invite.problem ? (
-                      <span className={ui.fieldError}> · {sh.inviteProblems[invite.problem] ?? errorMessage(messages, invite.problem)}</span>
+                      <span className={styles.problem}>
+                        {sh.inviteProblems[invite.problem] ?? errorMessage(messages, invite.problem)}
+                      </span>
                     ) : null}
                   </span>
-                  <button className={ui.ghost} type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(invite.id)}>
+                  <button className={styles.linkButton} type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(invite.id)}>
                     {sh.cancelInvite}
                   </button>
                 </li>
@@ -221,15 +222,15 @@ function MyMoment({ moment }: { moment: SharedMomentDto }) {
 
         {moment.slotsLeft > 0 ? (
           <>
-            <p className={ui.hint}>{format(sh.slotsLeft, { count: moment.slotsLeft })}</p>
+            <p className={screen.mini}>{format(sh.slotsLeft, { count: moment.slotsLeft })}</p>
             <InviteForm />
           </>
         ) : (
-          <p className={ui.hint}>{sh.full}</p>
+          <p className={screen.mini}>{sh.full}</p>
         )}
 
         {error ? (
-          <p className={ui.error} role="alert">
+          <p className={screen.error} role="alert">
             {errorMessage(messages, error)}
           </p>
         ) : null}
@@ -251,13 +252,13 @@ function JoinedMoment({ moment }: { moment: SharedMomentDto }) {
   const sh = messages.shared;
   const leave = useStoryAction(() => apiFetch(`/shared/${moment.id}/leave`, { method: "POST" }));
   return (
-    <article className={styles.sharedCard}>
+    <article className={styles.momentCard}>
       <SharedPhoto moment={moment} />
-      <div className={styles.sharedBody}>
+      <div className={styles.momentBody}>
         <SceneHeading moment={moment} />
-        <p className={ui.hint}>{format(sh.by, { name: moment.owner ?? "" })}</p>
+        <p className={screen.mini}>{format(sh.by, { name: moment.owner ?? "" })}</p>
         <People moment={moment} />
-        {leave.error ? <p className={ui.error}>{errorMessage(messages, leave.error)}</p> : null}
+        {leave.error ? <p className={screen.error}>{errorMessage(messages, leave.error)}</p> : null}
         <ConfirmAction
           label={sh.leave}
           confirmLabel={sh.leaveConfirm}
@@ -277,21 +278,23 @@ function IncomingInvites({ invites }: { invites: IncomingInvite[] }) {
     apiFetch(`/shared/invites/${id}/${action}`, { method: "POST" })
   );
   return (
-    <section className={styles.card} aria-label={sh.incomingTitle}>
-      <h3 className={styles.sectionTitle}>{sh.incomingTitle}</h3>
-      <ul className={styles.inviteList}>
+    <section className={screen.section} aria-labelledby="incoming-title">
+      <h2 id="incoming-title" className={screen.sectionTitle}>
+        {sh.incomingTitle}
+      </h2>
+      <ul className={styles.incoming}>
         {invites.map((invite) => (
-          <li key={invite.id}>
-            <span>
+          <li key={invite.id} className={screen.card}>
+            <p>
               {format(sh.incomingText, {
                 from: invite.from,
                 scene: invite.sceneTitle,
                 when: sharedWhen(messages, invite.period, invite.yearsOffset)
               })}
-            </span>
-            <span className={styles.actions}>
+            </p>
+            <div className={screen.two}>
               <button
-                className={ui.primary}
+                className={screen.primary}
                 type="button"
                 disabled={respond.isPending}
                 onClick={() => respond.mutate({ id: invite.id, action: "accept" })}
@@ -299,19 +302,19 @@ function IncomingInvites({ invites }: { invites: IncomingInvite[] }) {
                 {sh.accept}
               </button>
               <button
-                className={ui.ghost}
+                className={screen.secondary}
                 type="button"
                 disabled={respond.isPending}
                 onClick={() => respond.mutate({ id: invite.id, action: "decline" })}
               >
                 {sh.decline}
               </button>
-            </span>
+            </div>
           </li>
         ))}
       </ul>
       {respond.error ? (
-        <p className={ui.error} role="alert">
+        <p className={screen.error} role="alert">
           {errorMessage(messages, respond.error)}
         </p>
       ) : null}
@@ -326,51 +329,52 @@ export function SharedSection({ shared, currentAge }: { shared: SharedSectionDat
   const [building, setBuilding] = useState(false);
 
   return (
-    <section className={styles.shared} aria-labelledby="shared-title">
-      <header className={styles.header}>
-        <h2 id="shared-title" className={styles.sharedTitle}>
-          {sh.title}
-        </h2>
-        <p className={styles.subtitle}>{sh.intro}</p>
-      </header>
-
+    <>
       {shared.incoming.length > 0 ? <IncomingInvites invites={shared.incoming} /> : null}
 
-      {!shared.mine && !shared.unlocked ? (
-        <section className={styles.card}>
-          <p>{sh.locked}</p>
-        </section>
-      ) : null}
+      <section className={screen.section} aria-labelledby="shared-title">
+        <h2 id="shared-title" className={screen.sectionTitle}>
+          {sh.title}
+        </h2>
+        <p className={screen.description}>{sh.intro}</p>
 
-      {!shared.mine && shared.unlocked && !shared.username ? (
-        <section className={styles.card}>
-          <p>{sh.needUsername}</p>
-          <Link className={ui.primary} href="/account">
-            {sh.needUsernameCta}
-          </Link>
-        </section>
-      ) : null}
+        <div className={styles.sharedBody}>
+          {!shared.mine && !shared.unlocked ? <p className={screen.note}>{sh.locked}</p> : null}
 
-      {!shared.mine && shared.unlocked && shared.username ? (
-        <section className={styles.card}>
-          <button className={ui.primary} type="button" onClick={() => setBuilding(true)}>
-            {sh.start}
-          </button>
-        </section>
-      ) : null}
+          {!shared.mine && shared.unlocked && !shared.username ? (
+            <div className={screen.stack}>
+              <p className={screen.note}>{sh.needUsername}</p>
+              <Link className={screen.primary} href="/account">
+                {sh.needUsernameCta}
+              </Link>
+            </div>
+          ) : null}
 
-      {shared.mine ? <MyMoment moment={shared.mine} /> : null}
+          {!shared.mine && shared.unlocked && shared.username ? (
+            <button className={screen.primary} type="button" onClick={() => setBuilding(true)}>
+              <UserPlus aria-hidden="true" />
+              {sh.start}
+            </button>
+          ) : null}
+
+          {shared.mine ? <MyMoment moment={shared.mine} /> : null}
+        </div>
+      </section>
 
       {shared.joined.length > 0 ? (
-        <>
-          <h3 className={styles.sharedSubtitle}>{sh.joinedTitle}</h3>
-          {shared.joined.map((moment) => (
-            <JoinedMoment key={moment.id} moment={moment} />
-          ))}
-        </>
+        <section className={screen.section} aria-labelledby="joined-title">
+          <h2 id="joined-title" className={screen.sectionTitle}>
+            {sh.joinedTitle}
+          </h2>
+          <div className={screen.stack}>
+            {shared.joined.map((moment) => (
+              <JoinedMoment key={moment.id} moment={moment} />
+            ))}
+          </div>
+        </section>
       ) : null}
 
       {building ? <SharedBuilder currentAge={currentAge} onClose={() => setBuilding(false)} /> : null}
-    </section>
+    </>
   );
 }

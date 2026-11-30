@@ -1,5 +1,10 @@
-import { StoryView } from "./story-view";
+import { AppShell } from "../components/app-shell";
+import { StoryHome } from "./story-home";
 
 export default function StoryPage() {
-  return <StoryView />;
+  return (
+    <AppShell>
+      <StoryHome />
+    </AppShell>
+  );
 }

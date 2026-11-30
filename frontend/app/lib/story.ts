@@ -1,0 +1,91 @@
+"use client";
+
+import {
+  getPeriodAgeRange,
+  lifePeriods,
+  type LifePeriod,
+  type MomentDto,
+  type StoryResponse,
+  type Territory
+} from "@sffl/shared";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import { useMessages } from "../components/messages-provider";
+import { apiFetch, ApiError } from "./api";
+
+export type SceneOption = { id: string; territory: Territory; title: string; description: string };
+
+/** True while any solo or shared photo is being generated (the story is polled until it finishes). */
+export function isGenerating(data: StoryResponse | undefined): boolean {
+  if (!data) return false;
+  const shared = [data.shared.mine, ...data.shared.joined];
+  return data.moments.some((moment) => moment.pending) || shared.some((moment) => moment?.pending);
+}
+
+export const storyQueryKey = ["story"] as const;
+
+export function fetchStory(): Promise<StoryResponse> {
+  return apiFetch<StoryResponse>("/story");
+}
+
+/** GET /story for the signed-in user; sends a signed-out visitor to the login page and back. */
+export function useStory() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const story = useQuery({
+    queryKey: storyQueryKey,
+    queryFn: fetchStory,
+    retry: false,
+    refetchInterval: (query) => (isGenerating(query.state.data) ? 3000 : false)
+  });
+
+  useEffect(() => {
+    if (story.error instanceof ApiError && story.error.status === 401) {
+      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+    }
+  }, [story.error, router, pathname]);
+
+  return story;
+}
+
+export function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Scenes the user can get in each period (GET /scenes), or null for a period that is not possible at this age.
+ * `loading` stays true until every possible period has answered.
+ */
+export function useAvailableScenes(currentAge: number | undefined) {
+  const { locale } = useMessages();
+  const periods = lifePeriods.filter((period) => currentAge !== undefined && getPeriodAgeRange(period, currentAge));
+  const results = useQueries({
+    queries: periods.map((period) => ({
+      queryKey: ["scenes", period, currentAge, locale],
+      queryFn: () => apiFetch<{ scenes: SceneOption[] }>(`/scenes?period=${period}&currentAge=${currentAge}&locale=${locale}`),
+      staleTime: 5 * 60 * 1000
+    }))
+  });
+
+  const scenes = {} as Record<LifePeriod, SceneOption[] | null>;
+  for (const period of lifePeriods) {
+    const index = periods.indexOf(period);
+    scenes[period] = index === -1 ? null : (results[index]?.data?.scenes ?? []);
+  }
+  return {
+    scenes,
+    loading: currentAge === undefined || results.some((result) => result.isPending),
+    error: results.find((result) => result.error)?.error ?? null
+  };
+}
+
+export function momentFor(data: StoryResponse | undefined, period: LifePeriod): MomentDto | null {
+  return data?.moments.find((moment) => moment.period === period) ?? null;
+}
+
+/** URL slug of a period: /story/frame/yesterday. */
+export function periodSlug(period: LifePeriod): string {
+  return period.toLowerCase();
+}
