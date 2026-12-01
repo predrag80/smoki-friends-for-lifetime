@@ -1,7 +1,7 @@
 # Backend image for the API and the worker (build context: repository root).
 FROM node:22-alpine
-# openssl for Prisma; fonts for text in generated placeholder images (mock provider)
-RUN apk add --no-cache openssl fontconfig font-dejavu
+# openssl for Prisma; fonts for text in generated placeholder images (mock provider); ffmpeg for the film montage
+RUN apk add --no-cache openssl fontconfig font-dejavu ffmpeg
 WORKDIR /app
 
 COPY package.json package-lock.json ./

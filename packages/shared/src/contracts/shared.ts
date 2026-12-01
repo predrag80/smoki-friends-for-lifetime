@@ -4,6 +4,7 @@ import { normalizeUsername, USERNAME_MAX_LENGTH } from "../domain/shared-moment.
 import { lifePeriods } from "../domain/life-periods.js";
 import { territories } from "../domain/scenes.js";
 import { emailSchema } from "./auth.js";
+import { filmDtoSchema } from "./films.js";
 
 /** Trimmed, lowercased, without "@"; rules are checked with checkUsername (422 USERNAME_INVALID). */
 export const usernameSchema = z.string().max(USERNAME_MAX_LENGTH + 5).transform(normalizeUsername);
@@ -89,7 +90,9 @@ export const sharedMomentDtoSchema = z.object({
   /** Only for the owner. */
   invites: z.array(sharedInviteSchema),
   slotsLeft: z.number(),
-  generationsLeft: z.number()
+  generationsLeft: z.number(),
+  /** Group film of the photo (phase 5); visible to everyone on the photo. */
+  film: filmDtoSchema.nullable()
 });
 export type SharedMomentDto = z.infer<typeof sharedMomentDtoSchema>;
 

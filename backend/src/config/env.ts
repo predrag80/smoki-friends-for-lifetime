@@ -113,6 +113,12 @@ const envSchema = z.object({
    * made once more in the same job, without using the user's limit. One extra AI check call per photo.
    */
   PHOTO_QA_CHECK: booleanFromEnv(true),
+  /** ffmpeg binary for the film montage (phase 5); installed in the backend image. */
+  FFMPEG_PATH: z.string().default("ffmpeg"),
+  /** Optional licensed music for the films (relative paths start in the backend folder); silent until set. */
+  FILM_MUSIC_FILE: optionalString,
+  /** Master films a user may start per rolling 24 h (deleted ones still count). */
+  MASTER_FILMS_PER_DAY: z.coerce.number().int().positive().default(5),
   /** Comma-separated accounts allowed to use AI (empty = everyone). For the public dev server. */
   AI_ALLOWED_EMAILS: z.string().optional(),
   /** Photo generations per rolling 24 h for the whole server (0 = no cap). */

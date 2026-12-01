@@ -73,6 +73,7 @@ enum MediaKind {
   SOURCE_PHOTO
   GENERATED_PHOTO
   GENERATED_VIDEO
+  /// Rendered film video (story, group or master film).
   FINAL_FILM
   /// Step 1 of a past moment: neutral portrait of the person at the target age, reused for every scene of that age.
   AGED_PORTRAIT
@@ -88,10 +89,14 @@ enum MomentStatus {
 
 enum GenerationJobType {
   PHOTO
+  /// Unused (v1 plan of one video per moment).
   VIDEO
+  /// Unused (v1 automatic final film); films use FILM.
   FINAL_FILM
   /// Shared moment: one photo with the owner and the friends who accepted.
   SHARED_PHOTO
+  /// Montage of a story, shared or master film (ffmpeg in the worker, phase 5).
+  FILM
 }
 
 enum SharedMomentStatus {
@@ -122,7 +127,14 @@ enum GenerationJobStatus {
   CANCELED
 }
 
-enum FinalFilmStatus {
+/// Story film (three frames of a story), group film (a shared photo) or master film (1–9 frames from the Galerija).
+enum FilmKind {
+  STORY
+  SHARED
+  MASTER
+}
+
+enum FilmStatus {
   PENDING
   READY
   FAILED
@@ -160,7 +172,7 @@ model User {
   stories         Story[]
   moments         Moment[]
   generationJobs  GenerationJob[]
-  finalFilm       FinalFilm?
+  films           Film[]
   shareLinks      ShareLink[]
   agedPortraits   AgedPortrait[]
 
@@ -279,7 +291,7 @@ model MediaAsset {
   sourceForMoments Moment[]        @relation("MomentSourcePhoto")
   photoForMoment   Moment?         @relation("MomentPhoto")
   videoForMoment   Moment?         @relation("MomentVideo")
-  finalFilm        FinalFilm?
+  filmVideoFor     Film?           @relation("FilmVideo")
   jobInputs        GenerationJob[] @relation("JobInput")
   jobOutputs       GenerationJob[] @relation("JobOutput")
 
@@ -360,6 +372,7 @@ model Story {
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   moments Moment[]
+  film    Film?
 
   @@index([userId, createdAt])
 }
@@ -387,6 +400,7 @@ model Moment {
   videoAsset  MediaAsset?     @relation("MomentVideo", fields: [videoAssetId], references: [id])
   jobs        GenerationJob[]
   shareLinks  ShareLink[]
+  filmFrames  FilmFrame[]
 
   @@unique([storyId, period])
   @@index([userId])
@@ -400,9 +414,10 @@ model GenerationJob {
   status         GenerationJobStatus @default(QUEUED)
   momentId       String?
   sharedMomentId String?
-  /// Shared photos: true when the owner asked for a new photo (counts towards the daily limit); acceptances are automatic.
+  /// Shared photos: the owner asked for a new photo (daily limit). Films: the user started a master film (daily limit);
+  /// automatic jobs (acceptances, film renders after a photo changed) are false.
   manual         Boolean             @default(false)
-  finalFilmId    String?
+  filmId         String?
   inputAssetId   String?
   outputAssetId  String?
   attempts       Int                 @default(0)
@@ -424,7 +439,7 @@ model GenerationJob {
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   moment       Moment?       @relation(fields: [momentId], references: [id], onDelete: SetNull)
   sharedMoment SharedMoment? @relation(fields: [sharedMomentId], references: [id], onDelete: SetNull)
-  finalFilm    FinalFilm?    @relation(fields: [finalFilmId], references: [id], onDelete: SetNull)
+  film         Film?         @relation(fields: [filmId], references: [id], onDelete: SetNull)
   inputAsset   MediaAsset?   @relation("JobInput", fields: [inputAssetId], references: [id])
   outputAsset  MediaAsset?   @relation("JobOutput", fields: [outputAssetId], references: [id])
 
@@ -432,6 +447,7 @@ model GenerationJob {
   @@index([userId, type, createdAt])
   @@index([momentId])
   @@index([sharedMomentId])
+  @@index([filmId])
 }
 
 /// "Zajednički trenutak": one photo of the owner with up to four friends who accepted an invite.
@@ -455,6 +471,8 @@ model SharedMoment {
   participants SharedParticipant[]
   invites      SharedInvite[]
   jobs         GenerationJob[]
+  film         Film?
+  filmFrames   FilmFrame[]
 }
 
 /// A friend who accepted an invite (the owner is not listed here).
@@ -494,36 +512,67 @@ model SharedInvite {
   @@index([email, status])
 }
 
-/// Automatic montage of the three moment videos (JUČE → DANAS → JEDNOG DANA).
-model FinalFilm {
-  id           String          @id @default(cuid())
-  userId       String          @unique
-  status       FinalFilmStatus @default(PENDING)
-  videoAssetId String?         @unique
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+/**
+ * A film (phase 5): a montage of generated photos rendered by the worker. STORY: the frames of one story (made
+ * automatically); SHARED: the group photo with everyone's name (visible to everyone on it); MASTER: 1–9 frames the
+ * user picked in the Galerija (`frames`, in order). The film is made again when one of its photos changes.
+ */
+model Film {
+  id             String     @id @default(cuid())
+  /// Owner: the story's user, the shared moment's owner, or the user who made the master film.
+  userId         String
+  kind           FilmKind
+  storyId        String?    @unique
+  sharedMomentId String?    @unique
+  status         FilmStatus @default(PENDING)
+  videoAssetId   String?    @unique
+  durationMs     Int?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  videoAsset MediaAsset?     @relation(fields: [videoAssetId], references: [id])
-  jobs       GenerationJob[]
-  shareLinks ShareLink[]
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story        Story?          @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  sharedMoment SharedMoment?   @relation(fields: [sharedMomentId], references: [id], onDelete: Cascade)
+  videoAsset   MediaAsset?     @relation("FilmVideo", fields: [videoAssetId], references: [id], onDelete: SetNull)
+  frames       FilmFrame[]
+  jobs         GenerationJob[]
+  shareLinks   ShareLink[]
+
+  @@index([userId, kind, createdAt])
+}
+
+/// One frame of a master film: a solo frame (moment) or a shared photo. Removed with its moment or shared moment.
+model FilmFrame {
+  id             String  @id @default(cuid())
+  filmId         String
+  position       Int
+  momentId       String?
+  sharedMomentId String?
+
+  film         Film          @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  moment       Moment?       @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  sharedMoment SharedMoment? @relation(fields: [sharedMomentId], references: [id], onDelete: Cascade)
+
+  @@unique([filmId, position])
+  @@index([momentId])
+  @@index([sharedMomentId])
 }
 
 /// Public link a friend opens; leads to the landing page where they create their own version.
 model ShareLink {
-  id          String    @id @default(cuid())
+  id        String    @id @default(cuid())
   /// Unguessable public token used in the URL.
-  token       String    @unique
-  userId      String
-  momentId    String?
-  finalFilmId String?
-  viewCount   Int       @default(0)
-  createdAt   DateTime  @default(now())
-  revokedAt   DateTime?
+  token     String    @unique
+  userId    String
+  momentId  String?
+  filmId    String?
+  viewCount Int       @default(0)
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
 
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  moment    Moment?    @relation(fields: [momentId], references: [id], onDelete: Cascade)
-  finalFilm FinalFilm? @relation(fields: [finalFilmId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moment Moment? @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  film   Film?   @relation(fields: [filmId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

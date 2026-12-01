@@ -103,3 +103,21 @@ test("scenes are found by id, v1 scenes only through findAnyScene", () => {
   assert.equal(findScene("movie-night-couch"), undefined);
   assert.equal(findAnyScene("movie-night-couch")?.title, "Filmsko veče na kauču");
 });
+
+test("films follow the prototype timing: 4.2 s per frame, then the closing card", async () => {
+  const { filmDurationMs, filmTimeline, masterFilmsLeft, FILM_FORMAT } = await import("./films.js");
+  assert.deepEqual(FILM_FORMAT, { width: 1280, height: 720, fps: 24 });
+  assert.equal(filmDurationMs(3), 3 * 4200 + 1800);
+  assert.equal(filmDurationMs(1, { credits: true }), 4200 + 3200);
+  assert.deepEqual(
+    filmTimeline(2).map((segment) => [segment.kind, segment.startMs, segment.durationMs]),
+    [
+      ["frame", 0, 4200],
+      ["frame", 4200, 4200],
+      ["closing", 8400, 1800]
+    ]
+  );
+  assert.equal(filmDurationMs(9), 9 * 4200 + 1800);
+  assert.equal(masterFilmsLeft(2, 5), 3);
+  assert.equal(masterFilmsLeft(7, 5), 0);
+});

@@ -6,6 +6,7 @@ import { Mail, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { FilmPlayer, FilmStatus } from "../components/film-player";
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { TextField } from "../components/text-field";
@@ -62,24 +63,31 @@ function SharedPhoto({ moment }: { moment: SharedMomentDto }) {
   const sh = messages.shared;
   const showProgress = moment.isOwner && moment.pending;
   return (
-    <div className={styles.photo}>
-      {moment.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
-        <img src={moment.photoUrl} alt={format(sh.photoAlt, { scene: moment.scene.title })} />
+    <>
+      <div className={styles.photo}>
+        {moment.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
+          <img src={moment.photoUrl} alt={format(sh.photoAlt, { scene: moment.scene.title })} />
+        ) : null}
+        {showProgress ? (
+          <div className={styles.overlay} role="status">
+            <span className={screen.spinner} aria-hidden="true" />
+            <p>{sh.pending}</p>
+            <p className={screen.mini}>{sh.pendingHint}</p>
+          </div>
+        ) : null}
+        {!showProgress && !moment.photoUrl ? (
+          <div className={styles.overlay}>
+            <p>{moment.isOwner ? (moment.error ? errorMessage(messages, moment.error) : sh.waiting) : sh.friendComing}</p>
+          </div>
+        ) : null}
+      </div>
+      {/* The group film (phase 5) under the photo, for everyone on it. */}
+      {moment.film?.videoUrl ? (
+        <FilmPlayer film={moment.film} label={format(messages.film.player, { title: messages.film.groupTitle })} />
       ) : null}
-      {showProgress ? (
-        <div className={styles.overlay} role="status">
-          <span className={screen.spinner} aria-hidden="true" />
-          <p>{sh.pending}</p>
-          <p className={screen.mini}>{sh.pendingHint}</p>
-        </div>
-      ) : null}
-      {!showProgress && !moment.photoUrl ? (
-        <div className={styles.overlay}>
-          <p>{moment.isOwner ? (moment.error ? errorMessage(messages, moment.error) : sh.waiting) : sh.friendComing}</p>
-        </div>
-      ) : null}
-    </div>
+      <FilmStatus film={moment.film} canRetry={moment.isOwner} />
+    </>
   );
 }
 

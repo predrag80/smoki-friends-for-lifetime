@@ -15,6 +15,8 @@ import type { GeneratedImage, ImageInput } from "./providers/types.js";
 import { isBetterCandidate, likenessVerdict, qualityVerdict, type Verdict } from "./quality.js";
 import { nextRetryDelay } from "./retry.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
+import { processFilmJob } from "../films/job.js";
+import { onMomentPhotoReady, onSharedMomentDeleted } from "../films/data.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
 
@@ -60,6 +62,7 @@ export async function processJob(jobId: string, provider: AiProvider, logger: Lo
   const { type } = await prisma.generationJob.findUniqueOrThrow({ where: { id: jobId }, select: { type: true } });
   if (type === "SHARED_PHOTO") return processSharedPhotoJob(jobId, provider, logger);
   if (type === "PHOTO") return processPhotoJob(jobId, provider, logger);
+  if (type === "FILM") return processFilmJob(jobId, logger);
   await prisma.generationJob.update({
     where: { id: jobId },
     data: { status: "CANCELED", finishedAt: new Date(), lockedBy: null, errorCode: "UNSUPPORTED_JOB" }
@@ -231,6 +234,10 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
     }
 
     logger.info({ jobId: job.id, momentId: moment.id, provider: provider.name }, "Photo generated");
+    // The story film (once all frames are done) and master films with this frame are made again.
+    await onMomentPhotoReady(moment.id, { changed: true }).catch((error: unknown) =>
+      logger.error({ err: error, momentId: moment.id }, "Films not queued after the photo")
+    );
   } catch (error) {
     const retryable = error instanceof ProviderError ? error.retryable : true;
     const code = error instanceof ProviderError ? error.code : "INTERNAL_ERROR";
@@ -262,6 +269,10 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
         data: { status: moment.photoAssetId ? "PHOTO_READY" : "FAILED" }
       })
     ]);
+    // The photo did not change, but the story may now be complete (its other frames are done).
+    await onMomentPhotoReady(moment.id, { changed: false }).catch((error: unknown) =>
+      logger.error({ err: error, momentId: moment.id }, "Story film not queued after a failed photo")
+    );
   }
 }
 
@@ -274,14 +285,17 @@ export async function purgeDeletedAccounts(logger: Logger, batchSize = 20): Prom
   });
 
   for (const user of users) {
-    // Shared photos of other people that show this user are removed and made again without them.
+    // Shared photos of other people that show this user are removed and made again without them; the user's own
+    // shared photo also leaves the master films of the friends on it.
     await leaveAllSharedMoments(user.id, logger);
-    await deleteObjects(user.mediaAssets.map((asset) => asset.storageKey));
+    const owned = await prisma.sharedMoment.findUnique({ where: { ownerId: user.id }, select: { id: true } });
+    const filmKeys = owned ? await prisma.$transaction((tx) => onSharedMomentDeleted(tx, owned.id)) : [];
+    await deleteObjects([...user.mediaAssets.map((asset) => asset.storageKey), ...filmKeys]);
     await prisma.$transaction([
       prisma.generationJob.deleteMany({ where: { userId: user.id } }),
       prisma.sharedMoment.deleteMany({ where: { ownerId: user.id } }),
       prisma.shareLink.deleteMany({ where: { userId: user.id } }),
-      prisma.finalFilm.deleteMany({ where: { userId: user.id } }),
+      prisma.film.deleteMany({ where: { userId: user.id } }),
       prisma.moment.deleteMany({ where: { userId: user.id } }),
       prisma.story.deleteMany({ where: { userId: user.id } }),
       prisma.agedPortrait.deleteMany({ where: { userId: user.id } }),

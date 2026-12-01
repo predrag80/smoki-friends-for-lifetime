@@ -29,6 +29,7 @@
     "@fastify/rate-limit": "^10.3.0",
     "@google/genai": "^1.50.1",
     "@prisma/client": "^6.0.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@sffl/shared": "0.1.0",
     "dotenv": "^17.3.1",
     "fastify": "^5.12.8",

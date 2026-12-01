@@ -13,6 +13,7 @@ import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { sceneRoutes } from "./modules/scenes/routes.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
+import { filmRoutes } from "./modules/films/routes.js";
 import { storyRoutes } from "./modules/story/routes.js";
 
 function parseCorsOrigins(value?: string): Set<string> {
@@ -84,6 +85,7 @@ export async function buildServer() {
   await app.register(meRoutes);
   await app.register(storyRoutes);
   await app.register(sharedRoutes);
+  await app.register(filmRoutes);
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();

@@ -7,6 +7,7 @@ import { toDeliveryImage } from "../../lib/images.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
+import { onSharedPhotoReady } from "../films/data.js";
 import { sharedPhotoReadyMessage } from "../shared/emails.js";
 import { sceneTitle } from "../shared/service.js";
 import { weakestScore } from "./likeness.js";
@@ -224,6 +225,10 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
       if (previous) await deleteObjects([previous.storageKey]).catch(() => undefined);
     }
     logger.info({ jobId: job.id, sharedMomentId: moment.id, people: people.length }, "Shared photo generated");
+    // The group film and master films with this photo are made again.
+    await onSharedPhotoReady(moment.id).catch((error: unknown) =>
+      logger.error({ err: error, sharedMomentId: moment.id }, "Films not queued after the shared photo")
+    );
 
     // Tell everyone on the photo, unless a newer photo with more friends is already queued.
     const newer = await prisma.generationJob.count({ where: { sharedMomentId: moment.id, status: "QUEUED" } });

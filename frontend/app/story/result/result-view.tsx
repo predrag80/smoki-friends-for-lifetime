@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { FilmPlayer, FilmStatus, useFilmActions } from "../../components/film-player";
 import { FilmPreview, type FilmFrame } from "../../components/film-preview";
 import { useMessages } from "../../components/messages-provider";
 import screen from "../../components/screen.module.css";
@@ -69,18 +70,7 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
 
       <div className={styles.resultColumns}>
         <div>
-          <FilmPreview frames={frames} note={messages.film.soon} />
-          <div className={screen.two}>
-            <button className={screen.secondary} type="button" disabled>
-              <Download aria-hidden="true" />
-              {s.downloadFilm}
-            </button>
-            <button className={screen.secondary} type="button" disabled>
-              <Share2 aria-hidden="true" />
-              {s.shareStory}
-            </button>
-          </div>
-          <p className={`${screen.mini} ${styles.centerNote}`}>{s.filmSoon}</p>
+          <StoryFilm story={story} frames={frames} />
         </div>
 
         <div>
@@ -113,6 +103,47 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
           </div>
         </div>
       </div>
+    </>
+  );
+}
+
+/** The story's film once it exists; until then (or if it failed) the in-app preview of the frames. */
+function StoryFilm({ story, frames }: { story: StoryDto; frames: FilmFrame[] }) {
+  const { messages } = useMessages();
+  const s = messages.story;
+  const f = messages.film;
+  const film = story.film;
+  const actions = useFilmActions(film, `smoki-${story.moment.toLowerCase()}`);
+
+  return (
+    <>
+      {film?.videoUrl ? (
+        <FilmPlayer film={film} label={format(f.player, { title: messages.moments[story.moment] })} />
+      ) : (
+        <FilmPreview frames={frames} note={film ? f.previewNote : f.soon} />
+      )}
+      <FilmStatus film={film} canRetry />
+      <div className={screen.two}>
+        <button
+          className={screen.secondary}
+          type="button"
+          disabled={!film?.videoUrl || actions.download.isPending}
+          onClick={() => actions.download.mutate()}
+        >
+          <Download aria-hidden="true" />
+          {s.downloadFilm}
+        </button>
+        <button className={screen.secondary} type="button" disabled>
+          <Share2 aria-hidden="true" />
+          {s.shareStory}
+        </button>
+      </div>
+      <p className={`${screen.mini} ${styles.centerNote}`}>{f.shareSoon}</p>
+      {actions.error ? (
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, actions.error)}
+        </p>
+      ) : null}
     </>
   );
 }

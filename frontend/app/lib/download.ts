@@ -1,7 +1,8 @@
 "use client";
 
-/** File extension for a downloaded image (generated photos are WebP; older ones may be JPEG or PNG). */
+/** File extension for a downloaded file (generated photos are WebP; older ones may be JPEG or PNG; films are MP4). */
 export function imageExtension(contentType: string | null | undefined): string {
+  if (contentType?.includes("mp4")) return "mp4";
   if (contentType?.includes("png")) return "png";
   if (contentType?.includes("jpeg")) return "jpg";
   return "webp";

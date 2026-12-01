@@ -18,6 +18,7 @@ deploy/           server stack (Docker, Caddy) and Hetzner setup
 
 - Node.js 22 (`nvm use`)
 - OrbStack (Docker engine + `docker compose`)
+- ffmpeg for the film montage in the worker (`brew install ffmpeg`; the Docker image installs it)
 - Free ports 1025, 3100, 4100, 4101, 5433, 6380, 8025, 9000 and 9001
 
 ## Local development

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { lifePeriods } from "../domain/life-periods.js";
 import { smokiMoments } from "../domain/moments.js";
 import { territories } from "../domain/scenes.js";
+import { filmDtoSchema } from "./films.js";
 import { sharedSectionSchema } from "./shared.js";
 
 /** Reasons a photo can be rejected (technical check or AI face check). */
@@ -98,7 +99,9 @@ export const storyDtoSchema = z.object({
   moment: z.enum(smokiMoments),
   createdAt: z.string(),
   /** Ordered Juče, Danas, Jednog dana; a period without a scene has no frame. */
-  moments: z.array(momentDtoSchema)
+  moments: z.array(momentDtoSchema),
+  /** The story's film; made automatically once its frames are done. */
+  film: filmDtoSchema.nullable()
 });
 export type StoryDto = z.infer<typeof storyDtoSchema>;
 
@@ -112,7 +115,10 @@ export const storyResponseSchema = z.object({
   stories: z.array(storyDtoSchema),
   /** New stories the user may still start in the rolling 24-hour window. */
   storiesLeft: z.number(),
-  limits: z.object({ generationsPerPeriodPerDay: z.number(), storiesPerDay: z.number() }),
+  /** Master films from the Galerija, newest first. */
+  masterFilms: z.array(filmDtoSchema),
+  masterFilmsLeft: z.number(),
+  limits: z.object({ generationsPerPeriodPerDay: z.number(), storiesPerDay: z.number(), masterFilmsPerDay: z.number() }),
   shared: sharedSectionSchema
 });
 export type StoryResponse = z.infer<typeof storyResponseSchema>;

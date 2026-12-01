@@ -11,6 +11,7 @@ import {
   type Territory
 } from "@sffl/shared";
 
+import { toFilmDto, type FilmRow } from "../films/service.js";
 import { checkMomentChoice, type MomentChoiceError } from "../generation/rules.js";
 import { mediaUrl } from "../story/service.js";
 
@@ -38,6 +39,8 @@ export type SharedRow = {
   latestJob: { status: string; errorCode: string | null } | null;
   /** Photos the owner asked for in the rolling 24 h window. */
   manualJobs: number;
+  /** Group film of the photo. */
+  film: FilmRow | null;
 };
 
 /** Public name of a person: "@username", or a masked email for accounts without a username. */
@@ -138,6 +141,7 @@ export function toSharedMomentDto(
           }))
       : [],
     slotsLeft: isOwner ? slotsLeft(row.participants.length, open.length) : 0,
-    generationsLeft: isOwner ? Math.max(0, SHARED_GENERATIONS_PER_DAY - row.manualJobs) : 0
+    generationsLeft: isOwner ? Math.max(0, SHARED_GENERATIONS_PER_DAY - row.manualJobs) : 0,
+    film: row.film ? toFilmDto(row.film, options.apiUrl) : null
   };
 }

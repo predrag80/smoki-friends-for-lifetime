@@ -11,6 +11,7 @@ import {
   type Territory
 } from "@sffl/shared";
 
+import { toFilmDto, type FilmRow } from "../films/service.js";
 import { checkMomentChoice, type MomentChoiceError } from "../generation/rules.js";
 
 /** Absolute URL of a stored file; served only to its owner by GET /media/:id. */
@@ -68,7 +69,7 @@ export function sortMoments<T extends { period: LifePeriod }>(moments: T[]): T[]
   return [...moments].sort((a, b) => periodOrder[a.period] - periodOrder[b.period]);
 }
 
-export type StoryRow = { id: string; moment: SmokiMoment; createdAt: Date; moments: MomentRow[] };
+export type StoryRow = { id: string; moment: SmokiMoment; createdAt: Date; moments: MomentRow[]; film: FilmRow | null };
 
 type DtoOptions = { apiUrl: string; locale: AppLocale; dailyLimit: number };
 
@@ -78,7 +79,8 @@ export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
     id: row.id,
     moment: row.moment,
     createdAt: row.createdAt.toISOString(),
-    moments: sortMoments(row.moments).map((moment) => toMomentDto(moment, options))
+    moments: sortMoments(row.moments).map((moment) => toMomentDto(moment, options)),
+    film: row.film ? toFilmDto(row.film, options.apiUrl) : null
   };
 }
 
@@ -112,4 +114,22 @@ export function checkStoryFrames(
     if (error) return { period: frame.period, error };
   }
   return null;
+}
+
+/**
+ * One byte range from a Range header ("bytes=0-1023", "bytes=500-", "bytes=-200"). Null without a usable single
+ * range (the whole file is sent); "invalid" when the range starts beyond the file (416).
+ */
+export function parseRange(header: string | undefined, size: number): { start: number; end: number } | null | "invalid" {
+  const match = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
+  if (!match || (match[1] === "" && match[2] === "")) return null;
+  if (match[1] === "") {
+    const suffix = Number(match[2]);
+    if (suffix === 0) return "invalid";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+  if (start >= size || end < start) return "invalid";
+  return { start, end };
 }

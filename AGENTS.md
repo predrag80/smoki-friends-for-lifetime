@@ -38,7 +38,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   (API key, or Vertex AI with `GEMINI_USE_VERTEX=true` — preferred for production because of
   zero data retention). No AI video model (decided 2026-11-30): videos are made by a video editing
   (montage) tool from the generated AI scene photos.
-- Final film montage: ffmpeg in the worker.
+- Film montage: ffmpeg in the worker (`FFMPEG_PATH`), text overlays and closing card drawn with resvg from the bundled
+  Nunito font (`backend/assets/fonts`, OFL) so films look the same on every machine.
 
 ## Markets And Languages
 - Markets: `SRB`, `BIH`, `HRV`, `MKD`, `AUT`. Same app everywhere; only language changes.
@@ -162,8 +163,24 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   the age rule only on acceptance (never reveal whether an address has an account). The photo belongs to the owner
   and is visible to everyone on it; when someone leaves or deletes the account it is deleted and made again
   without them. Emails: invite, accepted, photo ready. Inclusion in the final film is still open.
-  The group prompt asks for real interaction (not separate portraits), one gag and states the shared age. A group
-  film is added in phase 5 with the other montages (agreed 2026-12-01); the AI group photo stays.
+  The group prompt asks for real interaction (not separate portraits), one gag and states the shared age. The AI
+  group photo stays and gets a group film (phase 5, see Films).
+- Films (phase 5, agreed 2026-12-01; `modules/films`, model `Film` + `FilmFrame`, job type `FILM`): montages of the
+  generated photos, no AI video. Format and timing follow the V2 prototype: 16:9, 1280×720, 24 fps, H.264 MP4 with
+  `+faststart`; 4.2 s per frame with a slow zoom and 0.45 s crossfades, caption (period, scene · age) above the
+  player controls, closing card (Smoki logo, "I dalje meni savršeno.", "FRIEND FOR A LIFETIME"; 1.8 s, 3.2 s with
+  the names for a group film). No music until the client sends a licensed track (`FILM_MUSIC_FILE`, optional).
+  - Story film: made automatically once no frame of the story is pending, again when a frame changes; a failed
+    frame is left out. Group film: the shared photo and the names of everyone on it, visible to all of them (their own
+    photos stay private). Master film: 1–9 frames from the Galerija in the chosen order (own frames and shared photos
+    the user is on), `MASTER_FILMS_PER_DAY` (default 5, deleted ones count; manual FILM jobs).
+  - Privacy: when someone leaves a shared photo (or deletes the account) every film showing it loses its video at
+    once and is made again; the person's own master films lose that frame. A deleted story removes its film and its
+    frames from master films; a master film without frames is deleted. A newer render always wins over an older one.
+  - Until a film exists, or if it failed (retry with `POST /films/:id/retry`), the app shows the in-app slideshow
+    preview. `GET /media/:id` answers Range requests (206) for video playback and seeking.
+  - Endpoints: `POST /films/master`, `DELETE /films/:id` (master films), `POST /films/:id/retry`; films are part of
+    `GET /story` (`stories[].film`, `shared.*.film`, `masterFilms`, `masterFilmsLeft`).
 - V2 prototype decisions (2026-11-30):
   - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
     (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
@@ -229,15 +246,18 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    - 2c — shared moment with up to 4 friends, everyone the same age, group quality check. The group film moves to
      phase 5. (done)
 5. Video pipeline — montage job that edits a video from the generated scene photos (no AI video),
-   queue/status, fallback on failure.
-6. "Moji filmovi" — film library, Galerija and the master film (1–9 chosen frames) montage job.
+   queue/status, fallback on failure. (done 2026-12-01, together with phase 6: story, group and master films)
+6. "Moji filmovi" — film library, Galerija and the master film (1–9 chosen frames) montage job. (done in phase 5;
+   sharing follows in phase 7)
 7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders.
 8. Admin + analytics — success rate, limits, cost per generation, funnel.
 9. Deployment — dev server on Hetzner with automatic deploy from `main` (see `deploy/README.md`);
    production infrastructure and load test before the 2027-01-01 launch.
 
 ## Open Decisions (from the proposal)
-- Film length and format; master film length.
+- Film length and format: decided 2026-12-01 as in the V2 prototype (16:9, 4.2 s per frame, story film about 14 s,
+  master film up to about 40 s); a vertical 9:16 version for social stories may follow with sharing (phase 7).
+- Licensed music for the films (`FILM_MUSIC_FILE`); silent until the client sends a track.
 - A real packshot of the old Smoki package for past frames (needed for packaging per period).
 - AI provider for production (recommended: Gemini on Vertex AI); fallback rules.
 - Minimum user age, consents, other people in frame, moderation, retention and deletion.

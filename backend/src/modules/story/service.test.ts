@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkStoryFrames, mediaUrl, sortMoments, toMomentDto, toStoryDto, type MomentRow } from "./service.js";
+import { checkStoryFrames, mediaUrl, parseRange, sortMoments, toMomentDto, toStoryDto, type MomentRow } from "./service.js";
 
 const row: MomentRow = {
   id: "m1",
@@ -63,13 +63,15 @@ test("a story lists its frames in period order", () => {
         { ...row, id: "m3", period: "SOMEDAY" },
         { ...row, id: "m1", period: "YESTERDAY" },
         { ...row, id: "m2", period: "TODAY" }
-      ]
+      ],
+      film: null
     },
     options
   );
   assert.equal(story.moment, "MUSIC");
   assert.equal(story.createdAt, "2026-12-01T10:00:00.000Z");
   assert.deepEqual(story.moments.map((moment) => moment.id), ["m1", "m2", "m3"]);
+  assert.equal(story.film, null);
 });
 
 test("story frames are checked against the period, the age and the scene", () => {
@@ -128,4 +130,16 @@ test("a frame must use a scene of its own period and of the story's moment", () 
     period: "TODAY",
     error: "SCENE_NOT_AVAILABLE"
   });
+});
+
+test("byte ranges for video playback", () => {
+  assert.deepEqual(parseRange("bytes=0-99", 1000), { start: 0, end: 99 });
+  assert.deepEqual(parseRange("bytes=900-", 1000), { start: 900, end: 999 });
+  assert.deepEqual(parseRange("bytes=-100", 1000), { start: 900, end: 999 });
+  assert.deepEqual(parseRange("bytes=0-5000", 1000), { start: 0, end: 999 });
+  assert.equal(parseRange("bytes=1000-", 1000), "invalid");
+  assert.equal(parseRange("bytes=5-2", 1000), "invalid");
+  assert.equal(parseRange(undefined, 1000), null);
+  assert.equal(parseRange("bytes=0-1,5-9", 1000), null);
+  assert.equal(parseRange("items=0-1", 1000), null);
 });

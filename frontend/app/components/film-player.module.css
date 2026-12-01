@@ -1,0 +1,25 @@
+/* Rendered film (16:9 MP4 from the worker). */
+
+.player {
+  margin: 1.25rem 0;
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: 20px;
+}
+
+.player video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #211711;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}

@@ -2,6 +2,7 @@ import { GENERATION_WINDOW_MS } from "@sffl/shared";
 
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
+import { filmInclude, filmRow, onStoryDeleted, storyPhotos } from "../films/data.js";
 import type { StoryRow } from "./service.js";
 
 type Logger = { error: (obj: object, msg?: string) => void };
@@ -35,22 +36,27 @@ export async function loadStories(userId: string): Promise<StoryRow[]> {
             scene: { include: { translations: true } },
             jobs: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, errorCode: true } }
           }
-        }
+        },
+        film: { include: filmInclude }
       }
     }),
     countRecentPhotoJobsByMoment(userId)
   ]);
 
-  return stories.map((story) => ({
-    id: story.id,
-    moment: story.moment,
-    createdAt: story.createdAt,
-    moments: story.moments.map((moment) => ({
-      ...moment,
-      latestJob: moment.jobs[0] ?? null,
-      recentJobs: recentJobs.get(moment.id) ?? 0
-    }))
-  }));
+  return stories.map((story) => {
+    const photos = storyPhotos(story.moments);
+    return {
+      id: story.id,
+      moment: story.moment,
+      createdAt: story.createdAt,
+      moments: story.moments.map((moment) => ({
+        ...moment,
+        latestJob: moment.jobs[0] ?? null,
+        recentJobs: recentJobs.get(moment.id) ?? 0
+      })),
+      film: story.film ? filmRow(story.film, { count: photos.length, posterAssetId: photos[0] ?? null }) : null
+    };
+  });
 }
 
 class StoryBusyError extends Error {}
@@ -86,11 +92,13 @@ export async function deleteStory(
       const running = await tx.generationJob.count({ where: { momentId: { in: momentIds }, status: "IN_PROGRESS" } });
       if (running > 0) throw new StoryBusyError();
 
+      // The story film goes, and master films lose these frames.
+      const filmKeys = await onStoryDeleted(tx, story.id, momentIds);
       const assets = await tx.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { storageKey: true } });
       await tx.moment.deleteMany({ where: { storyId: story.id } });
       await tx.mediaAsset.deleteMany({ where: { id: { in: assetIds } } });
       await tx.story.update({ where: { id: story.id }, data: { deletedAt: new Date() } });
-      return assets.map((asset) => asset.storageKey);
+      return [...assets.map((asset) => asset.storageKey), ...filmKeys];
     });
   } catch (error) {
     if (error instanceof StoryBusyError) return "GENERATION_IN_PROGRESS";

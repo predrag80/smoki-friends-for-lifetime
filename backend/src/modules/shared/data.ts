@@ -11,6 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
+import { filmInclude, filmRow, onSharedPhotoRemoved } from "../films/data.js";
 import { displayName, isOpenInvite, sceneTitle, toSharedMomentDto, type SharedRow } from "./service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -23,7 +24,8 @@ export const sharedInclude = {
   owner: person,
   participants: { orderBy: { joinedAt: "asc" }, include: { user: person } },
   invites: { orderBy: { createdAt: "asc" }, include: { invitee: { select: { username: true } } } },
-  jobs: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, errorCode: true } }
+  jobs: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, errorCode: true } },
+  film: { include: filmInclude }
 } satisfies Prisma.SharedMomentInclude;
 
 type SharedWithIncludes = Prisma.SharedMomentGetPayload<{ include: typeof sharedInclude }>;
@@ -45,7 +47,8 @@ export async function toRow(moment: SharedWithIncludes): Promise<SharedRow> {
     ...moment,
     invites: moment.invites,
     latestJob: moment.jobs[0] ?? null,
-    manualJobs: await countManualSharedJobs(moment.id)
+    manualJobs: await countManualSharedJobs(moment.id),
+    film: moment.film ? filmRow(moment.film, { count: 1, posterAssetId: moment.photoAssetId }) : null
   };
 }
 
@@ -165,15 +168,16 @@ export async function enqueueSharedPhoto(
 
 /**
  * After someone leaves: the photo with their face is removed, and a new one is made with the people who stay
- * (or the moment waits for friends again). Returns storage keys to delete once the transaction is done.
+ * (or the moment waits for friends again). Films that show the photo lose their video too; the person's own master
+ * films lose the frame. Returns storage keys to delete once the transaction is done.
  */
-export async function afterMemberLeft(tx: Tx, sharedMomentId: string): Promise<string[]> {
+export async function afterMemberLeft(tx: Tx, sharedMomentId: string, leftUserId: string): Promise<string[]> {
   const moment = await tx.sharedMoment.findUnique({
     where: { id: sharedMomentId },
     include: { photoAsset: true, participants: { select: { user: { select: { deletedAt: true } } } } }
   });
   if (!moment) return [];
-  const keys: string[] = [];
+  const keys: string[] = await onSharedPhotoRemoved(tx, moment.id, leftUserId);
   if (moment.photoAsset) {
     await tx.sharedMoment.update({ where: { id: moment.id }, data: { photoAssetId: null } });
     await tx.mediaAsset.delete({ where: { id: moment.photoAsset.id } });
@@ -200,7 +204,7 @@ export async function leaveAllSharedMoments(userId: string, logger: Logger): Pro
     keys.push(
       ...(await prisma.$transaction(async (tx) => {
         await tx.sharedParticipant.deleteMany({ where: { sharedMomentId, userId } });
-        return afterMemberLeft(tx, sharedMomentId);
+        return afterMemberLeft(tx, sharedMomentId, userId);
       }))
     );
   }

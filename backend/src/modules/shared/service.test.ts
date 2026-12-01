@@ -31,7 +31,8 @@ const row: SharedRow = {
     { id: "i3", channel: "EMAIL", email: null, status: "ACCEPTED", expiresAt: later, problem: null, invitee: null }
   ],
   latestJob: { status: "SUCCEEDED", errorCode: null },
-  manualJobs: 1
+  manualJobs: 1,
+  film: null
 };
 
 test("display names use the username or a masked email", () => {

@@ -32,11 +32,15 @@ export function isStoryPending(story: StoryDto): boolean {
   return story.moments.some((moment) => moment.pending);
 }
 
-/** True while any solo or shared photo is being generated (the story is polled until it finishes). */
+/** True while any solo or shared photo or any film is being made (the story is polled until it finishes). */
 export function isGenerating(data: StoryResponse | undefined): boolean {
   if (!data) return false;
   const shared = [data.shared.mine, ...data.shared.joined];
-  return data.stories.some(isStoryPending) || shared.some((moment) => moment?.pending);
+  return (
+    data.stories.some((story) => isStoryPending(story) || story.film?.pending) ||
+    shared.some((moment) => moment?.pending || moment?.film?.pending) ||
+    data.masterFilms.some((film) => film.pending)
+  );
 }
 
 export const storyQueryKey = ["story"] as const;

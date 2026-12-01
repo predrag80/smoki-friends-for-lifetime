@@ -24,6 +24,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The film montage test renders a real MP4 (it is skipped without ffmpeg).
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+
       - name: Generate Prisma Client (backend)
         run: npm run prisma:generate -w @sffl/backend
 

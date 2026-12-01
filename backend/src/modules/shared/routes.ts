@@ -22,6 +22,7 @@ import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
+import { onSharedMomentDeleted } from "../films/data.js";
 import { aiGuard } from "../generation/ai-guard.js";
 import {
   afterMemberLeft,
@@ -198,15 +199,18 @@ async function memberRoutes(app: FastifyInstance) {
     const moment = await prisma.sharedMoment.findUnique({ where: { ownerId: userId }, include: { photoAsset: true } });
     if (!moment) return fail(reply, 404, "SHARED_NOT_FOUND");
 
-    await prisma.$transaction(async (tx) => {
+    const filmKeys = await prisma.$transaction(async (tx) => {
       await tx.generationJob.updateMany({
         where: { sharedMomentId: moment.id, status: "QUEUED" },
         data: { status: "CANCELED", finishedAt: new Date(), errorCode: "SHARED_DELETED" }
       });
+      // The group film goes, and the photo leaves every master film it was in.
+      const keys = await onSharedMomentDeleted(tx, moment.id);
       await tx.sharedMoment.delete({ where: { id: moment.id } });
       if (moment.photoAsset) await tx.mediaAsset.delete({ where: { id: moment.photoAsset.id } });
+      return keys;
     });
-    if (moment.photoAsset) await deleteObjects([moment.photoAsset.storageKey]).catch(() => undefined);
+    await deleteObjects([...(moment.photoAsset ? [moment.photoAsset.storageKey] : []), ...filmKeys]).catch(() => undefined);
     return reply.code(204).send();
   });
 
@@ -350,7 +354,7 @@ async function memberRoutes(app: FastifyInstance) {
 
     const keys = await prisma.$transaction(async (tx) => {
       await tx.sharedParticipant.delete({ where: { id: membership.id } });
-      return afterMemberLeft(tx, sharedMomentId);
+      return afterMemberLeft(tx, sharedMomentId, userId);
     });
     await deleteObjects(keys).catch(() => undefined);
     return reply.code(204).send();

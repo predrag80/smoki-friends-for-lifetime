@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   createStoryRequestSchema,
   getAge,
+  masterFilmsLeft,
   regenerateMomentRequestSchema,
   sceneFitsFrame,
   storiesLeft,
@@ -25,8 +26,10 @@ import { getAiProvider, ProviderError } from "../generation/providers/index.js";
 import type { FaceCheckResult } from "../generation/providers/types.js";
 import { regenerationAge } from "../generation/rules.js";
 import { loadSharedSection } from "../shared/data.js";
+import { countRecentMasterFilms, loadMasterFilms } from "../films/data.js";
+import { toFilmDto } from "../films/service.js";
 import { countRecentStories, deleteStory, loadStories } from "./data.js";
-import { checkStoryFrames, mediaUrl, toStoryDto } from "./service.js";
+import { checkStoryFrames, mediaUrl, parseRange, toStoryDto } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   // Logged so rejected uploads and generations can be explained from the server logs.
@@ -71,12 +74,14 @@ export async function storyRoutes(app: FastifyInstance) {
   app.get("/story", async (request): Promise<StoryResponse> => {
     const env = getEnv();
     const userId = getUserId(request);
-    const [me, user, photo, stories, recentStories] = await Promise.all([
+    const [me, user, photo, stories, recentStories, masterFilms, recentMasterFilms] = await Promise.all([
       loadMe(userId),
       loadUser(userId),
       latestSourcePhoto(userId),
       loadStories(userId),
-      countRecentStories(userId)
+      countRecentStories(userId),
+      loadMasterFilms(userId),
+      countRecentMasterFilms(userId)
     ]);
     const dtoOptions = { apiUrl: env.API_URL, locale: user.locale, dailyLimit: env.GENERATIONS_PER_PERIOD_PER_DAY };
 
@@ -87,7 +92,13 @@ export async function storyRoutes(app: FastifyInstance) {
       sourcePhoto: photo ? { id: photo.id, url: mediaUrl(env.API_URL, photo.id) } : null,
       stories: stories.map((story) => toStoryDto(story, dtoOptions)),
       storiesLeft: storiesLeft(recentStories, env.STORIES_PER_DAY),
-      limits: { generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY, storiesPerDay: env.STORIES_PER_DAY },
+      masterFilms: masterFilms.map((film) => toFilmDto(film, env.API_URL)),
+      masterFilmsLeft: masterFilmsLeft(recentMasterFilms, env.MASTER_FILMS_PER_DAY),
+      limits: {
+        generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY,
+        storiesPerDay: env.STORIES_PER_DAY,
+        masterFilmsPerDay: env.MASTER_FILMS_PER_DAY
+      },
       shared: await loadSharedSection(userId, user)
     };
   });
@@ -267,25 +278,44 @@ export async function storyRoutes(app: FastifyInstance) {
     return reply.code(202).send({ id: moment.id });
   });
 
-  /** Streams a stored file to its owner (and a shared photo to the friends on it). */
+  /**
+   * Streams a stored file to its owner, and a shared photo and its group film to everyone on it. Range requests
+   * (206) let browsers seek in videos; Safari needs them to play MP4 at all.
+   */
   app.get<{ Params: { id: string } }>("/media/:id", async (request, reply) => {
     const userId = getUserId(request);
-    // Own files, plus a shared photo for everyone who is on it.
+    const onSharedMoment = { OR: [{ ownerId: userId }, { participants: { some: { userId } } }] };
     const asset = await prisma.mediaAsset.findFirst({
       where: {
         id: request.params.id,
         deletedAt: null,
-        OR: [{ userId }, { sharedPhotoFor: { participants: { some: { userId } } } }]
+        OR: [
+          { userId },
+          { sharedPhotoFor: { participants: { some: { userId } } } },
+          { filmVideoFor: { sharedMoment: onSharedMoment } }
+        ]
       }
     });
     if (!asset) return fail(reply, 404, "NOT_FOUND");
 
     const body = await getObject(asset.storageKey);
-    return reply
-      // A media id always points to the same file (a new photo gets a new id), so browsers may keep it.
+    // A media id always points to the same file (a new photo or film gets a new id), so browsers may keep it.
+    reply
       .header("cache-control", "private, max-age=31536000, immutable")
       .header("x-content-type-options", "nosniff")
-      .type(asset.contentType)
-      .send(body);
+      .header("accept-ranges", "bytes")
+      .type(asset.contentType);
+
+    const range = parseRange(request.headers.range, body.length);
+    if (range === "invalid") {
+      return reply.code(416).header("content-range", `bytes */${body.length}`).send();
+    }
+    if (range) {
+      return reply
+        .code(206)
+        .header("content-range", `bytes ${range.start}-${range.end}/${body.length}`)
+        .send(body.subarray(range.start, range.end + 1));
+    }
+    return reply.send(body);
   });
 }
