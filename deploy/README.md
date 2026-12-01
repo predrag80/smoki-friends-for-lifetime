@@ -4,7 +4,10 @@ Every push to `main` runs CI; when CI passes, `.github/workflows/deploy.yml` dep
 
 1. rsync the repository to `/opt/sffl/app` as user `deploy`
 2. create `/opt/sffl/.env.production` on the first deploy (`deploy/hetzner/init-env.sh`, secrets generated on the server)
-3. `docker compose build`, run migrations + seed (`migrate` service), restart the stack
+3. `deploy/hetzner/deploy.sh` on the server: `docker compose build`, migrations + seed (`migrate` service), recreate
+   backend, worker and frontend, check that every page is built and that the backend runs the new image. The script
+   runs from the uploaded file with stdin closed (a script piped through `ssh … bash -s` was cut off by
+   `docker compose run`, so the app kept running old images); the workflow fails unless it prints `DEPLOY_COMPLETE`.
 4. check `GET /health` inside the backend container
 
 ## Stack (`deploy/docker-compose.prod.yml`)
