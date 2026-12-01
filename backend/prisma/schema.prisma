@@ -434,16 +434,16 @@ model GenerationJob {
   @@index([sharedMomentId])
 }
 
-/// "Zajednički trenutak": one photo of the owner with up to three friends who accepted an invite.
+/// "Zajednički trenutak": one photo of the owner with up to four friends who accepted an invite.
 model SharedMoment {
   id           String             @id @default(cuid())
   /// One shared moment per user.
   ownerId      String             @unique
   sceneId      String
-  /// Juče / Danas / Jednog dana: everyone is moved by the same number of years (same calendar year).
+  /// Juče / Danas / Jednog dana.
   period       LifePeriod         @default(TODAY)
-  /// Years added to each person's current age (negative for YESTERDAY, 0 for TODAY).
-  yearsOffset  Int                @default(0)
+  /// Age everyone has on the photo (V2 step 2c); null for TODAY, where everyone keeps their own age.
+  targetAge    Int?
   status       SharedMomentStatus @default(WAITING)
   photoAssetId String?            @unique
   createdAt    DateTime           @default(now())

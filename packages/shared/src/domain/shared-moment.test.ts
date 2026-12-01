@@ -4,11 +4,11 @@ import { test } from "node:test";
 import {
   canShareMoment,
   checkUsername,
-  chooseSharedYearsOffset,
-  fitsSharedPhotoAge,
+  fitsSharedPhoto,
+  MAX_SHARED_FRIENDS,
   isSharedMomentUnlocked,
   normalizeUsername,
-  sharedTargetAge
+  sharedPhotoAge
 } from "./shared-moment.js";
 
 test("usernames are normalised and validated", () => {
@@ -44,21 +44,25 @@ test("an adult and a minor only when the adult is the confirmed guardian", () =>
   assert.equal(canShareMoment(adult, otherChild), false);
 });
 
-test("a shared moment moves everyone by the same number of years", () => {
-  const anyScene = { minAge: 6, maxAge: 90 };
-  assert.equal(chooseSharedYearsOffset("TODAY", 46, anyScene), 0);
-  assert.equal(chooseSharedYearsOffset("YESTERDAY", 46, anyScene, () => 0), -40);
-  assert.equal(chooseSharedYearsOffset("YESTERDAY", 46, { minAge: 10, maxAge: 19 }, () => 0.999), -34);
-  assert.equal(chooseSharedYearsOffset("SOMEDAY", 46, anyScene, () => 0), 10);
-  assert.equal(chooseSharedYearsOffset("SOMEDAY", 46, { minAge: 10, maxAge: 19 }), null);
-  assert.equal(sharedTargetAge(40, -25), 15);
+test("everyone has the same chosen age, except Danas where everyone keeps their own", () => {
+  assert.equal(sharedPhotoAge("TODAY", 46, null), 46);
+  assert.equal(sharedPhotoAge("YESTERDAY", 46, 9), 9);
+  assert.equal(sharedPhotoAge("SOMEDAY", 30, 70), 70);
+  assert.equal(sharedPhotoAge("SOMEDAY", 30, null), null);
+  assert.equal(MAX_SHARED_FRIENDS, 4);
 });
 
-test("a friend who would be too young, too old or outside the scene cannot join", () => {
+test("a friend fits only when the chosen age is possible for them and for the scene", () => {
   const anyScene = { minAge: 6, maxAge: 90 };
-  assert.equal(fitsSharedPhotoAge(30, -20, anyScene), true);
-  assert.equal(fitsSharedPhotoAge(25, -20, anyScene), false);
-  assert.equal(fitsSharedPhotoAge(80, 10, anyScene), true);
-  assert.equal(fitsSharedPhotoAge(81, 10, anyScene), false);
-  assert.equal(fitsSharedPhotoAge(30, -20, { minAge: 12, maxAge: 90 }), false);
+  // Juče at 9: everyone must be at least 14 today.
+  assert.equal(fitsSharedPhoto("YESTERDAY", 14, 9, anyScene), true);
+  assert.equal(fitsSharedPhoto("YESTERDAY", 13, 9, anyScene), false);
+  // Jednog dana at 70: everyone must be at most 60 today.
+  assert.equal(fitsSharedPhoto("SOMEDAY", 60, 70, anyScene), true);
+  assert.equal(fitsSharedPhoto("SOMEDAY", 61, 70, anyScene), false);
+  // Danas: the person's own age must fit the scene.
+  assert.equal(fitsSharedPhoto("TODAY", 16, null, { minAge: 18, maxAge: 90 }), false);
+  assert.equal(fitsSharedPhoto("TODAY", 30, null, anyScene), true);
+  assert.equal(fitsSharedPhoto("YESTERDAY", 30, 8, { minAge: 10, maxAge: 12 }), false);
+  assert.equal(fitsSharedPhoto("YESTERDAY", 30, null, anyScene), false);
 });

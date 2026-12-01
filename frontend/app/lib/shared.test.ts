@@ -22,9 +22,9 @@ test("dates are shown as day, month and time", () => {
   assert.equal(formatShortDateTime(local), "15. 10. u 09:05");
 });
 
-test("shared moments say how far back or ahead they are", () => {
+test("shared moments say which age everyone has", () => {
   const messages = getMessages("sr");
-  assert.equal(sharedWhen(messages, "YESTERDAY", -20), "pre 20 godina");
-  assert.equal(sharedWhen(messages, "SOMEDAY", 15), "za 15 godina");
-  assert.equal(sharedWhen(messages, "TODAY", 0), "danas");
+  assert.equal(sharedWhen(messages, "YESTERDAY", 9), "svi sa 9 godina");
+  assert.equal(sharedWhen(messages, "SOMEDAY", 70), "svi sa 70 godina");
+  assert.equal(sharedWhen(messages, "TODAY", null), "danas");
 });

@@ -133,7 +133,7 @@ export async function loadSharedSection(
         from: displayName(invite.sharedMoment.owner),
         sceneTitle: sceneTitle(invite.sharedMoment.scene, viewer.locale),
         period: invite.sharedMoment.period,
-        yearsOffset: invite.sharedMoment.yearsOffset,
+        targetAge: invite.sharedMoment.targetAge,
         expiresAt: invite.expiresAt.toISOString()
       }))
   };

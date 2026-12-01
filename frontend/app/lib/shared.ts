@@ -18,12 +18,11 @@ export function formatShortDateTime(iso: string): string {
   return `${date.getDate()}. ${date.getMonth() + 1}. u ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** "pre 20 godina" / "danas" / "za 15 godina" for a shared moment. */
-export function sharedWhen(messages: Messages, period: LifePeriod, yearsOffset: number): string {
+/** "danas" or "svi sa 9 godina" for a shared moment (everyone has the same age in Juče and Jednog dana). */
+export function sharedWhen(messages: Messages, period: LifePeriod, targetAge: number | null): string {
   const sh = messages.shared;
-  if (period === "YESTERDAY") return format(sh.whenPast, { years: -yearsOffset });
-  if (period === "SOMEDAY") return format(sh.whenFuture, { years: yearsOffset });
-  return sh.whenToday;
+  if (period === "TODAY" || targetAge === null) return sh.whenToday;
+  return format(sh.whenAge, { age: targetAge });
 }
 
 /** First letter of a name for an avatar, or "?" when the name is unknown. */

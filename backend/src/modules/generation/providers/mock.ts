@@ -90,6 +90,18 @@ export function createMockProvider(options: MockOptions): AiProvider {
       };
     },
 
+    async checkGroupQuality(input) {
+      return {
+        peopleCount: input.people,
+        distinctFaces: true,
+        agesMatch: true,
+        handsOk: true,
+        packageCount: input.product ? 1 : 0,
+        packageMatches: input.product ? true : null,
+        issues: ""
+      };
+    },
+
     async generatePhoto(input: GeneratePhotoInput) {
       await sleep(options.delayMs);
       if (random() < options.failureRate) {

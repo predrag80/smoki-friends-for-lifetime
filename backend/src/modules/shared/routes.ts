@@ -1,7 +1,6 @@
 import {
-  chooseSharedYearsOffset,
   createSharedMomentRequestSchema,
-  fitsSharedPhotoAge,
+  fitsSharedPhoto,
   getAge,
   GENERATION_WINDOW_MS,
   INVITES_PER_DAY,
@@ -34,7 +33,7 @@ import {
   loadSharingPerson
 } from "./data.js";
 import { inviteAcceptedMessage, sharedInviteMessage } from "./emails.js";
-import { displayName, fitsGroup, isOpenInvite, sceneTitle, slotsLeft } from "./service.js";
+import { checkSharedChoice, displayName, fitsGroup, isOpenInvite, sceneTitle, slotsLeft } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   reply.log.info({ status, code: error }, "Shared moment request rejected");
@@ -82,7 +81,7 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
   // The friend cannot fix these; the owner sees the reason next to the invite.
   const ageProblem = !fitsGroup(candidate, await loadMembers(moment.id))
     ? "INVITE_AGE_RULE"
-    : !fitsSharedPhotoAge(candidate.age, moment.yearsOffset, moment.scene)
+    : !fitsSharedPhoto(moment.period, candidate.age, moment.targetAge, moment.scene)
       ? "INVITE_PERIOD_AGE"
       : null;
   if (ageProblem) {
@@ -140,7 +139,7 @@ async function publicInviteRoutes(app: FastifyInstance) {
       from: displayName(invite.sharedMoment.owner),
       sceneTitle: sceneTitle(invite.sharedMoment.scene, invite.sharedMoment.owner.locale),
       period: invite.sharedMoment.period,
-      yearsOffset: invite.sharedMoment.yearsOffset,
+      targetAge: invite.sharedMoment.targetAge,
       status: expired ? "EXPIRED" : invite.status,
       expiresAt: invite.expiresAt.toISOString()
     };
@@ -151,7 +150,10 @@ async function publicInviteRoutes(app: FastifyInstance) {
 async function memberRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
 
-  /** Starts the user's shared moment (one per user) once all three life periods have a photo. */
+  /**
+   * Starts the user's shared moment (one per user) once one story has all three photos: period, scene and, for Juče
+   * and Jednog dana, the age everyone will have on the photo.
+   */
   app.post("/shared", async (request, reply) => {
     const parsed = createSharedMomentRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_BODY", issues: parsed.error.issues });
@@ -168,15 +170,18 @@ async function memberRoutes(app: FastifyInstance) {
     if (guard) return fail(reply, guard.status, guard.code);
 
     const scene = await prisma.scene.findUnique({ where: { id: parsed.data.sceneId } });
-    const age = getAge({ month: user.birthMonth, year: user.birthYear });
     const { period } = parsed.data;
-    // V2: every scene belongs to one period.
-    const yearsOffset = scene?.isActive && scene.period === period ? chooseSharedYearsOffset(period, age, scene) : null;
-    if (!scene || yearsOffset === null) return fail(reply, 422, "SCENE_NOT_AVAILABLE");
+    const choice = checkSharedChoice({
+      period,
+      ownerAge: getAge({ month: user.birthMonth, year: user.birthYear }),
+      targetAge: parsed.data.targetAge,
+      scene
+    });
+    if ("error" in choice || !scene) return fail(reply, 422, "error" in choice ? choice.error : "SCENE_NOT_AVAILABLE");
 
     try {
       const moment = await prisma.sharedMoment.create({
-        data: { ownerId: userId, sceneId: scene.id, period, yearsOffset }
+        data: { ownerId: userId, sceneId: scene.id, period, targetAge: choice.targetAge }
       });
       return reply.code(201).send({ id: moment.id });
     } catch (error) {
@@ -246,7 +251,7 @@ async function memberRoutes(app: FastifyInstance) {
       // so an invite never reveals whether an address has an account.
       const candidate = await loadSharingPerson(found.id);
       if (!fitsGroup(candidate, await loadMembers(moment.id))) return fail(reply, 422, "INVITE_AGE_RULE");
-      if (!fitsSharedPhotoAge(candidate.age, moment.yearsOffset, moment.scene)) {
+      if (!fitsSharedPhoto(moment.period, candidate.age, moment.targetAge, moment.scene)) {
         return fail(reply, 422, "INVITE_PERIOD_AGE");
       }
       invitee = found;
@@ -276,7 +281,7 @@ async function memberRoutes(app: FastifyInstance) {
         scene: sceneTitle(moment.scene, locale),
         hours: env.INVITE_TTL_HOURS,
         period: moment.period,
-        yearsOffset: moment.yearsOffset
+        targetAge: moment.targetAge
       }),
       request.log
     );

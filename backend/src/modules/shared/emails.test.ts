@@ -9,7 +9,7 @@ test("the invite names the sender, the scene and how long the link is valid", ()
     scene: "Filmsko veče",
     hours: 48,
     period: "TODAY",
-    yearsOffset: 0
+    targetAge: null
   });
   assert.equal(message.to, "friend@example.com");
   assert.equal(message.subject, "@marko te zove na zajedničku fotografiju");
@@ -30,8 +30,8 @@ test("photo ready falls back to Serbian", () => {
   assert.ok(message.text.includes("„Utakmica”"));
 });
 
-test("the invite says how far back or ahead the photo is", () => {
-  assert.equal(sharedWhen("YESTERDAY", -20), ", kakvi ste bili pre 20 godina");
-  assert.equal(sharedWhen("SOMEDAY", 15), ", kakvi ćete biti za 15 godina");
-  assert.equal(sharedWhen("TODAY", 0), "");
+test("the invite says which age everyone has on the photo", () => {
+  assert.equal(sharedWhen("YESTERDAY", 9), " (svi ćete biti deca od 9 godina)");
+  assert.equal(sharedWhen("SOMEDAY", 70), " (svi ćete imati po 70 godina)");
+  assert.equal(sharedWhen("TODAY", null), "");
 });

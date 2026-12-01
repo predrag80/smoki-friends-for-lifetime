@@ -4,6 +4,8 @@ import {
   getPeriodAgeRange,
   lifePeriods,
   momentSceneOptions,
+  proposeFrameAge,
+  scenesForAge,
   type CreateSharedMomentRequest,
   type LifePeriod,
   type SmokiMoment
@@ -18,9 +20,13 @@ import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage } from "../lib/messages";
 import { seededRandom } from "../lib/random";
 import { storyQueryKey, type SceneOption } from "../lib/story";
+import { AgeStepper } from "../story/age-stepper";
 import styles from "./people.module.css";
 
-/** Sheet for the shared moment: period, Smoki moment and the proposed scene (everyone moved by the same years). */
+/**
+ * Sheet for the shared moment: period, Smoki moment, the age everyone has on the photo (Juče and Jednog dana; Danas
+ * keeps everyone's own age) and the proposed scene.
+ */
 export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onClose: () => void }) {
   const { locale, messages } = useMessages();
   const s = messages.story;
@@ -32,6 +38,8 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
   const [period, setPeriod] = useState<LifePeriod>("TODAY");
   const [moment, setMoment] = useState<SmokiMoment | null>(null);
   const [choice, setChoice] = useState(0);
+  // Only the ages the owner changed; otherwise the proposal for the period and moment.
+  const [ages, setAges] = useState<Partial<Record<LifePeriod, number>>>({});
   const [seed] = useState(() => Math.random());
   const [error, setError] = useState<string | null>(null);
 
@@ -47,9 +55,13 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
     queryFn: () => apiFetch<{ scenes: SceneOption[] }>(`/scenes?period=${period}&currentAge=${currentAge}&locale=${locale}`),
     staleTime: 5 * 60 * 1000
   });
-  const options = moment
-    ? momentSceneOptions(moment, period, (scenes.data?.scenes ?? []).map((scene) => scene.id), seededRandom(seed))
-    : [];
+  const periodScenes = scenes.data?.scenes ?? [];
+  const range = getPeriodAgeRange(period, currentAge);
+  const proposedAge =
+    period === "TODAY" ? currentAge : moment ? proposeFrameAge(moment, period, currentAge, periodScenes, seededRandom(seed)) : null;
+  const age = period === "TODAY" ? currentAge : (ages[period] ?? proposedAge);
+  const options =
+    moment && age !== null ? momentSceneOptions(moment, period, scenesForAge(periodScenes, age), seededRandom(seed)) : [];
   const sceneId = options.length ? options[choice % options.length] : null;
   const scene = scenes.data?.scenes.find((item) => item.id === sceneId) ?? null;
 
@@ -65,8 +77,8 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (!scene) return setError("SCENE_NOT_AVAILABLE");
-    submit.mutate({ period, sceneId: scene.id });
+    if (!scene || age === null) return setError("SCENE_NOT_AVAILABLE");
+    submit.mutate({ period, sceneId: scene.id, ...(period === "TODAY" ? {} : { targetAge: age }) });
   }
 
   return (
@@ -114,6 +126,22 @@ export function SharedBuilder({ currentAge, onClose }: { currentAge: number; onC
               }}
             />
           </fieldset>
+
+          {moment && range && age !== null && period !== "TODAY" ? (
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>{sh.ageLabel}</legend>
+              <AgeStepper
+                value={age}
+                min={range.min}
+                max={range.max}
+                label={sh.ageLabel}
+                onChange={(value) => {
+                  setAges((current) => ({ ...current, [period]: value }));
+                  setChoice(0);
+                }}
+              />
+            </fieldset>
+          ) : null}
 
           {moment ? (
             <div className={styles.proposal} aria-live="polite">

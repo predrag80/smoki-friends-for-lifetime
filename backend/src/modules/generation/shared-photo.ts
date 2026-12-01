@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { findAnyScene, getAge, sharedTargetAge } from "@sffl/shared";
+import { findAnyScene, getAge, sharedPhotoAge } from "@sffl/shared";
 
 import { getEnv } from "../../config/env.js";
 import { toDeliveryImage } from "../../lib/images.js";
@@ -9,12 +9,13 @@ import { prisma } from "../../lib/prisma.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
 import { sharedPhotoReadyMessage } from "../shared/emails.js";
 import { sceneTitle } from "../shared/service.js";
-import { needsAnotherCandidate, weakestScore } from "./likeness.js";
+import { weakestScore } from "./likeness.js";
 import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
 import { getPackshotFor } from "./product-reference.js";
 import { buildSharedPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
+import { groupQualityVerdict, isBetterCandidate, likenessVerdict, type Verdict } from "./quality.js";
 import { nextRetryDelay } from "./retry.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -35,7 +36,10 @@ async function finishJob(jobId: string, status: "CANCELED", errorCode: string) {
   });
 }
 
-/** One photo with the owner and every friend who accepted, all at their current age. */
+/**
+ * One photo with the owner and every friend who accepted: everyone at their own age for Danas, everyone at the same
+ * chosen age for Juče and Jednog dana.
+ */
 export async function processSharedPhotoJob(jobId: string, provider: AiProvider, logger: Logger): Promise<void> {
   const job = await prisma.generationJob.findUniqueOrThrow({
     where: { id: jobId },
@@ -80,7 +84,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
         continue;
       }
       const currentAge = getAge({ month: person.birthMonth, year: person.birthYear });
-      const targetAge = sharedTargetAge(currentAge, moment.yearsOffset);
+      const targetAge = sharedPhotoAge(moment.period, currentAge, moment.targetAge) ?? currentAge;
       const photo = { data: await getObject(asset.storageKey), mimeType: asset.contentType };
       let reference: ImageInput = photo;
       if (portraits) {
@@ -140,14 +144,37 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
         )
       );
 
+    // Likeness of everyone, plus the group check (PHOTO_QA_CHECK): right number of people, distinct faces, ages,
+    // hands and packaging.
+    const evaluate = async (candidate: GeneratedImage): Promise<Verdict | null> => {
+      const likeness = await score(candidate);
+      if (!env.PHOTO_QA_CHECK) return likenessVerdict(likeness);
+      const report = await provider
+        .checkGroupQuality({
+          generated: { data: candidate.image, mimeType: candidate.mimeType },
+          people: people.length,
+          ages: people.map((person) => person.targetAge),
+          period: moment.period,
+          product: productImage
+        })
+        .catch(() => null);
+      return report
+        ? groupQualityVerdict(report, { people: people.length, productExpected: Boolean(productImage), likeness })
+        : likenessVerdict(likeness);
+    };
+
     let result = await generate();
-    const firstScore = await score(result);
-    if (needsAnotherCandidate(firstScore)) {
-      logger.info({ jobId: job.id, score: firstScore }, "Someone in the shared photo looks off, generating another candidate");
+    let verdict = await evaluate(result);
+    if (verdict && !verdict.pass) {
+      logger.info({ jobId: job.id, problems: verdict.problems, likeness: verdict.likeness }, "Shared photo failed the quality check, generating another candidate");
       const second = await generate().catch(() => null);
-      const secondScore = second ? await score(second) : null;
-      if (second && (secondScore ?? 0) > (firstScore ?? 0)) result = second;
+      const secondVerdict = second ? await evaluate(second) : null;
+      if (second && isBetterCandidate(secondVerdict, verdict)) {
+        result = second;
+        verdict = secondVerdict;
+      }
     }
+    if (verdict) logger.info({ jobId: job.id, pass: verdict.pass, problems: verdict.problems, likeness: verdict.likeness }, "Shared photo quality");
 
     const image = await toDeliveryImage(result.image);
     const storageKey = mediaKey(moment.ownerId, "photo", randomUUID(), image.extension);

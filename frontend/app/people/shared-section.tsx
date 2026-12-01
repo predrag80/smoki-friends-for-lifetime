@@ -89,7 +89,7 @@ function SceneHeading({ moment }: { moment: SharedMomentDto }) {
     <div>
       <h3 className={styles.scene}>{moment.scene.title}</h3>
       <p className={screen.mini}>
-        {messages.story.periods[moment.period]} · {sharedWhen(messages, moment.period, moment.yearsOffset)}
+        {messages.story.periods[moment.period]} · {sharedWhen(messages, moment.period, moment.targetAge)}
       </p>
     </div>
   );
@@ -289,7 +289,7 @@ function IncomingInvites({ invites }: { invites: IncomingInvite[] }) {
               {format(sh.incomingText, {
                 from: invite.from,
                 scene: invite.sceneTitle,
-                when: sharedWhen(messages, invite.period, invite.yearsOffset)
+                when: sharedWhen(messages, invite.period, invite.targetAge)
               })}
             </p>
             <div className={screen.two}>

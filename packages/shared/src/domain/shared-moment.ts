@@ -1,8 +1,8 @@
 import { ADULT_AGE } from "./age.js";
-import { getSceneAgeRange, lifePeriods, MAX_SCENE_AGE, MIN_SCENE_AGE, pickRandomAge, type LifePeriod } from "./life-periods.js";
+import { getPeriodAgeRange, lifePeriods, type LifePeriod } from "./life-periods.js";
 
-/** "Zajednički trenutak": one shared photo per user with up to three invited friends. */
-export const MAX_SHARED_FRIENDS = 3;
+/** "Zajednički trenutak": one shared photo per user with up to four invited friends (V2, agreed 2026-11-30). */
+export const MAX_SHARED_FRIENDS = 4;
 export const DEFAULT_INVITE_TTL_HOURS = 48;
 export const INVITES_PER_DAY = 10;
 /** Manual regenerations of the shared photo per rolling 24 h (acceptances regenerate automatically). */
@@ -61,28 +61,21 @@ export function canShareMoment(a: SharingPerson, b: SharingPerson): boolean {
 type SceneAges = { minAge: number; maxAge: number };
 
 /**
- * Years everyone in a shared photo is moved by: 0 for TODAY; for YESTERDAY and SOMEDAY a random age of the owner
- * inside the period and scene, so everyone appears as they were (or will be) in the same calendar year.
- * Null when the scene does not fit the owner in this period.
+ * Age a person has on the shared photo (V2 step 2c, visual direction: everyone the same age). Danas: everyone at
+ * their own age today; Juče and Jednog dana: the age the owner chose, the same for everyone.
  */
-export function chooseSharedYearsOffset(
-  period: LifePeriod,
-  ownerAge: number,
-  scene: SceneAges,
-  random: () => number = Math.random
-): number | null {
-  const range = getSceneAgeRange(period, ownerAge, scene);
-  if (!range) return null;
-  return period === "TODAY" ? 0 : pickRandomAge(range, random) - ownerAge;
+export function sharedPhotoAge(period: LifePeriod, personAge: number, targetAge: number | null): number | null {
+  return period === "TODAY" ? personAge : targetAge;
 }
 
-/** Age a person has on the shared photo. */
-export function sharedTargetAge(currentAge: number, yearsOffset: number): number {
-  return currentAge + yearsOffset;
-}
-
-/** A person fits the shared photo when their age on it is possible at all and allowed by the scene. */
-export function fitsSharedPhotoAge(currentAge: number, yearsOffset: number, scene: SceneAges): boolean {
-  const age = sharedTargetAge(currentAge, yearsOffset);
-  return age >= MIN_SCENE_AGE && age <= MAX_SCENE_AGE && age >= scene.minAge && age <= scene.maxAge;
+/**
+ * A person fits the shared photo when their age on it is possible for them in this period (e.g. for Juče at least
+ * five years younger than today, for Jednog dana at least ten years older) and allowed by the scene.
+ */
+export function fitsSharedPhoto(period: LifePeriod, personAge: number, targetAge: number | null, scene: SceneAges): boolean {
+  const age = sharedPhotoAge(period, personAge, targetAge);
+  const range = getPeriodAgeRange(period, personAge);
+  return (
+    age !== null && range !== null && age >= range.min && age <= range.max && age >= scene.minAge && age <= scene.maxAge
+  );
 }

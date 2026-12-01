@@ -147,19 +147,23 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   the packshot as it is, Jednog dana an evolved design that keeps the red colour, logo and brand elements.
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods
   and the user has a username (chosen at registration or on the account page). One per user: a period (Juče / Danas /
-  Jednog dana) and a scene; everyone is moved by the same number of years (`yearsOffset`, chosen at random from the
-  owner's age, so the photo is from one calendar year); for Juče each person's aged portrait is the reference. A
-  friend whose age on the photo would be impossible or outside the scene cannot join (`INVITE_PERIOD_AGE`; the owner
-  sees the reason next to the invite, `SharedInvite.problem`). Up to 3 friends invited by email or username (10 invites/day, link valid
+  Jednog dana), a scene of that period and, since V2 step 2c (2026-12-01), one age for everyone (visual direction):
+  Danas keeps everyone's own age (`targetAge` null); for Juče and Jednog dana the owner picks the age with − / +
+  (proposed like a story frame) and everyone is that age (`SharedMoment.targetAge`, `checkSharedChoice`). For Juče each
+  person's aged portrait at that age is the reference. A friend for whom the age is impossible (Juče: at least 5 years
+  younger than today; Jednog dana: at least 10 years older, up to 90) or outside the scene cannot join
+  (`fitsSharedPhoto`, `INVITE_PERIOD_AGE`; the owner sees the reason next to the invite, `SharedInvite.problem`). Up to
+  4 friends (5 people on the photo) invited by email or username (10 invites/day, link valid
   `INVITE_TTL_HOURS`, default 48; token in the request body, page `/invite?token=`). Each acceptance queues a
-  `SHARED_PHOTO` job with everyone (owner reference first, per-person likeness check, one retry); the owner may
+  `SHARED_PHOTO` job with everyone (owner reference first, per-person likeness check, group quality check with
+  `PHOTO_QA_CHECK`: number of people, distinct faces, ages, hands, packaging; one extra candidate); the owner may
   regenerate 3×/24 h (`GenerationJob.manual`). Age rule: adults with adults, minors with minors; adult + minor only
   when the adult's email is the minor's confirmed guardian email; the scene must fit every age. Email invites check
   the age rule only on acceptance (never reveal whether an address has an account). The photo belongs to the owner
   and is visible to everyone on it; when someone leaves or deletes the account it is deleted and made again
   without them. Emails: invite, accepted, photo ready. Inclusion in the final film is still open.
-  V2 (agreed 2026-11-30, step 2): up to 4 friends; the AI group photo stays and a group film is added (the group
-  film moves to phase 5 with the other montages, agreed 2026-12-01).
+  The group prompt asks for real interaction (not separate portraits), one gag and states the shared age. A group
+  film is added in phase 5 with the other montages (agreed 2026-12-01); the AI group photo stays.
 - V2 prototype decisions (2026-11-30):
   - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
     (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
@@ -173,8 +177,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   - Image prompts and checks follow the client's "Smoki – vizuelna direkcija" (SharePoint): one action and one
     visual gag per frame, past = childhood memory in the look of a family photo of that era, imaginative but warm
     future, packaging per period (old / current / evolved), everyone the same age in shared photos, continuity across
-    the three periods, a quality check for likeness, hands and duplicate products (solo photos: step 2b; shared
-    photos: step 2c).
+    the three periods, a quality check for likeness, hands and duplicate products (done in steps 2b and 2c).
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /
   Galerija) and the same tabs in the header on desktop, plus Novosti and Nalog. Screens: `/` (landing), `/example`,
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
@@ -223,7 +226,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    - 2b — moment-based catalog of 36 scenes (4 moments × 3 periods × 3; drafted by us, reviewed by the client),
      prompts per the visual direction, packaging per period, QA check after every photo (`PHOTO_QA_CHECK`, on). (done;
      the scenes still need a run on the real model with `poc:photos` and the client's review)
-   - 2c — shared moment with up to 4 friends, everyone the same age. The group film moves to phase 5.
+   - 2c — shared moment with up to 4 friends, everyone the same age, group quality check. The group film moves to
+     phase 5. (done)
 5. Video pipeline — montage job that edits a video from the generated scene photos (no AI video),
    queue/status, fallback on failure.
 6. "Moji filmovi" — film library, Galerija and the master film (1–9 chosen frames) montage job.

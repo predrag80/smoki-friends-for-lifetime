@@ -50,6 +50,29 @@ export type QualityReport = {
   issues: string;
 };
 
+export type GroupQualityCheckInput = {
+  generated: ImageInput;
+  /** How many people must be on the photo. */
+  people: number;
+  /** Age of each person on the photo (all equal for Juče and Jednog dana). */
+  ages: number[];
+  period: LifePeriod;
+  product?: ImageInput;
+};
+
+/** Answer of the group quality check; likeness is rated per person separately (rateLikeness). */
+export type GroupQualityReport = {
+  peopleCount: number;
+  /** Every person has a different face (no duplicated or merged faces). */
+  distinctFaces: boolean;
+  /** Everyone plausibly looks the age they should have. */
+  agesMatch: boolean;
+  handsOk: boolean;
+  packageCount: number;
+  packageMatches: boolean | null;
+  issues: string;
+};
+
 export interface AiProvider {
   readonly name: string;
   checkFace(image: Buffer, mimeType: string): Promise<FaceCheckResult>;
@@ -67,6 +90,8 @@ export interface AiProvider {
   }): Promise<number>;
   /** Quality check of a generated solo photo: likeness, age, hands, duplicate products and packaging. */
   checkQuality(input: QualityCheckInput): Promise<QualityReport>;
+  /** Quality check of a shared photo: number of people, distinct faces, ages, hands and packaging. */
+  checkGroupQuality(input: GroupQualityCheckInput): Promise<GroupQualityReport>;
 }
 
 /** Provider failure; `retryable` decides whether the job is retried. */

@@ -377,20 +377,20 @@ const sr = {
   },
   shared: {
     title: "Zajednički trenutak",
-    intro: "Jedna fotografija sa do tri prijatelja, svi u sadašnjim godinama, u sceni koju izabereš.",
-    locked: "Otključava se kada napraviš sva tri trenutka: Juče, Danas i Jednog dana.",
+    intro: "Jedna fotografija sa do četiri prijatelja, u sceni koju izabereš. Juče i Jednog dana ste svi istog uzrasta.",
+    locked: "Otključava se kada jedna tvoja priča ima sva tri kadra: Juče, Danas i Jednog dana.",
     needUsername: "Za zajednički trenutak potrebno ti je korisničko ime, da bi te prijatelji prepoznali.",
     needUsernameCta: "Izaberi korisničko ime",
     start: "Napravi zajednički trenutak",
     builderTitle: "Zajednički trenutak",
     periodLabel: "Kada je trenutak?",
     periodHints: {
-      YESTERDAY: "Svi ste mlađi za isti broj godina, kao na fotografiji iz iste godine. Koliko godina unazad biramo mi.",
-      TODAY: "Svi ste u svojim sadašnjim godinama.",
-      SOMEDAY: "Svi ste stariji za isti broj godina. Koliko godina unapred biramo mi."
+      YESTERDAY: "Svi ste deca istog uzrasta. Prijatelj danas mora imati bar 5 godina više od izabranog uzrasta.",
+      TODAY: "Svako je u svojim sadašnjim godinama.",
+      SOMEDAY: "Svi ste istog uzrasta u budućnosti. Prijatelj danas mora imati bar 10 godina manje od izabranog uzrasta."
     },
-    whenPast: "pre {years} godina",
-    whenFuture: "za {years} godina",
+    ageLabel: "Uzrast svih na fotografiji",
+    whenAge: "svi sa {age} godina",
     whenToday: "danas",
     momentLabel: "Vaš Smoki momenat",
     sceneLabel: "Scena",
@@ -410,7 +410,7 @@ const sr = {
     inviteExpired: "istekao",
     cancelInvite: "Povuci",
     inviteProblems: {
-      INVITE_PERIOD_AGE: "ne može da prihvati: godine na slici ne odgovaraju periodu ili sceni",
+      INVITE_PERIOD_AGE: "ne može da prihvati: izabrani uzrast ili scena ne odgovaraju njegovim godinama",
       INVITE_AGE_RULE: "ne može da prihvati: punoletni i maloletni mogu zajedno samo uz potvrđenog roditelja"
     } as Record<string, string>,
     inviteLabel: "Pozovi prijatelja",
@@ -530,7 +530,7 @@ const sr = {
     SHARED_EXISTS: "Već imaš zajednički trenutak.",
     SHARED_NOT_FOUND: "Zajednički trenutak nije pronađen.",
     SHARED_NEEDS_FRIEND: "Fotografiju pravimo kada bar jedan prijatelj prihvati poziv.",
-    FRIEND_LIMIT_REACHED: "Na fotografiji mogu biti najviše tri prijatelja.",
+    FRIEND_LIMIT_REACHED: "Na fotografiji mogu biti najviše četiri prijatelja.",
     INVITE_LIMIT_REACHED: "Danas si poslao/la mnogo poziva. Probaj ponovo sutra.",
     INVITE_SELF: "Ne možeš da pozoveš sebe.",
     ALREADY_INVITED: "Ova osoba je već pozvana.",
@@ -542,7 +542,7 @@ const sr = {
     INVITE_AGE_RULE:
       "Ovaj poziv nije moguć: punoletni i maloletni korisnici mogu biti na istoj fotografiji samo ako je u pitanju roditelj ili staratelj. Možda i scena nije za sve uzraste.",
     INVITE_PERIOD_AGE:
-      "Na ovoj fotografiji bi bio/la premlad/a ili prestar/a za izabrani period i scenu. Zamoli osobu koja te je pozvala da napravi trenutak za Danas ili Jednog dana, ili sa drugom scenom.",
+      "Izabrani uzrast ili scena ne odgovaraju tvojim godinama: za Juče moraš danas imati bar 5 godina više, a za Jednog dana bar 10 godina manje od uzrasta na fotografiji. Zamoli osobu koja te je pozvala da izabere drugi uzrast ili Danas.",
     INVITE_NEEDS_PHOTO: "Da prihvatiš poziv, prvo postavi svoju fotografiju u Mojoj priči.",
     INVITE_NEEDS_READY: "Da prihvatiš poziv, prvo završi korake na svom nalogu: potvrda email adrese i saglasnosti.",
     inviteTargetInvalid: "Unesi email adresu ili korisničko ime.",

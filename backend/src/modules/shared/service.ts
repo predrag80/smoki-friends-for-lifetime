@@ -11,6 +11,7 @@ import {
   type Territory
 } from "@sffl/shared";
 
+import { checkMomentChoice, type MomentChoiceError } from "../generation/rules.js";
 import { mediaUrl } from "../story/service.js";
 
 type Person = { id: string; username: string | null; email: string };
@@ -19,7 +20,7 @@ export type SharedRow = {
   id: string;
   ownerId: string;
   period: LifePeriod;
-  yearsOffset: number;
+  targetAge: number | null;
   status: SharedMomentDto["status"];
   photoAssetId: string | null;
   scene: { id: string; territory: Territory; translations: { locale: AppLocale; title: string }[] };
@@ -61,6 +62,25 @@ export function slotsLeft(friends: number, openInvites: number): number {
   return Math.max(0, MAX_SHARED_FRIENDS - friends - openInvites);
 }
 
+/**
+ * The owner's choice for a new shared moment: an active scene of the period, and for Juče and Jednog dana the age
+ * everyone will have (it must be possible for the owner and fit the scene). Danas keeps everyone's own age (null).
+ */
+export function checkSharedChoice(input: {
+  period: LifePeriod;
+  ownerAge: number;
+  targetAge?: number;
+  scene: { minAge: number; maxAge: number; isActive: boolean; period: LifePeriod | null } | null;
+}): { targetAge: number | null } | { error: MomentChoiceError } {
+  const { period, ownerAge, scene } = input;
+  if (!scene || !scene.isActive || scene.period !== period) return { error: "SCENE_NOT_AVAILABLE" };
+  const age = period === "TODAY" ? ownerAge : input.targetAge;
+  if (age === undefined) return { error: "AGE_OUT_OF_PERIOD_RANGE" };
+  const error = checkMomentChoice({ period, targetAge: age, currentAge: ownerAge, scene });
+  if (error) return { error };
+  return { targetAge: period === "TODAY" ? null : age };
+}
+
 /** A person may join when the age rule holds against everyone already in the photo. */
 export function fitsGroup(candidate: SharingPerson, members: readonly SharingPerson[]): boolean {
   return members.every((member) => canShareMoment(candidate, member));
@@ -88,7 +108,7 @@ export function toSharedMomentDto(
     owner: displayName(row.owner),
     scene: { id: row.scene.id, title: sceneTitle(row.scene, options.locale), territory: row.scene.territory },
     period: row.period,
-    yearsOffset: row.yearsOffset,
+    targetAge: row.targetAge,
     status: row.status,
     pending,
     photoUrl: row.photoAssetId ? mediaUrl(options.apiUrl, row.photoAssetId) : null,

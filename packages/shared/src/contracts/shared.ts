@@ -11,9 +11,11 @@ export const usernameSchema = z.string().max(USERNAME_MAX_LENGTH + 5).transform(
 export const usernameUpdateRequestSchema = z.object({ username: usernameSchema });
 export type UsernameUpdateRequest = z.input<typeof usernameUpdateRequestSchema>;
 
+/** Juče and Jednog dana need the age everyone has on the photo; Danas ignores it (everyone keeps their own age). */
 export const createSharedMomentRequestSchema = z.object({
   period: z.enum(lifePeriods).default("TODAY"),
-  sceneId: z.string().min(1).max(64)
+  sceneId: z.string().min(1).max(64),
+  targetAge: z.number().int().min(0).max(120).optional()
 });
 export type CreateSharedMomentRequest = z.input<typeof createSharedMomentRequestSchema>;
 
@@ -77,8 +79,8 @@ export const sharedMomentDtoSchema = z.object({
   owner: z.string().nullable(),
   scene: sceneSchema,
   period: z.enum(lifePeriods),
-  /** Years everyone is moved by (negative = in the past). */
-  yearsOffset: z.number(),
+  /** Age everyone has on the photo; null for Danas, where everyone keeps their own age. */
+  targetAge: z.number().nullable(),
   status: z.enum(sharedMomentStatuses),
   pending: z.boolean(),
   photoUrl: z.string().nullable(),
@@ -96,7 +98,7 @@ export const incomingInviteSchema = z.object({
   from: z.string(),
   sceneTitle: z.string(),
   period: z.enum(lifePeriods),
-  yearsOffset: z.number(),
+  targetAge: z.number().nullable(),
   expiresAt: z.string()
 });
 export type IncomingInvite = z.infer<typeof incomingInviteSchema>;
@@ -115,7 +117,7 @@ export const invitePreviewSchema = z.object({
   from: z.string(),
   sceneTitle: z.string(),
   period: z.enum(lifePeriods),
-  yearsOffset: z.number(),
+  targetAge: z.number().nullable(),
   status: z.enum(inviteStatuses),
   expiresAt: z.string()
 });

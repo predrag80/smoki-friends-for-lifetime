@@ -40,10 +40,10 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
-/** ", pre 20 godina" / ", za 15 godina" / "" (Serbian; used in the invite text). */
-export function sharedWhen(period: LifePeriod, yearsOffset: number): string {
-  if (period === "YESTERDAY") return `, kakvi ste bili pre ${-yearsOffset} godina`;
-  if (period === "SOMEDAY") return `, kakvi ćete biti za ${yearsOffset} godina`;
+/** " (svi ćete biti deca od 9 godina)" / " (svi ćete imati po 70 godina)" / "" (Serbian; used in the invite text). */
+export function sharedWhen(period: LifePeriod, targetAge: number | null): string {
+  if (period === "YESTERDAY" && targetAge !== null) return ` (svi ćete biti deca od ${targetAge} godina)`;
+  if (period === "SOMEDAY" && targetAge !== null) return ` (svi ćete imati po ${targetAge} godina)`;
   return "";
 }
 
@@ -51,14 +51,14 @@ export function sharedInviteMessage(
   locale: AppLocale,
   to: string,
   link: string,
-  values: { from: string; scene: string; hours: number; period: LifePeriod; yearsOffset: number }
+  values: { from: string; scene: string; hours: number; period: LifePeriod; targetAge: number | null }
 ): MailMessage {
   const copy = pickCopy(inviteCopy, locale);
   const strings = {
     from: values.from,
     scene: values.scene,
     hours: String(values.hours),
-    when: sharedWhen(values.period, values.yearsOffset)
+    when: sharedWhen(values.period, values.targetAge)
   };
   const subject = fill(copy.subject, strings);
   return { to, subject, ...renderEmail({ ...copy, subject }, link, fill(copy.body, strings)) };

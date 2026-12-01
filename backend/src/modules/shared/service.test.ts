@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { displayName, fitsGroup, isOpenInvite, slotsLeft, toSharedMomentDto, type SharedRow } from "./service.js";
+import {
+  checkSharedChoice,
+  displayName,
+  fitsGroup,
+  isOpenInvite,
+  slotsLeft,
+  toSharedMomentDto,
+  type SharedRow
+} from "./service.js";
 
 const now = new Date("2026-10-13T12:00:00Z");
 const later = new Date("2026-10-14T12:00:00Z");
@@ -11,7 +19,7 @@ const row: SharedRow = {
   id: "s1",
   ownerId: "u1",
   period: "TODAY",
-  yearsOffset: 0,
+  targetAge: null,
   status: "PHOTO_READY",
   photoAssetId: "a1",
   scene: { id: "movie-night", territory: "RELAXING", translations: [{ locale: "sr", title: "Filmsko veče" }] },
@@ -31,10 +39,11 @@ test("display names use the username or a masked email", () => {
   assert.equal(displayName({ username: null, email: "ana@example.com" }), "a***@example.com");
 });
 
-test("slots count friends and open invites, never below zero", () => {
-  assert.equal(slotsLeft(0, 0), 3);
-  assert.equal(slotsLeft(1, 1), 1);
+test("slots count friends and open invites (up to four), never below zero", () => {
+  assert.equal(slotsLeft(0, 0), 4);
+  assert.equal(slotsLeft(1, 1), 2);
   assert.equal(slotsLeft(2, 2), 0);
+  assert.equal(slotsLeft(3, 2), 0);
   assert.equal(isOpenInvite({ status: "PENDING", expiresAt: later }, now), true);
   assert.equal(isOpenInvite({ status: "PENDING", expiresAt: earlier }, now), false);
   assert.equal(isOpenInvite({ status: "DECLINED", expiresAt: later }, now), false);
@@ -58,7 +67,8 @@ test("the owner sees invites, slots and generations left", () => {
       ["p****@example.com", "EXPIRED", "INVITE_PERIOD_AGE"]
     ]
   );
-  assert.equal(dto.slotsLeft, 1);
+  assert.equal(dto.slotsLeft, 2);
+  assert.equal(dto.targetAge, null);
   assert.equal(dto.generationsLeft, 2);
 });
 
@@ -91,4 +101,30 @@ test("a new person must fit the age rule with everyone already in the photo", ()
   assert.equal(fitsGroup(child, [parent]), true);
   assert.equal(fitsGroup(child, [parent, otherAdult]), false);
   assert.equal(fitsGroup(otherAdult, [parent]), true);
+});
+
+test("the owner picks one age for everyone in Juče and Jednog dana; Danas keeps everyone's own age", () => {
+  const scene = (period: "YESTERDAY" | "TODAY" | "SOMEDAY", minAge = 6, maxAge = 90) => ({ minAge, maxAge, isActive: true, period });
+  assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 36, targetAge: 50, scene: scene("TODAY") }), { targetAge: null });
+  assert.deepEqual(checkSharedChoice({ period: "YESTERDAY", ownerAge: 36, targetAge: 9, scene: scene("YESTERDAY", 6, 12) }), {
+    targetAge: 9
+  });
+  assert.deepEqual(checkSharedChoice({ period: "SOMEDAY", ownerAge: 36, targetAge: 88, scene: scene("SOMEDAY", 22) }), {
+    targetAge: 88
+  });
+  assert.deepEqual(checkSharedChoice({ period: "YESTERDAY", ownerAge: 36, scene: scene("YESTERDAY") }), {
+    error: "AGE_OUT_OF_PERIOD_RANGE"
+  });
+  assert.deepEqual(checkSharedChoice({ period: "YESTERDAY", ownerAge: 36, targetAge: 13, scene: scene("YESTERDAY") }), {
+    error: "AGE_OUT_OF_PERIOD_RANGE"
+  });
+  assert.deepEqual(checkSharedChoice({ period: "SOMEDAY", ownerAge: 36, targetAge: 50, scene: scene("SOMEDAY", 60) }), {
+    error: "SCENE_NOT_AVAILABLE"
+  });
+  assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 16, scene: scene("TODAY", 18) }), { error: "SCENE_NOT_AVAILABLE" });
+  assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 36, scene: scene("SOMEDAY") }), { error: "SCENE_NOT_AVAILABLE" });
+  assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 36, scene: { ...scene("TODAY"), isActive: false } }), {
+    error: "SCENE_NOT_AVAILABLE"
+  });
+  assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 36, scene: null }), { error: "SCENE_NOT_AVAILABLE" });
 });

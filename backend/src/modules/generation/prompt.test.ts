@@ -201,3 +201,30 @@ test("shared photos ask for real interaction, one gag and natural hands", () => 
   assert.match(prompt, /Mood: cosy, warm and intimate, a real moment/);
   assert.match(prompt, /four fingers and a thumb/);
 });
+
+test("a shared photo in Juče or Jednog dana puts everyone at the same age, with up to five people", () => {
+  const people = [36, 40, 33, 45, 38].map((currentAge) => ({ currentAge, targetAge: 70 }));
+  const prompt = buildSharedPhotoPrompt({
+    scenePrompt: "a stadium lounge",
+    territory: "SPORT_CHEERING",
+    period: "SOMEDAY",
+    people,
+    productReference: true,
+    now
+  });
+  assert.match(prompt, /5 people together/);
+  assert.match(prompt, /the fifth reference image shows person 5 today, aged 38/);
+  assert.match(prompt, /Everyone is the same age in this photo: 70 \(an older adult\)/);
+  assert.match(prompt, /The sixth reference image shows a snack package/);
+  const today = buildSharedPhotoPrompt({
+    scenePrompt: "a living room",
+    territory: "RELAXING",
+    period: "TODAY",
+    people: [
+      { currentAge: 30, targetAge: 30 },
+      { currentAge: 41, targetAge: 41 }
+    ],
+    now
+  });
+  assert.doesNotMatch(today, /same age in this photo/);
+});

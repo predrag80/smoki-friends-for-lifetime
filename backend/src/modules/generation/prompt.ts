@@ -30,7 +30,8 @@ export type PromptInput = {
   calmExpression?: boolean;
 };
 
-const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
+/** Up to five people (owner and four friends) plus the packshot. */
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
 const territoryMood: Record<Territory, string> = {
   RELAXING: "calm, cosy and personal",
@@ -246,13 +247,14 @@ export function buildAgedPortraitPrompt(input: {
 export type SharedPerson = {
   /** Age today (in the person's reference photo, or the portrait's age for YESTERDAY). */
   currentAge: number;
-  /** Age on the shared photo (currentAge + years offset). */
+  /** Age on the shared photo: own age for TODAY, the same chosen age for everyone otherwise. */
   targetAge: number;
 };
 
 /**
- * "Zajednički trenutak": one reference per person, in this order. For YESTERDAY the references are portraits that
- * already show each person at their age on the photo; for TODAY and SOMEDAY they are today's photos.
+ * "Zajednički trenutak": one reference per person, in this order (owner and up to four friends). For YESTERDAY the
+ * references are portraits that already show each person at the shared age; for TODAY and SOMEDAY they are today's
+ * photos. In Juče and Jednog dana everyone has the same age (visual direction).
  */
 export function buildSharedPhotoPrompt(input: {
   scenePrompt: string;
@@ -282,6 +284,8 @@ export function buildSharedPhotoPrompt(input: {
       `(${lifeStage(person.targetAge)}, ${person.targetAge - person.currentAge} years older)`
     );
   };
+  const sameAge =
+    input.period !== "TODAY" && first !== undefined && input.people.every((person) => person.targetAge === first.targetAge);
   const ageRule =
     input.period === "SOMEDAY"
       ? "Show everyone older with believable age-appropriate changes to skin, hair, face shape and body, while each face stays clearly recognisable."
@@ -293,6 +297,9 @@ export function buildSharedPhotoPrompt(input: {
     `All ${count} people appear exactly once, side by side as one group, each with the face from their own reference image: ` +
       "same face shape, eyes, eyebrows, nose, mouth, ears, hairline and skin tone. Never merge, swap or average faces, and never add a second copy of anyone.",
     ageRule,
+    ...(sameAge && first
+      ? [`Everyone is the same age in this photo: ${first.targetAge} (${lifeStage(first.targetAge)}), like friends who grew up together.`]
+      : []),
     "Each person must unmistakably look their age in this photo" +
       (input.people.some((person) => person.targetAge < 18) ? "; children and teenagers look like children and teenagers, not adults" : "") +
       ".",

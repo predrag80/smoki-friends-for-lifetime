@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isBetterCandidate, likenessVerdict, qualityVerdict } from "./quality.js";
+import { groupQualityVerdict, isBetterCandidate, likenessVerdict, qualityVerdict } from "./quality.js";
 
 const good = { likeness: 8, ageMatches: true, handsOk: true, packageCount: 1, packageMatches: true, issues: "" };
 
@@ -38,4 +38,16 @@ test("the better candidate has fewer problems, then a higher likeness", () => {
   assert.equal(isBetterCandidate({ ...hands, likeness: 10 }, hands), true);
   assert.equal(isBetterCandidate(null, hands), false);
   assert.equal(isBetterCandidate(hands, null), true);
+});
+
+test("a shared photo needs everyone exactly once, distinct faces and the same checks as a solo photo", () => {
+  const group = { peopleCount: 5, distinctFaces: true, agesMatch: true, handsOk: true, packageCount: 1, packageMatches: true, issues: "" };
+  assert.deepEqual(groupQualityVerdict(group, { people: 5, productExpected: true, likeness: 7 }), { pass: true, problems: [], likeness: 7 });
+  const verdict = groupQualityVerdict(
+    { ...group, peopleCount: 4, distinctFaces: false, agesMatch: false, packageCount: 2 },
+    { people: 5, productExpected: true, likeness: 3 }
+  );
+  assert.deepEqual(verdict.problems, ["LIKENESS", "PEOPLE_COUNT", "DUPLICATE_FACES", "AGE", "DUPLICATE_PACKAGE"]);
+  // An unknown likeness (the judge did not answer) is not a problem by itself.
+  assert.equal(groupQualityVerdict(group, { people: 5, productExpected: true, likeness: null }).pass, true);
 });

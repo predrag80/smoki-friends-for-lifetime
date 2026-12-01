@@ -5,6 +5,8 @@ import {
   ProviderError,
   type AiProvider,
   type FaceCheckResult,
+  type GroupQualityCheckInput,
+  type GroupQualityReport,
   type QualityCheckInput,
   type QualityReport
 } from "./types.js";
@@ -50,17 +52,21 @@ function likenessQuestion({ targetAge, currentAge, group }: { targetAge: number;
   );
 }
 
+function packageRule(period: QualityCheckInput["period"], product: boolean, image: number): string {
+  if (!product) return "packageMatches: null.";
+  return (
+    `packageMatches: true if the snack package is recognisably the same brand as the packshot in image ${image} (same red colour and logo)` +
+    (period === "SOMEDAY"
+      ? "; a modernised future design of the same brand is fine."
+      : period === "YESTERDAY"
+        ? "; the old-photo look is fine."
+        : "; the design should match the packshot.")
+  );
+}
+
 /** Question for the quality check (client's visual direction QA checklist). Images: person, generated, packshot. */
 export function qualityQuestion(input: Pick<QualityCheckInput, "referenceAge" | "targetAge" | "period"> & { product: boolean }): string {
   const sameAge = input.referenceAge === input.targetAge;
-  const packageRule = !input.product
-    ? "packageMatches: null."
-    : "packageMatches: true if the snack package in image 2 is recognisably the same brand as the packshot in image 3 (same red colour and logo)" +
-      (input.period === "SOMEDAY"
-        ? "; a modernised future design of the same brand is fine."
-        : input.period === "YESTERDAY"
-          ? "; the old-photo look is fine."
-          : "; the design should match the packshot.");
   return [
     `Image 1 shows a person aged ${input.referenceAge}. Image 2 is a generated photo meant to show this same person` +
       (sameAge ? " at the same age." : ` at age ${input.targetAge}.`) +
@@ -72,7 +78,7 @@ export function qualityQuestion(input: Pick<QualityCheckInput, "referenceAge" | 
     `ageMatches: true if the main person plausibly looks ${input.targetAge} (within about 2 years for children, about 6 years for adults).`,
     "handsOk: false if any clearly visible hand has more or fewer than four fingers and a thumb, merged or twisted fingers, or if anyone has an extra hand or arm.",
     "packageCount: how many snack packages (bags) are visible; loose snacks in a bowl or in a hand are not packages.",
-    packageRule,
+    packageRule(input.period, input.product, 3),
     "issues: one short sentence about the biggest problem, or an empty string.",
     "Do not identify the person."
   ].join(" ");
@@ -111,6 +117,67 @@ export function parseQualityReport(text: string | undefined, product: boolean): 
   return {
     likeness: Math.min(10, Math.max(1, Math.round(likeness))),
     ageMatches: answer.ageMatches,
+    handsOk: answer.handsOk,
+    packageCount: Math.max(0, Math.round(answer.packageCount)),
+    packageMatches: product && typeof answer.packageMatches === "boolean" ? answer.packageMatches : null,
+    issues: typeof answer.issues === "string" ? answer.issues.slice(0, 300) : ""
+  };
+}
+
+/** Question for the group quality check. Images: the generated group photo, then the packshot. */
+export function groupQualityQuestion(input: Pick<GroupQualityCheckInput, "people" | "ages" | "period"> & { product: boolean }): string {
+  const sameAge = input.ages.every((age) => age === input.ages[0]);
+  return [
+    `Image 1 is a generated photo meant to show exactly ${input.people} different people together` +
+      (sameAge ? `, all aged about ${input.ages[0]}.` : `, aged ${input.ages.join(", ")}.`) +
+      (input.product ? " Image 2 is the packshot of the snack package that should appear in image 1." : ""),
+    "Check image 1 strictly and answer in JSON.",
+    "peopleCount: how many people are clearly visible in the foreground.",
+    "distinctFaces: false if two people share the same face, a face is duplicated or faces look merged.",
+    "agesMatch: true if every person plausibly looks the intended age (within about 2 years for children, about 6 years for adults).",
+    "handsOk: false if any clearly visible hand has more or fewer than four fingers and a thumb, merged or twisted fingers, or if anyone has an extra hand or arm.",
+    "packageCount: how many snack packages (bags) are visible; loose snacks in a bowl or in a hand are not packages.",
+    packageRule(input.period, input.product, 2),
+    "issues: one short sentence about the biggest problem, or an empty string.",
+    "Do not identify anyone."
+  ].join(" ");
+}
+
+const groupQualitySchema = {
+  type: Type.OBJECT,
+  properties: {
+    peopleCount: { type: Type.INTEGER },
+    distinctFaces: { type: Type.BOOLEAN },
+    agesMatch: { type: Type.BOOLEAN },
+    handsOk: { type: Type.BOOLEAN },
+    packageCount: { type: Type.INTEGER },
+    packageMatches: { type: Type.BOOLEAN, nullable: true },
+    issues: { type: Type.STRING }
+  },
+  required: ["peopleCount", "distinctFaces", "agesMatch", "handsOk", "packageCount", "issues"]
+};
+
+/** Parses the group quality answer; an unusable answer is a retryable provider error. */
+export function parseGroupQualityReport(text: string | undefined, product: boolean): GroupQualityReport {
+  let answer: Partial<GroupQualityReport>;
+  try {
+    answer = JSON.parse(text ?? "") as Partial<GroupQualityReport>;
+  } catch {
+    throw new ProviderError("QUALITY_INVALID_RESPONSE", true);
+  }
+  if (
+    typeof answer.peopleCount !== "number" ||
+    typeof answer.distinctFaces !== "boolean" ||
+    typeof answer.agesMatch !== "boolean" ||
+    typeof answer.handsOk !== "boolean" ||
+    typeof answer.packageCount !== "number"
+  ) {
+    throw new ProviderError("QUALITY_INVALID_RESPONSE", true);
+  }
+  return {
+    peopleCount: Math.max(0, Math.round(answer.peopleCount)),
+    distinctFaces: answer.distinctFaces,
+    agesMatch: answer.agesMatch,
     handsOk: answer.handsOk,
     packageCount: Math.max(0, Math.round(answer.packageCount)),
     packageMatches: product && typeof answer.packageMatches === "boolean" ? answer.packageMatches : null,
@@ -317,6 +384,24 @@ export function createGeminiProvider(env: Env): AiProvider {
         30000
       );
       return parseQualityReport(response.text, Boolean(input.product));
+    },
+
+    async checkGroupQuality(input) {
+      const response = await call(
+        ai.models.generateContent({
+          model: env.GEMINI_CHECK_MODEL,
+          contents: [
+            { inlineData: { mimeType: input.generated.mimeType, data: input.generated.data.toString("base64") } },
+            ...(input.product
+              ? [{ inlineData: { mimeType: input.product.mimeType, data: input.product.data.toString("base64") } }]
+              : []),
+            { text: groupQualityQuestion({ ...input, product: Boolean(input.product) }) }
+          ],
+          config: { responseMimeType: "application/json", responseSchema: groupQualitySchema, temperature: 0 }
+        }),
+        30000
+      );
+      return parseGroupQualityReport(response.text, Boolean(input.product));
     },
 
     async generatePhoto(input) {

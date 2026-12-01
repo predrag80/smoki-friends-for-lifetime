@@ -5,7 +5,9 @@ import {
   classifyApiStatus,
   interpretFaceCheck,
   isSafetyStop,
+  groupQualityQuestion,
   parseFaceCheckAnswer,
+  parseGroupQualityReport,
   parseQualityReport,
   qualityQuestion
 } from "./gemini.js";
@@ -78,4 +80,23 @@ test("the quality answer is parsed and clamped; a broken answer is a retryable e
   assert.equal(parseQualityReport(JSON.stringify({ ...report, packageMatches: true }), false).packageMatches, null);
   assert.throws(() => parseQualityReport("not json", true), { code: "QUALITY_INVALID_RESPONSE" });
   assert.throws(() => parseQualityReport(JSON.stringify({ likeness: 7 }), true), { code: "QUALITY_INVALID_RESPONSE" });
+});
+
+test("the group quality question counts people, faces and the shared age", () => {
+  const question = groupQualityQuestion({ people: 5, ages: [9, 9, 9, 9, 9], period: "YESTERDAY", product: true });
+  assert.match(question, /exactly 5 different people together, all aged about 9\./);
+  assert.match(question, /distinctFaces: false if two people share the same face/);
+  assert.match(question, /packshot in image 2/);
+  const today = groupQualityQuestion({ people: 2, ages: [30, 41], period: "TODAY", product: false });
+  assert.match(today, /aged 30, 41\./);
+  assert.match(today, /packageMatches: null/);
+});
+
+test("the group quality answer is parsed; a broken answer is a retryable error", () => {
+  const report = parseGroupQualityReport(
+    JSON.stringify({ peopleCount: 4, distinctFaces: false, agesMatch: true, handsOk: true, packageCount: 1, packageMatches: true, issues: "twins" }),
+    false
+  );
+  assert.deepEqual(report, { peopleCount: 4, distinctFaces: false, agesMatch: true, handsOk: true, packageCount: 1, packageMatches: null, issues: "twins" });
+  assert.throws(() => parseGroupQualityReport(JSON.stringify({ peopleCount: 3 }), true), { code: "QUALITY_INVALID_RESPONSE" });
 });
