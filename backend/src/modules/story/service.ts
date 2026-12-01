@@ -4,8 +4,13 @@ import {
   type AppLocale,
   type LifePeriod,
   type MomentDto,
+  type SmokiMoment,
+  type StoryDto,
+  type StoryFrameRequest,
   type Territory
 } from "@sffl/shared";
+
+import { checkMomentChoice, type MomentChoiceError } from "../generation/rules.js";
 
 /** Absolute URL of a stored file; served only to its owner by GET /media/:id. */
 export function mediaUrl(apiUrl: string, assetId: string): string {
@@ -60,4 +65,41 @@ function momentError(row: MomentRow, pending: boolean): string | null {
 
 export function sortMoments<T extends { period: LifePeriod }>(moments: T[]): T[] {
   return [...moments].sort((a, b) => periodOrder[a.period] - periodOrder[b.period]);
+}
+
+export type StoryRow = { id: string; moment: SmokiMoment; createdAt: Date; moments: MomentRow[] };
+
+type DtoOptions = { apiUrl: string; locale: AppLocale; dailyLimit: number };
+
+/** A story with its frames ordered Juče, Danas, Jednog dana. */
+export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
+  return {
+    id: row.id,
+    moment: row.moment,
+    createdAt: row.createdAt.toISOString(),
+    moments: sortMoments(row.moments).map((moment) => toMomentDto(moment, options))
+  };
+}
+
+export type FrameScene = { minAge: number; maxAge: number; isActive: boolean };
+
+/**
+ * First rule a frame of a new story breaks (age outside the period, scene missing, inactive or not meant for the
+ * age), or null when every frame can be made.
+ */
+export function checkStoryFrames(
+  frames: readonly StoryFrameRequest[],
+  currentAge: number,
+  scenes: ReadonlyMap<string, FrameScene>
+): { period: LifePeriod; error: MomentChoiceError } | null {
+  for (const frame of frames) {
+    const error = checkMomentChoice({
+      period: frame.period,
+      targetAge: frame.targetAge,
+      currentAge,
+      scene: scenes.get(frame.sceneId) ?? null
+    });
+    if (error) return { period: frame.period, error };
+  }
+  return null;
 }

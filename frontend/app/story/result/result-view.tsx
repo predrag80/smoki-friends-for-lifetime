@@ -1,45 +1,53 @@
 "use client";
 
-import { lifePeriods, type StoryResponse } from "@sffl/shared";
+import { lifePeriods, type StoryDto, type StoryResponse } from "@sffl/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Share2, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { FilmPreview, type FilmFrame } from "../../components/film-preview";
 import { useMessages } from "../../components/messages-provider";
 import screen from "../../components/screen.module.css";
+import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
-import { isGenerating, momentFor } from "../../lib/story";
+import { findStory, isStoryPending, momentFor, storyDate, storyQueryKey } from "../../lib/story";
 import { StoryFrames } from "../story-frames";
 import { StoryGate } from "../story-gate";
 import styles from "../story.module.css";
 
-/** Progress while the three frames are made, then "Tvoja priča je spremna" with the film preview. */
-export function ResultView() {
+/**
+ * One story: progress while its frames are made, then "Tvoja priča je spremna" with the film preview.
+ * Without an id it shows the newest story.
+ */
+export function ResultView({ storyId }: { storyId: string | null }) {
   return (
     <div className={`${screen.page} ${screen.wide}`}>
-      <StoryGate requireCreate={false}>{(data) => <Result data={data} />}</StoryGate>
+      <StoryGate requireCreate={false}>{(data) => <Result data={data} storyId={storyId} />}</StoryGate>
     </div>
   );
 }
 
-function Result({ data }: { data: StoryResponse }) {
+function Result({ data, storyId }: { data: StoryResponse; storyId: string | null }) {
   const { messages } = useMessages();
   const s = messages.story;
+  const story = findStory(data, storyId);
 
-  if (data.moments.length === 0) {
+  if (!story) {
     return (
       <div className={screen.stack}>
-        <p className={screen.note}>{s.noStory}</p>
+        <p className={screen.note}>{storyId ? s.storyMissing : s.noStory}</p>
         <Link className={screen.primary} href="/story">
           {s.newMoment}
         </Link>
       </div>
     );
   }
-  if (isGenerating(data) && data.moments.some((moment) => moment.pending)) return <Progress data={data} />;
+  if (isStoryPending(story)) return <Progress story={story} />;
 
   const frames: FilmFrame[] = lifePeriods.flatMap((period) => {
-    const moment = momentFor(data, period);
+    const moment = momentFor(story, period);
     return moment?.photoUrl
       ? [
           {
@@ -53,7 +61,9 @@ function Result({ data }: { data: StoryResponse }) {
 
   return (
     <>
-      <span className={screen.eyebrow}>{s.resultEyebrow}</span>
+      <span className={screen.eyebrow}>
+        {messages.moments[story.moment]} · {storyDate(story.createdAt)}
+      </span>
       <h1 className={screen.title}>{s.resultTitle}</h1>
       <p className={styles.claim}>{s.resultClaim}</p>
 
@@ -87,7 +97,7 @@ function Result({ data }: { data: StoryResponse }) {
             </Link>
           </section>
 
-          <StoryFrames data={data} />
+          <StoryFrames story={story} />
 
           <div className={`${screen.stack} ${screen.section}`}>
             <Link className={screen.secondary} href="/films">
@@ -99,6 +109,7 @@ function Result({ data }: { data: StoryResponse }) {
             <Link className={screen.textButton} href="/story/photo">
               {s.editPhoto}
             </Link>
+            <DeleteStory story={story} />
           </div>
         </div>
       </div>
@@ -106,7 +117,51 @@ function Result({ data }: { data: StoryResponse }) {
   );
 }
 
-function Progress({ data }: { data: StoryResponse }) {
+/** Deletes the story with its frames, after a confirmation. */
+function DeleteStory({ story }: { story: StoryDto }) {
+  const { messages } = useMessages();
+  const s = messages.story;
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = useMutation({
+    mutationFn: () => apiFetch(`/stories/${encodeURIComponent(story.id)}`, { method: "DELETE" }),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
+      router.push("/story");
+    },
+    onError: (failure) => setError(errorCode(failure))
+  });
+
+  if (!confirming) {
+    return (
+      <button className={screen.textButton} type="button" onClick={() => setConfirming(true)}>
+        {s.deleteStory}
+      </button>
+    );
+  }
+  return (
+    <div className={styles.confirmBox}>
+      <p>{s.deleteStoryText}</p>
+      {error ? (
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, error)}
+        </p>
+      ) : null}
+      <button className={screen.primary} type="button" disabled={remove.isPending} onClick={() => remove.mutate()}>
+        {s.deleteStoryConfirm}
+      </button>
+      <button className={screen.textButton} type="button" onClick={() => setConfirming(false)}>
+        {messages.shared.cancel}
+      </button>
+    </div>
+  );
+}
+
+function Progress({ story }: { story: StoryDto }) {
   const { messages } = useMessages();
   const s = messages.story;
   return (
@@ -116,7 +171,7 @@ function Progress({ data }: { data: StoryResponse }) {
       <p className={screen.description}>{s.progressIntro}</p>
       <ul className={styles.statusList} aria-live="polite">
         {lifePeriods.map((period) => {
-          const moment = momentFor(data, period);
+          const moment = momentFor(story, period);
           const state = !moment
             ? "empty"
             : moment.pending

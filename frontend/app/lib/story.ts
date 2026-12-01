@@ -5,6 +5,7 @@ import {
   lifePeriods,
   type LifePeriod,
   type MomentDto,
+  type StoryDto,
   type StoryResponse,
   type Territory
 } from "@sffl/shared";
@@ -15,13 +16,27 @@ import { useEffect } from "react";
 import { useMessages } from "../components/messages-provider";
 import { apiFetch, ApiError } from "./api";
 
-export type SceneOption = { id: string; territory: Territory; title: string; description: string };
+export { frameHref, periodSlug, storyHref } from "./story-links";
+
+export type SceneOption = {
+  id: string;
+  territory: Territory;
+  minAge: number;
+  maxAge: number;
+  title: string;
+  description: string;
+};
+
+/** True while a frame of this story is being made. */
+export function isStoryPending(story: StoryDto): boolean {
+  return story.moments.some((moment) => moment.pending);
+}
 
 /** True while any solo or shared photo is being generated (the story is polled until it finishes). */
 export function isGenerating(data: StoryResponse | undefined): boolean {
   if (!data) return false;
   const shared = [data.shared.mine, ...data.shared.joined];
-  return data.moments.some((moment) => moment.pending) || shared.some((moment) => moment?.pending);
+  return data.stories.some(isStoryPending) || shared.some((moment) => moment?.pending);
 }
 
 export const storyQueryKey = ["story"] as const;
@@ -81,11 +96,19 @@ export function useAvailableScenes(currentAge: number | undefined) {
   };
 }
 
-export function momentFor(data: StoryResponse | undefined, period: LifePeriod): MomentDto | null {
-  return data?.moments.find((moment) => moment.period === period) ?? null;
+/** The story with this id, or the newest story when no id is given. */
+export function findStory(data: StoryResponse, storyId: string | null | undefined): StoryDto | null {
+  if (!storyId) return data.stories[0] ?? null;
+  return data.stories.find((story) => story.id === storyId) ?? null;
 }
 
-/** URL slug of a period: /story/frame/yesterday. */
-export function periodSlug(period: LifePeriod): string {
-  return period.toLowerCase();
+export function momentFor(story: StoryDto | null | undefined, period: LifePeriod): MomentDto | null {
+  return story?.moments.find((moment) => moment.period === period) ?? null;
+}
+
+
+/** Date of a story in the user's timezone, e.g. "1. 12. 2026." */
+export function storyDate(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getDate()}. ${date.getMonth() + 1}. ${date.getFullYear()}.`;
 }

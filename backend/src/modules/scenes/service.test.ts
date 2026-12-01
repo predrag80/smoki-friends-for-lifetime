@@ -39,3 +39,9 @@ test("orders scenes by territory, then sort order", () => {
     ["movie-night-couch", "match-in-cafe"]
   );
 });
+
+test("scene DTOs carry the age range so the plan can match scenes to the chosen age", () => {
+  const [movie] = toSceneDtos(rows, "sr");
+  assert.equal(movie?.minAge, 6);
+  assert.equal(movie?.maxAge, 90);
+});

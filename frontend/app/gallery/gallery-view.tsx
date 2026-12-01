@@ -7,7 +7,7 @@ import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import styles from "../films/library.module.css";
 import { format } from "../lib/messages";
-import { momentFor } from "../lib/story";
+import { momentFor, storyDate } from "../lib/story";
 import { StoryGate } from "../story/story-gate";
 
 const MAX_MASTER_FRAMES = 9;
@@ -29,10 +29,14 @@ function Gallery({ data }: { data: StoryResponse }) {
   const [selection, setSelection] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const solo: GalleryFrame[] = lifePeriods.flatMap((period) => {
-    const moment = momentFor(data, period);
-    return moment?.photoUrl ? [{ key: `solo:${period}`, src: moment.photoUrl, label: messages.story.periods[period] }] : [];
-  });
+  const solo: GalleryFrame[] = data.stories.flatMap((story) =>
+    lifePeriods.flatMap((period) => {
+      const moment = momentFor(story, period);
+      if (!moment?.photoUrl) return [];
+      const label = `${messages.story.periods[period]} · ${messages.moments[story.moment]} · ${storyDate(story.createdAt)}`;
+      return [{ key: `solo:${moment.id}`, src: moment.photoUrl, label }];
+    })
+  );
   const shared: GalleryFrame[] = [data.shared.mine, ...data.shared.joined].flatMap((moment) =>
     moment?.photoUrl ? [{ key: `shared:${moment.id}`, src: moment.photoUrl, label: `${g.shared} · ${moment.scene.title}` }] : []
   );

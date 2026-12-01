@@ -7,7 +7,9 @@ import {
   momentScenePreferences,
   momentSceneOptions,
   nextMomentScene,
+  proposeFrameAge,
   proposeMoment,
+  scenesForAge,
   smokiMoments,
   surpriseScenePool
 } from "./moments.js";
@@ -76,11 +78,47 @@ test("a scene maps back to its moment", () => {
   assert.equal(momentOfScene("neighborhood-bench", "TODAY"), null);
 });
 
-test("next scene cycles within the moment and skips the current one", () => {
+test("next scene cycles within the story's moment and skips the current one", () => {
   const available = ["movie-night-couch", "evening-for-two", "weekend-terrace"];
-  assert.equal(nextMomentScene("movie-night-couch", "TODAY", available), "evening-for-two");
-  assert.equal(nextMomentScene("weekend-terrace", "TODAY", available), "movie-night-couch");
-  assert.equal(nextMomentScene("home-gaming", "TODAY", ["home-gaming"]), null);
-  // A surprise scene continues with another surprise scene.
-  assert.notEqual(nextMomentScene("neighborhood-bench", "TODAY", [...surpriseScenePool], () => 0), "neighborhood-bench");
+  assert.equal(nextMomentScene("MOVIE", "movie-night-couch", "TODAY", available), "evening-for-two");
+  assert.equal(nextMomentScene("MOVIE", "weekend-terrace", "TODAY", available), "movie-night-couch");
+  assert.equal(nextMomentScene("GAMING", "home-gaming", "TODAY", ["home-gaming"]), null);
+  // A scene that is no longer available (e.g. another age) is replaced by the first option.
+  assert.equal(nextMomentScene("MOVIE", "house-birthday", "TODAY", available), "movie-night-couch");
+  // A surprise story continues with another surprise scene.
+  assert.notEqual(nextMomentScene("SURPRISE", "neighborhood-bench", "TODAY", [...surpriseScenePool], () => 0), "neighborhood-bench");
+});
+
+test("scenes for an age keep only the scenes whose range contains it", () => {
+  const scenes = [
+    { id: "a", minAge: 6, maxAge: 90 },
+    { id: "b", minAge: 10, maxAge: 19 },
+    { id: "c", minAge: 18, maxAge: 90 }
+  ];
+  assert.deepEqual(scenesForAge(scenes, 8), ["a"]);
+  assert.deepEqual(scenesForAge(scenes, 18), ["a", "b", "c"]);
+  assert.deepEqual(scenesForAge(scenes, 91), []);
+});
+
+test("the proposed frame age is inside the proposal range and has a scene of the moment", () => {
+  const scenes = sceneCatalog.map(({ id, minAge, maxAge }) => ({ id, minAge, maxAge }));
+  for (const moment of smokiMoments) {
+    for (const random of [() => 0, () => 0.5, () => 0.999]) {
+      const yesterday = proposeFrameAge(moment, "YESTERDAY", 36, scenes, random);
+      assert.ok(yesterday !== null && yesterday >= 6 && yesterday <= 12, `${moment} ${yesterday}`);
+      assert.equal(proposeFrameAge(moment, "TODAY", 36, scenes, random), 36);
+      const someday = proposeFrameAge(moment, "SOMEDAY", 36, scenes, random);
+      assert.ok(someday !== null && someday >= 46 && someday <= 66, `${moment} ${someday}`);
+    }
+  }
+  // Gaming scenes start at 8, so a child of 6 or 7 is never proposed.
+  assert.equal(proposeFrameAge("GAMING", "YESTERDAY", 36, scenes, () => 0), 8);
+});
+
+test("a period without any fitting scene gets no proposal", () => {
+  const scenes = [{ id: "movie-night-couch", minAge: 30, maxAge: 40 }];
+  assert.equal(proposeFrameAge("MOVIE", "YESTERDAY", 36, scenes), null);
+  assert.equal(proposeFrameAge("MOVIE", "SOMEDAY", 85, scenes), null);
+  // Outside the proposal range, but still inside the period: used as a fallback.
+  assert.equal(proposeFrameAge("MOVIE", "SOMEDAY", 20, [{ id: "movie-night-couch", minAge: 70, maxAge: 90 }], () => 0), 70);
 });

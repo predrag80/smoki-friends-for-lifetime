@@ -34,6 +34,15 @@ enum LifePeriod {
   SOMEDAY
 }
 
+/// The Smoki moment the user picks for a story (V2, keep in sync with smokiMoments in @sffl/shared).
+enum SmokiMoment {
+  MOVIE
+  MUSIC
+  GAMING
+  CHEERING
+  SURPRISE
+}
+
 enum Territory {
   RELAXING
   SOCIALIZING
@@ -148,6 +157,7 @@ model User {
   guardianConsent GuardianConsent?
   consents        Consent[]
   mediaAssets     MediaAsset[]
+  stories         Story[]
   moments         Moment[]
   generationJobs  GenerationJob[]
   finalFilm       FinalFilm?
@@ -333,10 +343,28 @@ model SceneTranslation {
 // User story: moments, generation jobs, final film, sharing
 // ---------------------------------------------------------------------------
 
-/// One personalised moment per life period: photo first, then a short video from that photo.
+/// One story: the Smoki moment the user picked and up to three frames (Juče, Danas, Jednog dana). A user may have
+/// several stories. Deleting a story removes its frames and files but keeps this row, so it still counts towards
+/// the daily story limit (STORIES_PER_DAY).
+model Story {
+  id        String      @id @default(cuid())
+  userId    String
+  moment    SmokiMoment
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  deletedAt DateTime?
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moments Moment[]
+
+  @@index([userId, createdAt])
+}
+
+/// One frame of a story per life period: photo first, then a short video from that photo.
 model Moment {
   id            String       @id @default(cuid())
   userId        String
+  storyId       String
   period        LifePeriod
   targetAge     Int
   sceneId       String
@@ -348,6 +376,7 @@ model Moment {
   updatedAt     DateTime     @updatedAt
 
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story       Story           @relation(fields: [storyId], references: [id], onDelete: Cascade)
   scene       Scene           @relation(fields: [sceneId], references: [id])
   sourcePhoto MediaAsset      @relation("MomentSourcePhoto", fields: [sourcePhotoId], references: [id])
   photoAsset  MediaAsset?     @relation("MomentPhoto", fields: [photoAssetId], references: [id])
@@ -355,7 +384,8 @@ model Moment {
   jobs        GenerationJob[]
   shareLinks  ShareLink[]
 
-  @@unique([userId, period])
+  @@unique([storyId, period])
+  @@index([userId])
 }
 
 /// Async work item processed by the worker. Also the source for daily limits and cost analytics.

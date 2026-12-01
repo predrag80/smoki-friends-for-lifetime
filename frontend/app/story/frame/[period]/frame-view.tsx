@@ -1,6 +1,14 @@
 "use client";
 
-import { nextMomentScene, type LifePeriod, type RegenerateMomentRequest, type StoryResponse } from "@sffl/shared";
+import {
+  getPeriodAgeRange,
+  momentSceneOptions,
+  nextMomentScene,
+  scenesForAge,
+  type LifePeriod,
+  type RegenerateMomentRequest,
+  type StoryResponse
+} from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import Link from "next/link";
@@ -11,32 +19,39 @@ import screen from "../../../components/screen.module.css";
 import { apiFetch, errorCode } from "../../../lib/api";
 import { downloadMedia } from "../../../lib/download";
 import { errorMessage, format } from "../../../lib/messages";
-import { momentFor, storyQueryKey, useAvailableScenes } from "../../../lib/story";
+import { seededRandom, seedFromText } from "../../../lib/random";
+import { findStory, momentFor, storyHref, storyQueryKey, useAvailableScenes } from "../../../lib/story";
+import { AgeStepper } from "../../age-stepper";
 import { StoryGate } from "../../story-gate";
 import styles from "../../story.module.css";
 
-/** One frame full size: download it, make it again, or swap its scene. */
-export function FrameView({ period }: { period: LifePeriod }) {
+/** One frame of a story full size: download it, make it again, swap its scene or change its age. */
+export function FrameView({ period, storyId }: { period: LifePeriod; storyId: string | null }) {
   return (
     <div className={screen.page}>
-      <StoryGate requireCreate={false}>{(data) => <Frame data={data} period={period} />}</StoryGate>
+      <StoryGate requireCreate={false}>{(data) => <Frame data={data} period={period} storyId={storyId} />}</StoryGate>
     </div>
   );
 }
 
-function Frame({ data, period }: { data: StoryResponse; period: LifePeriod }) {
+function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePeriod; storyId: string | null }) {
   const { messages } = useMessages();
   const s = messages.story;
   const queryClient = useQueryClient();
-  const moment = momentFor(data, period);
+  const story = findStory(data, storyId);
+  const moment = momentFor(story, period);
   const available = useAvailableScenes(data.currentAge);
+  const [age, setAge] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const regenerate = useMutation({
     mutationFn: (body: RegenerateMomentRequest) =>
-      apiFetch(`/moments/${moment?.id}/regenerate`, { method: "POST", body }),
+      apiFetch(`/moments/${encodeURIComponent(moment?.id ?? "")}/regenerate`, { method: "POST", body }),
     onMutate: () => setError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: storyQueryKey }),
+    onSuccess: async () => {
+      setAge(null);
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
+    },
     onError: (failure) => setError(errorCode(failure))
   });
 
@@ -46,11 +61,11 @@ function Frame({ data, period }: { data: StoryResponse; period: LifePeriod }) {
     onError: () => setError("UNKNOWN")
   });
 
-  if (!moment) {
+  if (!story || !moment) {
     return (
       <div className={screen.stack}>
         <span className={screen.eyebrow}>{s.periods[period]}</span>
-        <p className={screen.note}>{s.frameMissing}</p>
+        <p className={screen.note}>{story ? s.frameMissing : s.storyMissing}</p>
         <Link className={screen.primary} href="/story">
           {s.newMoment}
         </Link>
@@ -58,16 +73,25 @@ function Frame({ data, period }: { data: StoryResponse; period: LifePeriod }) {
     );
   }
 
-  const otherScene = nextMomentScene(
-    moment.scene.id,
-    period,
-    available.scenes[period]?.map((scene) => scene.id) ?? []
-  );
+  const range = getPeriodAgeRange(period, data.currentAge);
+  const chosenAge = age ?? moment.targetAge;
+  const ageChanged = chosenAge !== moment.targetAge;
+  const fitting = scenesForAge(available.scenes[period] ?? [], chosenAge);
+  // Stable per story, so "Iznenadi me" swaps through its scenes in the same order every time.
+  const random = () => seededRandom(seedFromText(story.id));
+  const otherScene = nextMomentScene(story.moment, moment.scene.id, period, fitting, random());
+  // With another age the scene stays when it fits, otherwise the first scene of the same moment that does.
+  const sceneForAge = fitting.includes(moment.scene.id)
+    ? moment.scene.id
+    : (momentSceneOptions(story.moment, period, fitting, random())[0] ?? null);
   const canAct = data.canCreate && data.aiAllowed && !moment.pending && moment.generationsLeft > 0;
+  const left = format(s.left, { count: moment.generationsLeft });
 
   return (
     <>
-      <span className={screen.eyebrow}>{s.periods[period]}</span>
+      <span className={screen.eyebrow}>
+        {s.periods[period]} · {messages.moments[story.moment]}
+      </span>
       <h1 className={screen.title}>{s.frameTitle}</h1>
       <p className={screen.description}>{format(s.frameCaption, { scene: moment.scene.title, age: moment.targetAge })}</p>
 
@@ -109,32 +133,62 @@ function Frame({ data, period }: { data: StoryResponse; period: LifePeriod }) {
           </button>
         ) : null}
 
-        {moment.generationsLeft > 0 ? (
-          <>
-            <button
-              className={screen.primary}
-              type="button"
-              disabled={!canAct || regenerate.isPending}
-              onClick={() => regenerate.mutate({})}
-            >
-              {moment.photoUrl ? s.regenerateFrame : s.retry} ({format(s.left, { count: moment.generationsLeft })})
-            </button>
-            {otherScene ? (
-              <button
-                className={screen.secondary}
-                type="button"
-                disabled={!canAct || regenerate.isPending}
-                onClick={() => regenerate.mutate({ sceneId: otherScene })}
-              >
-                {s.replaceScene}
-              </button>
-            ) : null}
-          </>
-        ) : (
+        {moment.generationsLeft <= 0 ? (
           <p className={screen.note}>{s.limitReached}</p>
+        ) : (
+          <>
+            {range && period !== "TODAY" ? (
+              <AgeStepper
+                value={chosenAge}
+                min={range.min}
+                max={range.max}
+                label={format(s.ageLabel, { period: s.periods[period] })}
+                disabled={!canAct || regenerate.isPending}
+                onChange={setAge}
+              />
+            ) : null}
+
+            {ageChanged ? (
+              <>
+                {sceneForAge ? null : <p className={screen.note}>{s.noSceneForAge}</p>}
+                <button
+                  className={screen.primary}
+                  type="button"
+                  disabled={!canAct || regenerate.isPending || !sceneForAge || available.loading}
+                  onClick={() => sceneForAge && regenerate.mutate({ sceneId: sceneForAge, targetAge: chosenAge })}
+                >
+                  {format(s.makeWithAge, { age: chosenAge })} ({left})
+                </button>
+                <button className={screen.textButton} type="button" onClick={() => setAge(null)}>
+                  {messages.shared.cancel}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className={screen.primary}
+                  type="button"
+                  disabled={!canAct || regenerate.isPending}
+                  onClick={() => regenerate.mutate({})}
+                >
+                  {moment.photoUrl ? s.regenerateFrame : s.retry} ({left})
+                </button>
+                {otherScene ? (
+                  <button
+                    className={screen.secondary}
+                    type="button"
+                    disabled={!canAct || regenerate.isPending}
+                    onClick={() => regenerate.mutate({ sceneId: otherScene })}
+                  >
+                    {s.swap}
+                  </button>
+                ) : null}
+              </>
+            )}
+          </>
         )}
 
-        <Link className={screen.textButton} href="/story/result">
+        <Link className={screen.textButton} href={storyHref(story.id)}>
           {s.backToStory}
         </Link>
       </div>

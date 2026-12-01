@@ -1,0 +1,103 @@
+import { GENERATION_WINDOW_MS } from "@sffl/shared";
+
+import { prisma } from "../../lib/prisma.js";
+import { deleteObjects } from "../../lib/storage.js";
+import type { StoryRow } from "./service.js";
+
+type Logger = { error: (obj: object, msg?: string) => void };
+
+/** Stories the user started in the rolling 24-hour window, deleted ones included (the STORIES_PER_DAY limit). */
+export async function countRecentStories(userId: string, now = new Date()): Promise<number> {
+  return prisma.story.count({
+    where: { userId, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
+  });
+}
+
+/** Photo jobs per moment in the rolling 24-hour window, for all of the user's moments in one query. */
+async function countRecentPhotoJobsByMoment(userId: string, now = new Date()): Promise<Map<string, number>> {
+  const groups = await prisma.generationJob.groupBy({
+    by: ["momentId"],
+    where: { userId, type: "PHOTO", momentId: { not: null }, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } },
+    _count: { _all: true }
+  });
+  return new Map(groups.map((group) => [group.momentId ?? "", group._count._all]));
+}
+
+/** The user's stories (not deleted), newest first, with what the story DTO needs. */
+export async function loadStories(userId: string): Promise<StoryRow[]> {
+  const [stories, recentJobs] = await Promise.all([
+    prisma.story.findMany({
+      where: { userId, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: {
+        moments: {
+          include: {
+            scene: { include: { translations: true } },
+            jobs: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, errorCode: true } }
+          }
+        }
+      }
+    }),
+    countRecentPhotoJobsByMoment(userId)
+  ]);
+
+  return stories.map((story) => ({
+    id: story.id,
+    moment: story.moment,
+    createdAt: story.createdAt,
+    moments: story.moments.map((moment) => ({
+      ...moment,
+      latestJob: moment.jobs[0] ?? null,
+      recentJobs: recentJobs.get(moment.id) ?? 0
+    }))
+  }));
+}
+
+class StoryBusyError extends Error {}
+
+/**
+ * Deletes a story's frames and their files. The story row stays (marked deleted) so it still counts towards the
+ * daily story limit. Queued photo jobs are canceled; a photo that is being made right now blocks the deletion.
+ */
+export async function deleteStory(
+  userId: string,
+  storyId: string,
+  logger: Logger
+): Promise<"DELETED" | "NOT_FOUND" | "GENERATION_IN_PROGRESS"> {
+  const story = await prisma.story.findFirst({
+    where: { id: storyId, userId, deletedAt: null },
+    select: { id: true, moments: { select: { id: true, photoAssetId: true, videoAssetId: true } } }
+  });
+  if (!story) return "NOT_FOUND";
+
+  const momentIds = story.moments.map((moment) => moment.id);
+  const assetIds = story.moments.flatMap((moment) =>
+    [moment.photoAssetId, moment.videoAssetId].filter((id): id is string => id !== null)
+  );
+
+  let storageKeys: string[];
+  try {
+    storageKeys = await prisma.$transaction(async (tx) => {
+      // Cancel first: the worker only claims QUEUED jobs, so none of these can start after this point.
+      await tx.generationJob.updateMany({
+        where: { momentId: { in: momentIds }, status: "QUEUED" },
+        data: { status: "CANCELED", finishedAt: new Date(), errorCode: "STORY_DELETED" }
+      });
+      const running = await tx.generationJob.count({ where: { momentId: { in: momentIds }, status: "IN_PROGRESS" } });
+      if (running > 0) throw new StoryBusyError();
+
+      const assets = await tx.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { storageKey: true } });
+      await tx.moment.deleteMany({ where: { storyId: story.id } });
+      await tx.mediaAsset.deleteMany({ where: { id: { in: assetIds } } });
+      await tx.story.update({ where: { id: story.id }, data: { deletedAt: new Date() } });
+      return assets.map((asset) => asset.storageKey);
+    });
+  } catch (error) {
+    if (error instanceof StoryBusyError) return "GENERATION_IN_PROGRESS";
+    throw error;
+  }
+
+  // The rows are gone; a file left behind by a storage error is only an orphan in the private bucket.
+  await deleteObjects(storageKeys).catch((error: unknown) => logger.error({ err: error }, "Story files not deleted"));
+  return "DELETED";
+}

@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  createMomentRequestSchema,
+  createStoryRequestSchema,
   getAge,
   regenerateMomentRequestSchema,
+  storiesLeft,
+  type CreateStoryResponse,
   type StoryResponse
 } from "@sffl/shared";
-import { Prisma } from "@prisma/client";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
 import { getEnv } from "../../config/env.js";
@@ -21,9 +22,10 @@ import { isEmailAllowed, parseAllowedEmails } from "../generation/guard.js";
 import { countRecentPhotoJobs } from "../generation/jobs.js";
 import { getAiProvider, ProviderError } from "../generation/providers/index.js";
 import type { FaceCheckResult } from "../generation/providers/types.js";
-import { chooseMomentAge } from "../generation/rules.js";
+import { regenerationAge } from "../generation/rules.js";
 import { loadSharedSection } from "../shared/data.js";
-import { mediaUrl, sortMoments, toMomentDto } from "./service.js";
+import { countRecentStories, deleteStory, loadStories } from "./data.js";
+import { checkStoryFrames, mediaUrl, toStoryDto } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   // Logged so rejected uploads and generations can be explained from the server logs.
@@ -64,40 +66,27 @@ async function loadUser(userId: string) {
 export async function storyRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
 
-  /** Everything the "Moja Smoki priča" screen needs. */
+  /** Everything the story screens need: the user's stories (newest first), photo, limits and shared moments. */
   app.get("/story", async (request): Promise<StoryResponse> => {
     const env = getEnv();
     const userId = getUserId(request);
-    const [me, user, photo, moments] = await Promise.all([
+    const [me, user, photo, stories, recentStories] = await Promise.all([
       loadMe(userId),
       loadUser(userId),
       latestSourcePhoto(userId),
-      prisma.moment.findMany({
-        where: { userId },
-        include: {
-          scene: { include: { translations: true } },
-          jobs: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, errorCode: true } }
-        }
-      })
+      loadStories(userId),
+      countRecentStories(userId)
     ]);
-
-    const rows = await Promise.all(
-      moments.map(async (moment) => ({
-        ...moment,
-        latestJob: moment.jobs[0] ?? null,
-        recentJobs: await countRecentPhotoJobs(moment.id)
-      }))
-    );
+    const dtoOptions = { apiUrl: env.API_URL, locale: user.locale, dailyLimit: env.GENERATIONS_PER_PERIOD_PER_DAY };
 
     return {
       canCreate: me.readiness.canCreate,
       aiAllowed: isEmailAllowed(user.email, parseAllowedEmails(env.AI_ALLOWED_EMAILS)),
       currentAge: getAge({ month: user.birthMonth, year: user.birthYear }),
       sourcePhoto: photo ? { id: photo.id, url: mediaUrl(env.API_URL, photo.id) } : null,
-      moments: sortMoments(rows).map((row) =>
-        toMomentDto(row, { apiUrl: env.API_URL, locale: user.locale, dailyLimit: env.GENERATIONS_PER_PERIOD_PER_DAY })
-      ),
-      limits: { generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY },
+      stories: stories.map((story) => toStoryDto(story, dtoOptions)),
+      storiesLeft: storiesLeft(recentStories, env.STORIES_PER_DAY),
+      limits: { generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY, storiesPerDay: env.STORIES_PER_DAY },
       shared: await loadSharedSection(userId, user)
     };
   });
@@ -159,9 +148,9 @@ export async function storyRoutes(app: FastifyInstance) {
     return reply.code(201).send({ id: asset.id, url: mediaUrl(env.API_URL, asset.id) });
   });
 
-  /** Creates the moment for a life period and queues its photo. */
-  app.post("/moments", async (request, reply) => {
-    const parsed = createMomentRequestSchema.safeParse(request.body);
+  /** A new story: the Smoki moment and one frame per period (scene and age), with all photo jobs at once. */
+  app.post("/stories", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const parsed = createStoryRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_BODY", issues: parsed.error.issues });
 
     const env = getEnv();
@@ -169,45 +158,54 @@ export async function storyRoutes(app: FastifyInstance) {
     if (!(await loadMe(userId)).readiness.canCreate) return fail(reply, 403, "NOT_READY");
     const guard = await aiGuard(userId, { checkCap: true });
     if (guard) return fail(reply, guard.status, guard.code);
+    if ((await countRecentStories(userId)) >= env.STORIES_PER_DAY) return fail(reply, 429, "STORY_LIMIT_REACHED");
 
-    const [user, photo, scene] = await Promise.all([
+    const { moment, frames } = parsed.data;
+    const [user, photo, scenes] = await Promise.all([
       loadUser(userId),
       latestSourcePhoto(userId),
-      prisma.scene.findUnique({ where: { id: parsed.data.sceneId } })
+      prisma.scene.findMany({
+        where: { id: { in: frames.map((frame) => frame.sceneId) } },
+        select: { id: true, minAge: true, maxAge: true, isActive: true }
+      })
     ]);
     if (!photo) return fail(reply, 409, "NO_SOURCE_PHOTO");
 
-    const choice = chooseMomentAge({
-      period: parsed.data.period,
-      currentAge: getAge({ month: user.birthMonth, year: user.birthYear }),
-      scene
-    });
-    if ("error" in choice) return fail(reply, 422, choice.error);
+    const currentAge = getAge({ month: user.birthMonth, year: user.birthYear });
+    const problem = checkStoryFrames(frames, currentAge, new Map(scenes.map((scene) => [scene.id, scene])));
+    if (problem) return fail(reply, 422, problem.error);
 
-    try {
-      const moment = await prisma.moment.create({
-        data: {
-          userId,
-          period: parsed.data.period,
-          targetAge: choice.age,
-          sceneId: parsed.data.sceneId,
-          sourcePhotoId: photo.id,
-          status: "PHOTO_PENDING",
-          jobs: {
-            create: { userId, type: "PHOTO", inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
-          }
+    const story = await prisma.story.create({
+      data: {
+        userId,
+        moment,
+        moments: {
+          create: frames.map((frame) => ({
+            userId,
+            period: frame.period,
+            targetAge: frame.targetAge,
+            sceneId: frame.sceneId,
+            sourcePhotoId: photo.id,
+            status: "PHOTO_PENDING" as const,
+            jobs: {
+              create: { userId, type: "PHOTO" as const, inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
+            }
+          }))
         }
-      });
-      return reply.code(201).send({ id: moment.id });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return fail(reply, 409, "MOMENT_EXISTS");
       }
-      throw error;
-    }
+    });
+    return reply.code(201).send({ id: story.id } satisfies CreateStoryResponse);
   });
 
-  /** New photo for an existing moment (optionally another age or scene), within the daily limit. */
+  /** Deletes a story with its frames and files (not possible while one of its photos is being made). */
+  app.delete<{ Params: { id: string } }>("/stories/:id", async (request, reply) => {
+    const result = await deleteStory(getUserId(request), request.params.id, request.log);
+    if (result === "NOT_FOUND") return fail(reply, 404, "NOT_FOUND");
+    if (result === "GENERATION_IN_PROGRESS") return fail(reply, 409, "GENERATION_IN_PROGRESS");
+    return reply.code(204).send();
+  });
+
+  /** New photo for one frame of a story (optionally another scene and/or age), within the daily limit. */
   app.post<{ Params: { id: string } }>("/moments/:id/regenerate", async (request, reply) => {
     const parsed = regenerateMomentRequestSchema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_BODY", issues: parsed.error.issues });
@@ -240,12 +238,13 @@ export async function storyRoutes(app: FastifyInstance) {
     ]);
     if (!photo) return fail(reply, 409, "NO_SOURCE_PHOTO");
 
-    // The age stays the same (same younger/older self); only a scene that does not allow it gets a new age.
-    const choice = chooseMomentAge({
+    // The age the user asked for, otherwise the same age (same younger/older self) when the scene allows it.
+    const choice = regenerationAge({
       period: moment.period,
       currentAge: getAge({ month: user.birthMonth, year: user.birthYear }),
       scene,
-      keepAge: moment.targetAge
+      keepAge: moment.targetAge,
+      requestedAge: parsed.data.targetAge
     });
     if ("error" in choice) return fail(reply, 422, choice.error);
     const targetAge = choice.age;

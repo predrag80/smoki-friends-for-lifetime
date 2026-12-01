@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { lifePeriods } from "../domain/life-periods.js";
+import { smokiMoments } from "../domain/moments.js";
 import { territories } from "../domain/scenes.js";
 import { sharedSectionSchema } from "./shared.js";
 
@@ -26,9 +27,9 @@ export const storyErrorCodes = [
   "SCENE_NOT_AVAILABLE",
   "AGE_OUT_OF_PERIOD_RANGE",
   "PERIOD_NOT_AVAILABLE",
-  "MOMENT_EXISTS",
   "GENERATION_IN_PROGRESS",
   "DAILY_LIMIT_REACHED",
+  "STORY_LIMIT_REACHED",
   "FACE_CHECK_UNAVAILABLE",
   "AI_NOT_ALLOWED",
   "FACE_CHECK_REFUSED",
@@ -39,16 +40,39 @@ export type StoryErrorCode = (typeof storyErrorCodes)[number];
 
 export const momentStatuses = ["PHOTO_PENDING", "PHOTO_READY", "VIDEO_PENDING", "VIDEO_READY", "FAILED"] as const;
 
-/** The age on the photo is picked by the server at random within the period and scene (see getSceneAgeRange). */
-export const createMomentRequestSchema = z.object({
-  period: z.enum(lifePeriods),
-  sceneId: z.string().min(1).max(64)
-});
-export type CreateMomentRequest = z.infer<typeof createMomentRequestSchema>;
+const targetAgeSchema = z.number().int().min(0).max(120);
 
-/** A new photo keeps the age; another scene keeps it too when it fits, otherwise a new age is picked. */
+/** One frame of a new story: the age is proposed by the app and may be changed by the user (V2, 2026-11-30). */
+export const storyFrameRequestSchema = z.object({
+  period: z.enum(lifePeriods),
+  sceneId: z.string().min(1).max(64),
+  targetAge: targetAgeSchema
+});
+export type StoryFrameRequest = z.infer<typeof storyFrameRequestSchema>;
+
+/** POST /stories: the whole story in one request, one frame per period (periods without a scene are left out). */
+export const createStoryRequestSchema = z.object({
+  moment: z.enum(smokiMoments),
+  frames: z
+    .array(storyFrameRequestSchema)
+    .min(1)
+    .max(lifePeriods.length)
+    .refine((frames) => new Set(frames.map((frame) => frame.period)).size === frames.length, {
+      message: "Each period may appear only once"
+    })
+});
+export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
+
+export const createStoryResponseSchema = z.object({ id: z.string() });
+export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>;
+
+/**
+ * New photo for one frame ("Napravi ponovo", "Zameni kadar", another age). Without `targetAge` the age is kept;
+ * another scene keeps it too when it fits, otherwise a new age is picked.
+ */
 export const regenerateMomentRequestSchema = z.object({
-  sceneId: z.string().min(1).max(64).optional()
+  sceneId: z.string().min(1).max(64).optional(),
+  targetAge: targetAgeSchema.optional()
 });
 export type RegenerateMomentRequest = z.infer<typeof regenerateMomentRequestSchema>;
 
@@ -68,14 +92,27 @@ export const momentDtoSchema = z.object({
 });
 export type MomentDto = z.infer<typeof momentDtoSchema>;
 
+/** One story: the Smoki moment the user picked and its frames (Juče, Danas, Jednog dana). */
+export const storyDtoSchema = z.object({
+  id: z.string(),
+  moment: z.enum(smokiMoments),
+  createdAt: z.string(),
+  /** Ordered Juče, Danas, Jednog dana; a period without a scene has no frame. */
+  moments: z.array(momentDtoSchema)
+});
+export type StoryDto = z.infer<typeof storyDtoSchema>;
+
 export const storyResponseSchema = z.object({
   canCreate: z.boolean(),
   /** False when AI is limited to test accounts (AI_ALLOWED_EMAILS) and this account is not one of them. */
   aiAllowed: z.boolean(),
   currentAge: z.number(),
   sourcePhoto: z.object({ id: z.string(), url: z.string() }).nullable(),
-  moments: z.array(momentDtoSchema),
-  limits: z.object({ generationsPerPeriodPerDay: z.number() }),
+  /** Newest first. */
+  stories: z.array(storyDtoSchema),
+  /** New stories the user may still start in the rolling 24-hour window. */
+  storiesLeft: z.number(),
+  limits: z.object({ generationsPerPeriodPerDay: z.number(), storiesPerDay: z.number() }),
   shared: sharedSectionSchema
 });
 export type StoryResponse = z.infer<typeof storyResponseSchema>;

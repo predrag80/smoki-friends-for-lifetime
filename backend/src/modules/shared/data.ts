@@ -56,9 +56,14 @@ export async function latestSourcePhoto(userId: string) {
   });
 }
 
-/** Number of life periods (Juče, Danas, Jednog dana) that already have a photo. */
+/** Most life periods (Juče, Danas, Jednog dana) with a photo in one story; the shared moment needs all three. */
 export async function countPeriodsWithPhoto(userId: string): Promise<number> {
-  return prisma.moment.count({ where: { userId, photoAssetId: { not: null } } });
+  const stories = await prisma.moment.groupBy({
+    by: ["storyId"],
+    where: { userId, photoAssetId: { not: null } },
+    _count: { _all: true }
+  });
+  return Math.max(0, ...stories.map((story) => story._count._all));
 }
 
 /** Age, email and confirmed guardian email: what the adults/minors rule needs. */

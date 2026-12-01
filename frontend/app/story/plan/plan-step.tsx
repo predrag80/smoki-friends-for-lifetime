@@ -1,11 +1,15 @@
 "use client";
 
 import {
+  getPeriodAgeRange,
   lifePeriods,
-  proposeMoment,
-  type CreateMomentRequest,
+  momentSceneOptions,
+  nextMomentScene,
+  proposeFrameAge,
+  scenesForAge,
+  type CreateStoryRequest,
+  type CreateStoryResponse,
   type LifePeriod,
-  type RegenerateMomentRequest,
   type SmokiMoment,
   type StoryResponse
 } from "@sffl/shared";
@@ -20,7 +24,8 @@ import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
 import { momentFrameImage } from "../../lib/placeholders";
 import { seededRandom } from "../../lib/random";
-import { isGenerating, momentFor, storyQueryKey, useAvailableScenes, type SceneOption } from "../../lib/story";
+import { storyHref, storyQueryKey, useAvailableScenes, type SceneOption } from "../../lib/story";
+import { AgeStepper } from "../age-stepper";
 import { StepBars, StoryGate } from "../story-gate";
 import styles from "../story.module.css";
 
@@ -44,6 +49,8 @@ export function PlanStep({ moment }: { moment: SmokiMoment | null }) {
   );
 }
 
+type Frame = { age: number | null; sceneId: string | null; options: string[] };
+
 function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
   const { messages } = useMessages();
   const s = messages.story;
@@ -51,8 +58,9 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
   const queryClient = useQueryClient();
   const available = useAvailableScenes(data.currentAge);
   const [seed] = useState(() => Math.random());
-  const [choice, setChoice] = useState<Record<LifePeriod, number>>({ YESTERDAY: 0, TODAY: 0, SOMEDAY: 0 });
-  const [confirming, setConfirming] = useState(false);
+  // Only what the user changed; everything else follows the proposal.
+  const [ages, setAges] = useState<Partial<Record<LifePeriod, number>>>({});
+  const [picked, setPicked] = useState<Partial<Record<LifePeriod, string>>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,65 +73,55 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
     return map;
   }, [available.scenes]);
 
-  const options = useMemo(() => {
-    const ids = {} as Record<LifePeriod, string[] | null>;
-    for (const period of lifePeriods) ids[period] = available.scenes[period]?.map((scene) => scene.id) ?? null;
-    return proposeMoment(moment, ids, seededRandom(seed));
-  }, [available.scenes, moment, seed]);
+  const proposedAges = useMemo(() => {
+    const result = {} as Record<LifePeriod, number | null>;
+    lifePeriods.forEach((period, index) => {
+      const scenes = available.scenes[period];
+      result[period] = scenes
+        ? proposeFrameAge(moment, period, data.currentAge, scenes, seededRandom((seed + index / 10) % 1))
+        : null;
+    });
+    return result;
+  }, [available.scenes, data.currentAge, moment, seed]);
 
-  const selected = {} as Record<LifePeriod, string | null>;
+  // The same seed keeps the "Iznenadi me" order stable while the screen is open.
+  const random = () => seededRandom(seed);
+  const frames = {} as Record<LifePeriod, Frame>;
   for (const period of lifePeriods) {
-    const list = options[period];
-    selected[period] = list.length ? list[choice[period] % list.length] : null;
+    const age = ages[period] ?? proposedAges[period];
+    const options =
+      age === null ? [] : momentSceneOptions(moment, period, scenesForAge(available.scenes[period] ?? [], age), random());
+    const choice = picked[period];
+    // A scene that does not fit a new age is replaced by the first scene of the same moment that does.
+    frames[period] = { age, options, sceneId: choice && options.includes(choice) ? choice : (options[0] ?? null) };
   }
 
-  const blockedPeriod = lifePeriods.find((period) => {
-    const existing = momentFor(data, period);
-    return selected[period] && existing && existing.generationsLeft <= 0;
+  const request: CreateStoryRequest["frames"] = lifePeriods.flatMap((period) => {
+    const { age, sceneId } = frames[period];
+    return age !== null && sceneId ? [{ period, sceneId, targetAge: age }] : [];
   });
-  const generating = isGenerating(data);
-  const replacing = data.moments.length > 0;
-  const nothingToMake = lifePeriods.every((period) => !selected[period]);
+  const limitReached = data.storiesLeft <= 0;
 
   const submit = useMutation({
-    mutationFn: async () => {
-      const failures: string[] = [];
-      let started = 0;
-      for (const period of lifePeriods) {
-        const sceneId = selected[period];
-        if (!sceneId) continue;
-        const existing = momentFor(data, period);
-        try {
-          if (existing) {
-            await apiFetch(`/moments/${existing.id}/regenerate`, {
-              method: "POST",
-              body: { sceneId } satisfies RegenerateMomentRequest
-            });
-          } else {
-            await apiFetch("/moments", { method: "POST", body: { period, sceneId } satisfies CreateMomentRequest });
-          }
-          started++;
-        } catch (failure) {
-          failures.push(errorCode(failure));
-        }
-      }
-      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
-      if (started === 0) throw new Error(failures[0] ?? "UNKNOWN");
-    },
+    mutationFn: () =>
+      apiFetch<CreateStoryResponse>("/stories", {
+        method: "POST",
+        body: { moment, frames: request } satisfies CreateStoryRequest
+      }),
     onMutate: () => setError(null),
-    onSuccess: () => router.push("/story/result"),
-    onError: (failure) => setError(failure instanceof Error ? failure.message : "UNKNOWN")
+    onSuccess: async ({ id }) => {
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
+      router.push(storyHref(id));
+    },
+    onError: (failure) => setError(errorCode(failure))
   });
 
-  function onGenerate() {
-    if (replacing && !confirming) return setConfirming(true);
-    submit.mutate();
-  }
-
-  function ageLabel(period: LifePeriod): string {
-    if (period === "TODAY") return format(s.ageToday, { age: data.currentAge });
-    const existing = momentFor(data, period);
-    return existing ? format(s.ageKept, { age: existing.targetAge }) : s.ageSurprise;
+  function swap(period: LifePeriod) {
+    const { age, sceneId } = frames[period];
+    if (age === null || !sceneId) return;
+    const fitting = scenesForAge(available.scenes[period] ?? [], age);
+    const next = nextMomentScene(moment, sceneId, period, fitting, random());
+    if (next) setPicked((current) => ({ ...current, [period]: next }));
   }
 
   return (
@@ -146,9 +144,9 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
       {!available.loading ? (
         <ol className={styles.plan}>
           {lifePeriods.map((period) => {
-            const sceneId = selected[period];
+            const { age, sceneId, options } = frames[period];
             const scene = sceneId ? scenesById.get(sceneId) : null;
-            const possible = available.scenes[period] !== null;
+            const range = getPeriodAgeRange(period, data.currentAge);
             return (
               <li key={period} className={scene ? styles.planCard : `${styles.planCard} ${styles.planUnavailable}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
@@ -156,24 +154,31 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
                 <div className={styles.planBody}>
                   <div className={styles.planHead}>
                     <h2>{s.periods[period]}</h2>
-                    {scene ? <span>{ageLabel(period)}</span> : null}
+                    {period === "TODAY" && age !== null ? <span>{format(s.ageToday, { age })}</span> : null}
                   </div>
+                  {range && age !== null && period !== "TODAY" ? (
+                    <AgeStepper
+                      value={age}
+                      min={range.min}
+                      max={range.max}
+                      label={format(s.ageLabel, { period: s.periods[period] })}
+                      onChange={(value) => setAges((current) => ({ ...current, [period]: value }))}
+                    />
+                  ) : null}
                   {scene ? (
                     <>
                       <p className={styles.sceneTitle}>{scene.title}</p>
                       <p className={styles.sceneText}>{scene.description}</p>
-                      {options[period].length > 1 ? (
-                        <button
-                          type="button"
-                          className={styles.swap}
-                          onClick={() => setChoice((current) => ({ ...current, [period]: current[period] + 1 }))}
-                        >
+                      {options.length > 1 ? (
+                        <button type="button" className={styles.swap} onClick={() => swap(period)}>
                           {s.swap}
                         </button>
                       ) : null}
                     </>
                   ) : (
-                    <p className={styles.sceneText}>{possible ? s.noScene : s.unavailable}</p>
+                    <p className={styles.sceneText}>
+                      {!range ? s.unavailable : age === null ? s.noScene : s.noSceneForAge}
+                    </p>
                   )}
                 </div>
               </li>
@@ -185,42 +190,26 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
       <p className={screen.mini}>{s.planNote}</p>
 
       <div className={`${screen.stack} ${screen.section}`}>
-        {generating ? (
-          <p className={screen.note} role="status">
-            {s.inProgress} <Link href="/story/result">{s.inProgressCta}</Link>
-          </p>
-        ) : null}
-        {blockedPeriod ? (
-          <p className={screen.note}>{format(s.periodLimit, { period: s.periods[blockedPeriod] })}</p>
-        ) : null}
+        {limitReached ? (
+          <p className={screen.note}>{format(s.storyLimit, { count: data.limits.storiesPerDay })}</p>
+        ) : (
+          <p className={screen.mini}>{format(s.storiesLeft, { count: data.storiesLeft })}</p>
+        )}
         {error ? (
           <p className={screen.error} role="alert">
             {errorMessage(messages, error)}
           </p>
         ) : null}
-
-        {confirming ? (
-          <div className={styles.confirmBox}>
-            <p>{s.replaceWarning}</p>
-            <button className={screen.primary} type="button" disabled={submit.isPending} onClick={() => submit.mutate()}>
-              {submit.isPending ? s.generating : s.replaceConfirm}
-            </button>
-            <button className={screen.textButton} type="button" onClick={() => setConfirming(false)}>
-              {messages.shared.cancel}
-            </button>
-          </div>
-        ) : (
-          <div className={styles.narrowAction}>
-            <button
-              className={screen.primary}
-              type="button"
-              disabled={available.loading || submit.isPending || generating || Boolean(blockedPeriod) || nothingToMake}
-              onClick={onGenerate}
-            >
-              {submit.isPending ? s.generating : s.generate}
-            </button>
-          </div>
-        )}
+        <div className={styles.narrowAction}>
+          <button
+            className={screen.primary}
+            type="button"
+            disabled={available.loading || submit.isPending || request.length === 0 || limitReached}
+            onClick={() => submit.mutate()}
+          >
+            {submit.isPending ? s.generating : s.generate}
+          </button>
+        </div>
       </div>
     </>
   );

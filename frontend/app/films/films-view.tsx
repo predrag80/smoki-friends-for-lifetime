@@ -7,12 +7,12 @@ import Link from "next/link";
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { format } from "../lib/messages";
-import { momentFor } from "../lib/story";
+import { momentFor, storyDate, storyHref } from "../lib/story";
 import { StoryFrames } from "../story/story-frames";
 import { StoryGate } from "../story/story-gate";
 import styles from "./library.module.css";
 
-/** "Moje priče": the solo story, shared photos and (later) master films. */
+/** "Moji filmovi": every solo story, shared photos and (later) master films. */
 export function FilmsView() {
   return (
     <div className={`${screen.page} ${screen.wide}`}>
@@ -24,7 +24,10 @@ export function FilmsView() {
 function Films({ data }: { data: StoryResponse }) {
   const { messages } = useMessages();
   const f = messages.films;
-  const poster = momentFor(data, "TODAY")?.photoUrl ?? data.moments.find((moment) => moment.photoUrl)?.photoUrl ?? null;
+  const stories = data.stories.flatMap((story) => {
+    const poster = momentFor(story, "TODAY")?.photoUrl ?? story.moments.find((moment) => moment.photoUrl)?.photoUrl;
+    return poster ? [{ story, poster }] : [];
+  });
   const shared = [data.shared.mine, ...data.shared.joined].filter(
     (moment): moment is SharedMomentDto => Boolean(moment?.photoUrl)
   );
@@ -43,22 +46,29 @@ function Films({ data }: { data: StoryResponse }) {
       <div className={styles.columns}>
         <section className={screen.section} aria-labelledby="solo-title">
           <h2 id="solo-title" className={styles.heading}>
-            {f.soloTitle}
+            {f.soloTitle} <span className={styles.count}>{stories.length}</span>
           </h2>
-          {poster ? (
-            <article className={styles.card}>
-              <Link className={styles.poster} href="/story/result" aria-label={f.open}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies */}
-                <img src={poster} alt="" />
-                <span>
-                  <Play aria-hidden="true" />
-                </span>
-              </Link>
-              <StoryFrames data={data} />
-              <Link className={screen.secondary} href="/story/result">
-                {f.open}
-              </Link>
-            </article>
+          {stories.length ? (
+            <div className={screen.stack}>
+              {stories.map(({ story, poster }) => (
+                <article key={story.id} className={styles.card}>
+                  <Link className={styles.poster} href={storyHref(story.id)} aria-label={f.open}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies */}
+                    <img src={poster} alt="" />
+                    <span>
+                      <Play aria-hidden="true" />
+                    </span>
+                  </Link>
+                  <h3>
+                    {messages.moments[story.moment]} · {storyDate(story.createdAt)}
+                  </h3>
+                  <StoryFrames story={story} />
+                  <Link className={screen.secondary} href={storyHref(story.id)}>
+                    {f.open}
+                  </Link>
+                </article>
+              ))}
+            </div>
           ) : (
             <p className={screen.note}>{f.soloEmpty}</p>
           )}

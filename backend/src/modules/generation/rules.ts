@@ -9,7 +9,7 @@ export type MomentChoice = {
 
 export type MomentChoiceError = "PERIOD_NOT_AVAILABLE" | "AGE_OUT_OF_PERIOD_RANGE" | "SCENE_NOT_AVAILABLE";
 
-/** Server-side check of the period, age slider value and scene the user picked. */
+/** Server-side check of the period, age and scene of one frame (the user may change the proposed age). */
 export function checkMomentChoice(choice: MomentChoice): MomentChoiceError | null {
   const range = getPeriodAgeRange(choice.period, choice.currentAge);
   if (!range) return "PERIOD_NOT_AVAILABLE";
@@ -26,8 +26,8 @@ export function checkMomentChoice(choice: MomentChoice): MomentChoiceError | nul
 }
 
 /**
- * Age shown on a moment's photo: kept when it still fits the period and scene (regenerate), otherwise a random
- * age inside both ranges. The user no longer picks the age (agreed 2026-10-14).
+ * Age shown on a moment's photo when the user did not choose one: kept when it still fits the period and scene
+ * (regenerate), otherwise a random age inside both ranges.
  */
 export function chooseMomentAge(input: {
   period: LifePeriod;
@@ -42,4 +42,26 @@ export function chooseMomentAge(input: {
   if (!range) return { error: "SCENE_NOT_AVAILABLE" };
   if (input.keepAge !== undefined && input.keepAge >= range.min && input.keepAge <= range.max) return { age: input.keepAge };
   return { age: pickRandomAge(range, input.random) };
+}
+
+/**
+ * Age for a new photo of an existing frame: the age the user asked for (it must fit the period and the scene),
+ * otherwise the current age when it still fits, otherwise a random age that fits.
+ */
+export function regenerationAge(input: {
+  period: LifePeriod;
+  currentAge: number;
+  scene: { minAge: number; maxAge: number; isActive: boolean } | null;
+  keepAge: number;
+  requestedAge?: number;
+  random?: () => number;
+}): { age: number } | { error: MomentChoiceError } {
+  if (input.requestedAge === undefined) return chooseMomentAge(input);
+  const error = checkMomentChoice({
+    period: input.period,
+    targetAge: input.requestedAge,
+    currentAge: input.currentAge,
+    scene: input.scene
+  });
+  return error ? { error } : { age: input.requestedAge };
 }

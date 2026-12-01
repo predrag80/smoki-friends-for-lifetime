@@ -1,26 +1,26 @@
 "use client";
 
-import { lifePeriods, type StoryResponse } from "@sffl/shared";
+import { lifePeriods, type StoryDto } from "@sffl/shared";
 import Link from "next/link";
 
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { format } from "../lib/messages";
-import { momentFor, periodSlug } from "../lib/story";
+import { frameHref, momentFor } from "../lib/story";
 
-/** The three frames of the solo story; each opens its own frame screen. */
-export function StoryFrames({ data }: { data: StoryResponse }) {
+/** The three frames of one story; each opens its own frame screen. */
+export function StoryFrames({ story }: { story: StoryDto }) {
   const { messages } = useMessages();
   const s = messages.story;
 
   return (
     <ol className={screen.frames} aria-label={s.framesLabel}>
       {lifePeriods.map((period) => {
-        const moment = momentFor(data, period);
+        const moment = momentFor(story, period);
         const label = s.periods[period];
         return (
           <li key={period}>
-            <Link className={screen.frame} href={`/story/frame/${periodSlug(period)}`}>
+            <Link className={screen.frame} href={frameHref(story.id, period)}>
               {moment?.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
                 <img

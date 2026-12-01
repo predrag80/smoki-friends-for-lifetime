@@ -75,6 +75,8 @@ const envSchema = z.object({
   PHOTO_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   PHOTO_MIN_DIMENSION: z.coerce.number().int().positive().default(512),
   GENERATIONS_PER_PERIOD_PER_DAY: z.coerce.number().int().positive().default(3),
+  /** New stories per user in a rolling 24 h (each story is up to three AI photos; deleted stories still count). */
+  STORIES_PER_DAY: z.coerce.number().int().positive().default(3),
   GENERATION_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
   GENERATION_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
   AI_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(30),

@@ -1,4 +1,4 @@
-import { lifePeriods, type LifePeriod } from "./life-periods.js";
+import { getPeriodAgeRange, getProposalAgeRange, lifePeriods, type AgeRange, type LifePeriod } from "./life-periods.js";
 
 /**
  * "Smoki momenti" (V2 prototype, agreed 2026-11-30): the user picks one moment and gets a proposal for all three
@@ -96,19 +96,53 @@ export function momentOfScene(sceneId: string, period: LifePeriod): SmokiMoment 
 }
 
 /**
- * Another scene for an existing photo ("Zameni scenu"): the next option of the same moment, wrapping around;
- * scenes outside every moment continue with the surprise pool. Null when nothing else is available.
+ * Another scene of the story's moment for an existing frame ("Zameni kadar"): the next option, wrapping around;
+ * the first option when the current scene is not available (e.g. it does not fit a new age). Null when nothing
+ * else is available.
  */
 export function nextMomentScene(
+  moment: SmokiMoment,
   currentSceneId: string,
   period: LifePeriod,
   available: readonly string[],
   random: () => number = Math.random
 ): string | null {
-  const moment = momentOfScene(currentSceneId, period) ?? "SURPRISE";
   const options = momentSceneOptions(moment, period, available, random);
   const others = options.filter((id) => id !== currentSceneId);
   if (others.length === 0) return null;
   const index = options.indexOf(currentSceneId);
   return index === -1 ? others[0] : options[(index + 1) % options.length];
+}
+
+/** A scene with its age range, as GET /scenes returns it. */
+export type SceneAges = { id: string; minAge: number; maxAge: number };
+
+/** Ids of the scenes that fit the age. */
+export function scenesForAge(scenes: readonly SceneAges[], age: number): string[] {
+  return scenes.filter((scene) => age >= scene.minAge && age <= scene.maxAge).map((scene) => scene.id);
+}
+
+function agesIn(range: AgeRange): number[] {
+  return Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index);
+}
+
+/**
+ * Age the app proposes for a frame of a new story (V2, agreed 2026-11-30): random inside the proposal range among
+ * the ages for which the moment has a scene; when none of them has one, any such age of the period. Null when the
+ * period is not possible or no age of it has a scene of this moment.
+ */
+export function proposeFrameAge(
+  moment: SmokiMoment,
+  period: LifePeriod,
+  currentAge: number,
+  scenes: readonly SceneAges[],
+  random: () => number = Math.random
+): number | null {
+  const periodRange = getPeriodAgeRange(period, currentAge);
+  const proposal = getProposalAgeRange(period, currentAge);
+  if (!periodRange || !proposal) return null;
+  const hasScene = (age: number) => momentSceneOptions(moment, period, scenesForAge(scenes, age), () => 0).length > 0;
+  const preferred = agesIn(proposal).filter(hasScene);
+  const candidates = preferred.length ? preferred : agesIn(periodRange).filter(hasScene);
+  return candidates.length ? candidates[Math.floor(random() * candidates.length)] : null;
 }

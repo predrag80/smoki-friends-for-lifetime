@@ -9,7 +9,7 @@ import {
 
 /**
  * Proof-of-concept test plan: which (period, age, scene) combinations to generate for one person.
- * About 8 images per person: a child and a teenager for "Juče", today in two territories,
+ * About 8 images per person: two childhood ages for "Juče" (6–12 since V2), today in two territories,
  * and two ages for "Sutra".
  */
 export type PocCase = {
@@ -18,7 +18,7 @@ export type PocCase = {
   scene: SceneDefinition;
 };
 
-const YESTERDAY_AGES = [8, 15, 25];
+const YESTERDAY_AGES = [8, 12];
 const SOMEDAY_EXTRA_YEARS = 15;
 const SIGNATURE_CHILD_SCENE = "house-birthday";
 

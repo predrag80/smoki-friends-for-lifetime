@@ -262,6 +262,7 @@ export async function purgeDeletedAccounts(logger: Logger, batchSize = 20): Prom
       prisma.shareLink.deleteMany({ where: { userId: user.id } }),
       prisma.finalFilm.deleteMany({ where: { userId: user.id } }),
       prisma.moment.deleteMany({ where: { userId: user.id } }),
+      prisma.story.deleteMany({ where: { userId: user.id } }),
       prisma.agedPortrait.deleteMany({ where: { userId: user.id } }),
       prisma.mediaAsset.deleteMany({ where: { userId: user.id } }),
       prisma.user.delete({ where: { id: user.id } })

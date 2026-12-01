@@ -1,6 +1,6 @@
 "use client";
 
-import { lifePeriods, type StoryResponse } from "@sffl/shared";
+import type { StoryDto, StoryResponse } from "@sffl/shared";
 import { Clapperboard, UserPlus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -8,10 +8,17 @@ import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import styles from "../films/library.module.css";
 import { format } from "../lib/messages";
-import { momentFor } from "../lib/story";
+import { isStoryPending, storyDate, storyHref } from "../lib/story";
 import { StoryGate } from "../story/story-gate";
 
 type NewsItem = { key: string; icon: LucideIcon; text: string; cta: string; href: string };
+
+/** Finished stories shown as news (newest first). */
+const READY_STORIES_SHOWN = 3;
+
+function isStoryReady(story: StoryDto): boolean {
+  return !isStoryPending(story) && story.moments.some((moment) => moment.photoUrl);
+}
 
 /** "Novosti": what needs the user's attention, derived from the story (no push or read state yet). */
 export function NewsView() {
@@ -25,10 +32,7 @@ export function NewsView() {
 function News({ data }: { data: StoryResponse }) {
   const { messages } = useMessages();
   const n = messages.news;
-  const storyReady = lifePeriods.every((period) => {
-    const moment = momentFor(data, period);
-    return !moment || (moment.photoUrl && !moment.pending);
-  }) && data.moments.some((moment) => moment.photoUrl);
+  const readyStories = data.stories.filter(isStoryReady).slice(0, READY_STORIES_SHOWN);
 
   const items: NewsItem[] = [
     ...data.shared.incoming.map((invite) => ({
@@ -43,7 +47,13 @@ function News({ data }: { data: StoryResponse }) {
         ? [{ key: `shared:${moment.id}`, icon: Users, text: format(n.sharedReady, { scene: moment.scene.title }), cta: n.sharedReadyCta, href: "/people" }]
         : []
     ),
-    ...(storyReady ? [{ key: "story", icon: Clapperboard, text: n.storyReady, cta: n.storyReadyCta, href: "/story/result" }] : [])
+    ...readyStories.map((story) => ({
+      key: `story:${story.id}`,
+      icon: Clapperboard,
+      text: format(n.storyReady, { moment: messages.moments[story.moment], date: storyDate(story.createdAt) }),
+      cta: n.storyReadyCta,
+      href: storyHref(story.id)
+    }))
   ];
 
   return (

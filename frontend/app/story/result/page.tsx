@@ -1,10 +1,13 @@
 import { AppShell } from "../../components/app-shell";
 import { ResultView } from "./result-view";
 
-export default function ResultPage() {
+type PageProps = { searchParams: Promise<{ story?: string }> };
+
+export default async function ResultPage({ searchParams }: PageProps) {
+  const { story } = await searchParams;
   return (
     <AppShell back="/story">
-      <ResultView />
+      <ResultView storyId={story ?? null} />
     </AppShell>
   );
 }

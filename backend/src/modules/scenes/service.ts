@@ -18,6 +18,9 @@ export type SceneRow = {
 export type SceneDto = {
   id: string;
   territory: Territory;
+  /** Ages the scene is meant for; the story plan offers only scenes that fit the chosen age. */
+  minAge: number;
+  maxAge: number;
   title: string;
   description: string;
 };
@@ -48,7 +51,16 @@ export function toSceneDtos(rows: SceneRow[], locale: AppLocale): SceneDto[] {
     .flatMap((row) => {
       const translation = pickTranslation(row.translations, locale);
       return translation
-        ? [{ id: row.id, territory: row.territory, title: translation.title, description: translation.description }]
+        ? [
+            {
+              id: row.id,
+              territory: row.territory,
+              minAge: row.minAge,
+              maxAge: row.maxAge,
+              title: translation.title,
+              description: translation.description
+            }
+          ]
         : [];
     });
 }
