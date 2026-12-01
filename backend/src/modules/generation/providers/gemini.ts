@@ -1,7 +1,13 @@
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 
 import type { Env } from "../../../config/env.js";
-import { ProviderError, type AiProvider, type FaceCheckResult } from "./types.js";
+import {
+  ProviderError,
+  type AiProvider,
+  type FaceCheckResult,
+  type QualityCheckInput,
+  type QualityReport
+} from "./types.js";
 
 const FACE_CHECK_PROMPT =
   "You check a photo that will be used to generate realistic portraits of the same person. Be lenient: reject only clear problems. " +
@@ -42,6 +48,74 @@ function likenessQuestion({ targetAge, currentAge, group }: { targetAge: number;
     `${intro}, judging stable features (bone structure, eye shape and spacing, nose, ears, distinctive marks), not clothing, expression or setting. ` +
     "10 = unmistakably the same person, 1 = clearly someone else. Do not identify the person."
   );
+}
+
+/** Question for the quality check (client's visual direction QA checklist). Images: person, generated, packshot. */
+export function qualityQuestion(input: Pick<QualityCheckInput, "referenceAge" | "targetAge" | "period"> & { product: boolean }): string {
+  const sameAge = input.referenceAge === input.targetAge;
+  const packageRule = !input.product
+    ? "packageMatches: null."
+    : "packageMatches: true if the snack package in image 2 is recognisably the same brand as the packshot in image 3 (same red colour and logo)" +
+      (input.period === "SOMEDAY"
+        ? "; a modernised future design of the same brand is fine."
+        : input.period === "YESTERDAY"
+          ? "; the old-photo look is fine."
+          : "; the design should match the packshot.");
+  return [
+    `Image 1 shows a person aged ${input.referenceAge}. Image 2 is a generated photo meant to show this same person` +
+      (sameAge ? " at the same age." : ` at age ${input.targetAge}.`) +
+      (input.product ? " Image 3 is the packshot of the snack package that should appear in image 2." : ""),
+    "Check image 2 strictly and answer in JSON.",
+    "likeness: 1 to 10, how plausible it is that the main person in image 2 is the person from image 1" +
+      (sameAge ? "" : " at that age") +
+      ", judging stable features (face shape, eye shape and spacing, eyebrows, nose, ears, distinctive marks), not clothing, expression or setting. 10 = unmistakably the same person, 1 = clearly someone else.",
+    `ageMatches: true if the main person plausibly looks ${input.targetAge} (within about 2 years for children, about 6 years for adults).`,
+    "handsOk: false if any clearly visible hand has more or fewer than four fingers and a thumb, merged or twisted fingers, or if anyone has an extra hand or arm.",
+    "packageCount: how many snack packages (bags) are visible; loose snacks in a bowl or in a hand are not packages.",
+    packageRule,
+    "issues: one short sentence about the biggest problem, or an empty string.",
+    "Do not identify the person."
+  ].join(" ");
+}
+
+const qualitySchema = {
+  type: Type.OBJECT,
+  properties: {
+    likeness: { type: Type.INTEGER },
+    ageMatches: { type: Type.BOOLEAN },
+    handsOk: { type: Type.BOOLEAN },
+    packageCount: { type: Type.INTEGER },
+    packageMatches: { type: Type.BOOLEAN, nullable: true },
+    issues: { type: Type.STRING }
+  },
+  required: ["likeness", "ageMatches", "handsOk", "packageCount", "issues"]
+};
+
+/** Parses the quality answer; an unusable answer is a retryable provider error (the job then keeps the photo). */
+export function parseQualityReport(text: string | undefined, product: boolean): QualityReport {
+  let answer: Partial<QualityReport>;
+  try {
+    answer = JSON.parse(text ?? "") as Partial<QualityReport>;
+  } catch {
+    throw new ProviderError("QUALITY_INVALID_RESPONSE", true);
+  }
+  const likeness = Number(answer.likeness);
+  if (
+    !Number.isFinite(likeness) ||
+    typeof answer.ageMatches !== "boolean" ||
+    typeof answer.handsOk !== "boolean" ||
+    typeof answer.packageCount !== "number"
+  ) {
+    throw new ProviderError("QUALITY_INVALID_RESPONSE", true);
+  }
+  return {
+    likeness: Math.min(10, Math.max(1, Math.round(likeness))),
+    ageMatches: answer.ageMatches,
+    handsOk: answer.handsOk,
+    packageCount: Math.max(0, Math.round(answer.packageCount)),
+    packageMatches: product && typeof answer.packageMatches === "boolean" ? answer.packageMatches : null,
+    issues: typeof answer.issues === "string" ? answer.issues.slice(0, 300) : ""
+  };
 }
 
 /** Parses the model's JSON answer; an empty or incomplete answer means the model declined to look at the photo. */
@@ -223,6 +297,26 @@ export function createGeminiProvider(env: Env): AiProvider {
       const score = Number((JSON.parse(response.text ?? "{}") as { score?: number }).score);
       if (!Number.isFinite(score)) throw new ProviderError("LIKENESS_INVALID_RESPONSE", true);
       return Math.min(10, Math.max(1, Math.round(score)));
+    },
+
+    async checkQuality(input) {
+      const image = (item: { data: Buffer; mimeType: string }) => ({
+        inlineData: { mimeType: item.mimeType, data: item.data.toString("base64") }
+      });
+      const response = await call(
+        ai.models.generateContent({
+          model: env.GEMINI_CHECK_MODEL,
+          contents: [
+            image(input.reference),
+            image(input.generated),
+            ...(input.product ? [image(input.product)] : []),
+            { text: qualityQuestion({ ...input, product: Boolean(input.product) }) }
+          ],
+          config: { responseMimeType: "application/json", responseSchema: qualitySchema, temperature: 0 }
+        }),
+        30000
+      );
+      return parseQualityReport(response.text, Boolean(input.product));
     },
 
     async generatePhoto(input) {

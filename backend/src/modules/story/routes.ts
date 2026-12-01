@@ -4,6 +4,7 @@ import {
   createStoryRequestSchema,
   getAge,
   regenerateMomentRequestSchema,
+  sceneFitsFrame,
   storiesLeft,
   type CreateStoryResponse,
   type StoryResponse
@@ -166,13 +167,13 @@ export async function storyRoutes(app: FastifyInstance) {
       latestSourcePhoto(userId),
       prisma.scene.findMany({
         where: { id: { in: frames.map((frame) => frame.sceneId) } },
-        select: { id: true, minAge: true, maxAge: true, isActive: true }
+        select: { id: true, minAge: true, maxAge: true, isActive: true, moment: true, period: true }
       })
     ]);
     if (!photo) return fail(reply, 409, "NO_SOURCE_PHOTO");
 
     const currentAge = getAge({ month: user.birthMonth, year: user.birthYear });
-    const problem = checkStoryFrames(frames, currentAge, new Map(scenes.map((scene) => [scene.id, scene])));
+    const problem = checkStoryFrames(moment, frames, currentAge, new Map(scenes.map((scene) => [scene.id, scene])));
     if (problem) return fail(reply, 422, problem.error);
 
     const story = await prisma.story.create({
@@ -216,7 +217,7 @@ export async function storyRoutes(app: FastifyInstance) {
 
     const moment = await prisma.moment.findFirst({
       where: { id: request.params.id, userId },
-      include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 } }
+      include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 }, story: { select: { moment: true } } }
     });
     if (!moment) return fail(reply, 404, "NOT_FOUND");
 
@@ -237,6 +238,8 @@ export async function storyRoutes(app: FastifyInstance) {
       prisma.scene.findUnique({ where: { id: sceneId } })
     ]);
     if (!photo) return fail(reply, 409, "NO_SOURCE_PHOTO");
+    // Another scene must belong to the story's moment and this period ("Zameni kadar").
+    if (scene && !sceneFitsFrame(scene, moment.story.moment, moment.period)) return fail(reply, 422, "SCENE_NOT_AVAILABLE");
 
     // The age the user asked for, otherwise the same age (same younger/older self) when the scene allows it.
     const choice = regenerationAge({

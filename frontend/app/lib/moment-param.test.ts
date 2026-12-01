@@ -16,7 +16,7 @@ test("only known moments are read from the URL", () => {
 test("placeholder paths follow the prototype asset names", () => {
   assert.equal(momentImage("CHEERING"), "/placeholders/moments/match.webp");
   assert.equal(momentFrameImage("MUSIC", "YESTERDAY"), "/placeholders/frames/music-past.webp");
-  assert.equal(sceneFrameImage("local-stands", "TODAY"), "/placeholders/frames/match-today.webp");
+  assert.equal(sceneFrameImage("cheering-today-stands", "TODAY"), "/placeholders/frames/match-today.webp");
   assert.equal(sceneFrameImage("neighborhood-bench", "SOMEDAY"), "/placeholders/frames/surprise-future.webp");
 });
 

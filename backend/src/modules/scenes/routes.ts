@@ -16,7 +16,7 @@ const scenesQuerySchema = z.object({
 
 export async function sceneRoutes(app: FastifyInstance) {
   /**
-   * Scenes that make sense for the selected life period and age.
+   * Active scenes of the selected life period that make sense for the age (V2: each scene belongs to one period).
    * Example: GET /scenes?period=YESTERDAY&currentAge=36&locale=sr (or with &age=12 for one age)
    */
   app.get("/scenes", async (request, reply) => {
@@ -37,10 +37,11 @@ export async function sceneRoutes(app: FastifyInstance) {
       return reply.code(422).send({ error: "AGE_OUT_OF_PERIOD_RANGE", period, range });
     }
 
-    // With an age: scenes for that age. Without: scenes whose age range overlaps the period (the app picks the age).
+    // Scenes of this period. With an age: scenes for that age; without: scenes whose age range overlaps the period.
     const rows = await prisma.scene.findMany({
       where: {
         isActive: true,
+        period,
         minAge: { lte: age ?? range.max },
         maxAge: { gte: age ?? range.min }
       },

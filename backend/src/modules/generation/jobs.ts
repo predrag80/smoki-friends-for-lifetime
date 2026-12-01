@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 
-import { getAge, GENERATION_WINDOW_MS, sceneCatalog } from "@sffl/shared";
+import { findAnyScene, getAge, GENERATION_WINDOW_MS } from "@sffl/shared";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { toDeliveryImage } from "../../lib/images.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
 import { leaveAllSharedMoments } from "../shared/data.js";
-import { getProductReference } from "./product-reference.js";
-import { ensureAgedPortrait, ensureFaceTraits, needsAnotherCandidate } from "./past-moment.js";
+import { getPackshotFor } from "./product-reference.js";
+import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
 import { buildPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
+import type { GeneratedImage, ImageInput } from "./providers/types.js";
+import { isBetterCandidate, likenessVerdict, qualityVerdict, type Verdict } from "./quality.js";
 import { nextRetryDelay } from "./retry.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
 
@@ -53,14 +55,6 @@ export async function requeueStaleJobs(): Promise<number> {
   return result.count;
 }
 
-function scenePromptFor(sceneId: string, stored: string | null): string {
-  return stored ?? sceneCatalog.find((scene) => scene.id === sceneId)?.prompt ?? sceneId;
-}
-
-function productPlacementFor(sceneId: string): string | undefined {
-  return sceneCatalog.find((scene) => scene.id === sceneId)?.productPlacement;
-}
-
 /** Runs a claimed job with the handler for its type. */
 export async function processJob(jobId: string, provider: AiProvider, logger: Logger): Promise<void> {
   const { type } = await prisma.generationJob.findUniqueOrThrow({ where: { id: jobId }, select: { type: true } });
@@ -96,37 +90,51 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
   }
 
   try {
+    const env = getEnv();
     const source = await getObject(job.inputAsset.storageKey);
     const sourceImage = { data: source, mimeType: job.inputAsset.contentType };
-    const productImage = await getProductReference(getEnv().PRODUCT_REFERENCE_IMAGE);
+    const packshot = await getPackshotFor(moment.period, {
+      current: env.PRODUCT_REFERENCE_IMAGE,
+      past: env.PRODUCT_REFERENCE_IMAGE_PAST
+    });
+    const productImage = packshot.image;
     const currentAge = getAge({ month: moment.user.birthMonth, year: moment.user.birthYear });
     const sceneTitle = moment.scene.translations[0]?.title ?? moment.sceneId;
+    const scene = findAnyScene(moment.sceneId);
     const promptBase = {
-      scenePrompt: scenePromptFor(moment.sceneId, moment.scene.aiPrompt),
+      scenePrompt: moment.scene.aiPrompt ?? scene?.prompt ?? moment.sceneId,
       territory: moment.scene.territory,
+      moment: scene && "moment" in scene ? scene.moment : undefined,
+      gag: scene && "gag" in scene ? scene.gag : undefined,
       period: moment.period,
       targetAge: moment.targetAge,
       currentAge,
       productReference: Boolean(productImage),
-      productPlacement: productPlacementFor(moment.sceneId)
+      productPlacement: scene?.productPlacement,
+      pastPackshot: packshot.past
     };
     const label = { sceneTitle, targetAge: moment.targetAge, period: moment.period };
 
-    let result: Awaited<ReturnType<AiProvider["generatePhoto"]>>;
+    // The person the result is compared with: the aged portrait for Juče, today's photo otherwise.
+    let reference: ImageInput = sourceImage;
+    let referenceAge = currentAge;
+    let generate: () => Promise<GeneratedImage>;
     if (moment.period === "YESTERDAY") {
       // Two steps (chosen in the likeness experiment, variant E): a portrait at the target age is the exact face,
       // today's photo only confirms identity details. The portrait is reused for every scene of that age.
       const traits = await ensureFaceTraits(provider, job.inputAsset, sourceImage);
       const portrait = await ensureAgedPortrait({
         provider,
-        model: provider.name === "mock" ? "mock" : getEnv().GEMINI_IMAGE_MODEL,
+        model: provider.name === "mock" ? "mock" : env.GEMINI_IMAGE_MODEL,
         source: job.inputAsset,
         image: sourceImage,
         targetAge: moment.targetAge,
         currentAge,
         traits
       });
-      const generateScene = () =>
+      reference = portrait;
+      referenceAge = moment.targetAge;
+      generate = () =>
         provider.generatePhoto({
           sourceImage: portrait.data,
           sourceMimeType: portrait.mimeType,
@@ -142,33 +150,46 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
           }),
           label
         });
-      const scoreScene = (image: { image: Buffer; mimeType: string }) =>
-        provider
-          .rateLikeness({
-            reference: portrait,
-            generated: { data: image.image, mimeType: image.mimeType },
-            targetAge: moment.targetAge,
-            currentAge: moment.targetAge
-          })
-          .catch(() => null);
-
-      result = await generateScene();
-      const score = await scoreScene(result);
-      if (needsAnotherCandidate(score)) {
-        logger.info({ jobId: job.id, score }, "Past moment far from the portrait, generating another candidate");
-        const second = await generateScene().catch(() => null);
-        const secondScore = second ? await scoreScene(second) : null;
-        if (second && (secondScore ?? 0) > (score ?? 0)) result = second;
-      }
     } else {
-      result = await provider.generatePhoto({
-        sourceImage: source,
-        sourceMimeType: job.inputAsset.contentType,
-        prompt: buildPhotoPrompt(promptBase),
-        productImage,
-        label
-      });
+      generate = () =>
+        provider.generatePhoto({
+          sourceImage: source,
+          sourceMimeType: job.inputAsset!.contentType,
+          prompt: buildPhotoPrompt(promptBase),
+          productImage,
+          label
+        });
     }
+
+    // Quality check (PHOTO_QA_CHECK, visual direction checklist); without it Juče keeps the strict likeness check.
+    const evaluate = async (candidate: GeneratedImage): Promise<Verdict | null> => {
+      const generated = { data: candidate.image, mimeType: candidate.mimeType };
+      if (env.PHOTO_QA_CHECK) {
+        const report = await provider
+          .checkQuality({ reference, referenceAge, generated, targetAge: moment.targetAge, period: moment.period, product: productImage })
+          .catch(() => null);
+        return report ? qualityVerdict(report, { productExpected: Boolean(productImage) }) : null;
+      }
+      if (moment.period !== "YESTERDAY") return null;
+      const score = await provider
+        .rateLikeness({ reference, generated, targetAge: moment.targetAge, currentAge: moment.targetAge })
+        .catch(() => null);
+      return likenessVerdict(score);
+    };
+
+    // A failed candidate is made once more in the same job (no extra user limit); the better one is kept.
+    let result = await generate();
+    let verdict = await evaluate(result);
+    if (verdict && !verdict.pass) {
+      logger.info({ jobId: job.id, problems: verdict.problems, likeness: verdict.likeness }, "Photo failed the quality check, generating another candidate");
+      const second = await generate().catch(() => null);
+      const secondVerdict = second ? await evaluate(second) : null;
+      if (second && isBetterCandidate(secondVerdict, verdict)) {
+        result = second;
+        verdict = secondVerdict;
+      }
+    }
+    if (verdict) logger.info({ jobId: job.id, pass: verdict.pass, problems: verdict.problems, likeness: verdict.likeness }, "Photo quality");
 
     const image = await toDeliveryImage(result.image);
     const storageKey = mediaKey(job.userId, "photo", randomUUID(), image.extension);

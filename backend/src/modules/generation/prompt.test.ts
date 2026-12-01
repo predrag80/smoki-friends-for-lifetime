@@ -43,7 +43,8 @@ test("the product appears only with a packshot reference", () => {
   assert.doesNotMatch(without, /snack package|Smoki/);
   const withRef = buildPhotoPrompt({ ...base, targetAge: 30, currentAge: 30, productReference: true, productPlacement: "on the bench" });
   assert.match(withRef, /second reference image shows a snack package/);
-  assert.match(withRef, /place it on the bench/);
+  assert.match(withRef, /Place it on the bench, at its real size/);
+  assert.match(withRef, /Exactly one package in the whole photo/);
   assert.match(withRef, /never held up or presented to the camera/);
 });
 
@@ -139,4 +140,64 @@ test("a shared photo in the future ages everyone from today's photos", () => {
   });
   assert.match(prompt, /today, aged 46; in this photo they are 66 \(an older adult, 20 years older\)/);
   assert.match(prompt, /around 2046/);
+});
+
+test("v2 scenes add one gag, the ritual of the moment and the moment's mood", () => {
+  const prompt = buildPhotoPrompt({
+    ...base,
+    period: "TODAY",
+    targetAge: 36,
+    currentAge: 36,
+    moment: "GAMING",
+    gag: "the bowl slides along the sofa"
+  });
+  assert.match(prompt, /exactly one visual gag, clearly readable in the photo: the bowl slides along the sofa\./);
+  assert.match(prompt, /share one ritual: games: peanut puffs between two rounds/);
+  assert.match(prompt, /Mood: playful, competitive and funny\./);
+  assert.match(prompt, /not a posed photo shoot/);
+  assert.match(prompt, /four fingers and a thumb/);
+});
+
+test("each period has its own look from the visual direction", () => {
+  const past = buildPhotoPrompt({ ...base, targetAge: 8, currentAge: 46 });
+  assert.match(past, /never sepia or black and white/);
+  assert.match(past, /never a costume or a retro theme party/);
+  const today = buildPhotoPrompt({ ...base, period: "TODAY", targetAge: 46, currentAge: 46 });
+  assert.match(today, /editorial lifestyle photo with a dynamic composition/);
+  const future = buildPhotoPrompt({ ...base, period: "SOMEDAY", targetAge: 88, currentAge: 46 });
+  assert.match(future, /imaginative but warm and believable future/);
+  assert.match(future, /not in silver costumes/);
+  assert.match(future, /age with dignity/);
+});
+
+test("the package follows the period: old design, today's design, evolved design", () => {
+  const options = { productReference: true, productPlacement: "on the table" };
+  const pastWithOld = buildPhotoPrompt({ ...base, ...options, targetAge: 8, currentAge: 46, pastPackshot: true });
+  assert.match(pastWithOld, /package as it looked back then/);
+  const pastWithToday = buildPhotoPrompt({ ...base, ...options, targetAge: 8, currentAge: 46 });
+  assert.doesNotMatch(pastWithToday, /looked back then/);
+  assert.match(pastWithToday, /style of the photo's year/);
+  const future = buildPhotoPrompt({ ...base, ...options, period: "SOMEDAY", targetAge: 70, currentAge: 46 });
+  assert.match(future, /evolved future version of this package: the same red colour, logo and brand elements/);
+  const today = buildPhotoPrompt({ ...base, ...options, period: "TODAY", targetAge: 46, currentAge: 46 });
+  assert.doesNotMatch(today, /evolved|looked back then/);
+});
+
+test("shared photos ask for real interaction, one gag and natural hands", () => {
+  const prompt = buildSharedPhotoPrompt({
+    scenePrompt: "a living room",
+    territory: "RELAXING",
+    moment: "MOVIE",
+    gag: "the sofa reclines too far",
+    period: "TODAY",
+    people: [
+      { currentAge: 30, targetAge: 30 },
+      { currentAge: 31, targetAge: 31 }
+    ],
+    now
+  });
+  assert.match(prompt, /Real interaction between everyone/);
+  assert.match(prompt, /exactly one visual gag, clearly readable in the photo: the sofa reclines too far/);
+  assert.match(prompt, /Mood: cosy, warm and intimate, a real moment/);
+  assert.match(prompt, /four fingers and a thumb/);
 });

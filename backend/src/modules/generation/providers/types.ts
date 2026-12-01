@@ -22,6 +22,34 @@ export type GeneratePhotoInput = {
 
 export type GeneratedImage = { image: Buffer; mimeType: string; costMicroUsd: number | null };
 
+export type QualityCheckInput = {
+  /** The person: the aged portrait for Juče, today's photo otherwise. */
+  reference: ImageInput;
+  /** Age of the person in `reference`. */
+  referenceAge: number;
+  generated: ImageInput;
+  targetAge: number;
+  period: LifePeriod;
+  /** Packshot sent with the generation; without it the package is not checked. */
+  product?: ImageInput;
+};
+
+/** Answer of the quality check (client's visual direction QA checklist). */
+export type QualityReport = {
+  /** 1–10: how plausible it is that the main person is the person in the reference at that age. */
+  likeness: number;
+  /** The main person plausibly looks the target age. */
+  ageMatches: boolean;
+  /** Every visible hand has four fingers and a thumb; no extra hands or arms. */
+  handsOk: boolean;
+  /** Snack packages visible in the photo (snacks in a bowl are not packages). */
+  packageCount: number;
+  /** The package is recognisably the brand of the packshot; null when no packshot was checked. */
+  packageMatches: boolean | null;
+  /** Short note about the biggest problem (for logs). */
+  issues: string;
+};
+
 export interface AiProvider {
   readonly name: string;
   checkFace(image: Buffer, mimeType: string): Promise<FaceCheckResult>;
@@ -37,6 +65,8 @@ export interface AiProvider {
     /** `generated` is a group photo: rate the person in it who looks most like `reference`. */
     group?: boolean;
   }): Promise<number>;
+  /** Quality check of a generated solo photo: likeness, age, hands, duplicate products and packaging. */
+  checkQuality(input: QualityCheckInput): Promise<QualityReport>;
 }
 
 /** Provider failure; `retryable` decides whether the job is retried. */

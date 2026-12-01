@@ -1,16 +1,16 @@
 import {
+  catalogMoments,
   getPeriodAgeRange,
   isSceneAvailableAtAge,
   sceneCatalog,
-  territories,
   type LifePeriod,
   type SceneDefinition
 } from "@sffl/shared";
 
 /**
- * Proof-of-concept test plan: which (period, age, scene) combinations to generate for one person.
- * About 8 images per person: two childhood ages for "Juče" (6–12 since V2), today in two territories,
- * and two ages for "Sutra".
+ * Proof-of-concept test plan: which (period, age, scene) combinations to generate for one person, from the v2
+ * catalog (V2 step 2b). About 8 images per person: two childhood ages for "Juče" (6–12), two scenes for today and
+ * two ages for "Jednog dana", rotating through the four Smoki moments so every moment gets tried.
  */
 export type PocCase = {
   period: LifePeriod;
@@ -19,52 +19,43 @@ export type PocCase = {
 };
 
 const YESTERDAY_AGES = [8, 12];
-const SOMEDAY_EXTRA_YEARS = 15;
-const SIGNATURE_CHILD_SCENE = "house-birthday";
+const SOMEDAY_EXTRA_YEARS = 25;
 
-function pickScenes(age: number, count: number, offset: number, preferred?: string): SceneDefinition[] {
-  const picked: SceneDefinition[] = [];
-  const preferredScene = sceneCatalog.find((scene) => scene.id === preferred);
-  if (preferredScene && isSceneAvailableAtAge(preferredScene, age)) picked.push(preferredScene);
-
-  for (let step = 0; picked.length < count && step < territories.length * 6; step += 1) {
-    const territory = territories[(offset + step) % territories.length];
-    const options = sceneCatalog
-      .filter((scene) => scene.territory === territory && isSceneAvailableAtAge(scene, age))
-      .filter((scene) => !picked.some((chosen) => chosen.id === scene.id))
-      .filter((scene) => !picked.some((chosen) => chosen.territory === scene.territory) || step >= territories.length);
-    const scene = options[(offset + age) % Math.max(options.length, 1)];
-    if (scene) picked.push(scene);
+/** The proposal scene of the moment at `offset` that fits the age, otherwise its other scenes, then the next moment. */
+function sceneFor(period: LifePeriod, age: number, offset: number): SceneDefinition | undefined {
+  for (let step = 0; step < catalogMoments.length; step += 1) {
+    const moment = catalogMoments[(offset + step) % catalogMoments.length];
+    const fitting = sceneCatalog
+      .filter((scene) => scene.moment === moment && scene.period === period && isSceneAvailableAtAge(scene, age))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    if (fitting[0]) return fitting[0];
   }
-  return picked.slice(0, count);
+  return undefined;
 }
 
 export function planCases(currentAge: number, personIndex = 0): PocCase[] {
   const cases: PocCase[] = [];
+  const add = (period: LifePeriod, targetAge: number, offset: number) => {
+    const scene = sceneFor(period, targetAge, offset);
+    if (scene) cases.push({ period, targetAge, scene });
+  };
 
   const yesterday = getPeriodAgeRange("YESTERDAY", currentAge);
   if (yesterday) {
-    const ages = YESTERDAY_AGES.filter((age) => age >= yesterday.min && age <= yesterday.max).slice(0, 2);
+    const ages = YESTERDAY_AGES.filter((age) => age >= yesterday.min && age <= yesterday.max);
     ages.forEach((age, index) => {
-      const preferred = index === 0 ? SIGNATURE_CHILD_SCENE : undefined;
-      for (const scene of pickScenes(age, 2, personIndex + index, preferred)) {
-        cases.push({ period: "YESTERDAY", targetAge: age, scene });
-      }
+      add("YESTERDAY", age, personIndex + index * 2);
+      add("YESTERDAY", age, personIndex + index * 2 + 1);
     });
   }
 
-  for (const scene of pickScenes(currentAge, 2, personIndex + 1)) {
-    cases.push({ period: "TODAY", targetAge: currentAge, scene });
-  }
+  add("TODAY", currentAge, personIndex + 1);
+  add("TODAY", currentAge, personIndex + 2);
 
   const someday = getPeriodAgeRange("SOMEDAY", currentAge);
   if (someday) {
     const ages = [...new Set([someday.min, Math.min(someday.min + SOMEDAY_EXTRA_YEARS, someday.max)])];
-    ages.forEach((age, index) => {
-      for (const scene of pickScenes(age, 1, personIndex + index + 2)) {
-        cases.push({ period: "SOMEDAY", targetAge: age, scene });
-      }
-    });
+    ages.forEach((age, index) => add("SOMEDAY", age, personIndex + index + 2));
   }
 
   return cases;

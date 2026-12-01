@@ -5,6 +5,7 @@ import {
   lifePeriods,
   momentSceneOptions,
   nextMomentScene,
+  pickSurpriseMoment,
   proposeFrameAge,
   scenesForAge,
   type CreateStoryRequest,
@@ -58,6 +59,8 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
   const queryClient = useQueryClient();
   const available = useAvailableScenes(data.currentAge);
   const [seed] = useState(() => Math.random());
+  // "Iznenadi me" picks one moment for all three periods (the story keeps SURPRISE as the user's choice).
+  const sceneMoment = useMemo(() => (moment === "SURPRISE" ? pickSurpriseMoment(seededRandom(seed)) : moment), [moment, seed]);
   // Only what the user changed; everything else follows the proposal.
   const [ages, setAges] = useState<Partial<Record<LifePeriod, number>>>({});
   const [picked, setPicked] = useState<Partial<Record<LifePeriod, string>>>({});
@@ -78,11 +81,11 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
     lifePeriods.forEach((period, index) => {
       const scenes = available.scenes[period];
       result[period] = scenes
-        ? proposeFrameAge(moment, period, data.currentAge, scenes, seededRandom((seed + index / 10) % 1))
+        ? proposeFrameAge(sceneMoment, period, data.currentAge, scenes, seededRandom((seed + index / 10) % 1))
         : null;
     });
     return result;
-  }, [available.scenes, data.currentAge, moment, seed]);
+  }, [available.scenes, data.currentAge, sceneMoment, seed]);
 
   // The same seed keeps the "Iznenadi me" order stable while the screen is open.
   const random = () => seededRandom(seed);
@@ -90,7 +93,7 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
   for (const period of lifePeriods) {
     const age = ages[period] ?? proposedAges[period];
     const options =
-      age === null ? [] : momentSceneOptions(moment, period, scenesForAge(available.scenes[period] ?? [], age), random());
+      age === null ? [] : momentSceneOptions(sceneMoment, period, scenesForAge(available.scenes[period] ?? [], age), random());
     const choice = picked[period];
     // A scene that does not fit a new age is replaced by the first scene of the same moment that does.
     frames[period] = { age, options, sceneId: choice && options.includes(choice) ? choice : (options[0] ?? null) };
@@ -120,7 +123,7 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
     const { age, sceneId } = frames[period];
     if (age === null || !sceneId) return;
     const fitting = scenesForAge(available.scenes[period] ?? [], age);
-    const next = nextMomentScene(moment, sceneId, period, fitting, random());
+    const next = nextMomentScene(sceneMoment, sceneId, period, fitting, random());
     if (next) setPicked((current) => ({ ...current, [period]: next }));
   }
 
@@ -129,6 +132,9 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
       <span className={screen.eyebrow}>{s.planEyebrow}</span>
       <h1 className={screen.title}>{s.planTitle}</h1>
       <p className={screen.description}>{s.planIntro}</p>
+      {moment === "SURPRISE" ? (
+        <p className={screen.note}>{format(s.surpriseMoment, { moment: messages.moments[sceneMoment] })}</p>
+      ) : null}
 
       {available.loading ? (
         <p className={screen.mini} role="status">
@@ -150,7 +156,7 @@ function Plan({ data, moment }: { data: StoryResponse; moment: SmokiMoment }) {
             return (
               <li key={period} className={scene ? styles.planCard : `${styles.planCard} ${styles.planUnavailable}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
-                <img src={momentFrameImage(moment, period)} alt="" />
+                <img src={momentFrameImage(sceneMoment, period)} alt="" />
                 <div className={styles.planBody}>
                   <div className={styles.planHead}>
                     <h2>{s.periods[period]}</h2>

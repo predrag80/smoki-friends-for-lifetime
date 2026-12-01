@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  frameMoment,
   getPeriodAgeRange,
   momentSceneOptions,
   nextMomentScene,
@@ -77,13 +78,16 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
   const chosenAge = age ?? moment.targetAge;
   const ageChanged = chosenAge !== moment.targetAge;
   const fitting = scenesForAge(available.scenes[period] ?? [], chosenAge);
-  // Stable per story, so "Iznenadi me" swaps through its scenes in the same order every time.
+  // "Iznenadi me" swaps within the moment of the frame's scene; the seed keeps the order stable per story.
+  const swapMoment = frameMoment(story.moment, moment.scene.id);
   const random = () => seededRandom(seedFromText(story.id));
-  const otherScene = nextMomentScene(story.moment, moment.scene.id, period, fitting, random());
+  const otherScene = nextMomentScene(swapMoment, moment.scene.id, period, fitting, random());
   // With another age the scene stays when it fits, otherwise the first scene of the same moment that does.
   const sceneForAge = fitting.includes(moment.scene.id)
     ? moment.scene.id
-    : (momentSceneOptions(story.moment, period, fitting, random())[0] ?? null);
+    : (momentSceneOptions(swapMoment, period, fitting, random())[0] ?? null);
+  // A v1 scene (before the moment catalog) can no longer be made again, only swapped for a scene of the moment.
+  const sceneActive = available.loading || (available.scenes[period] ?? []).some((scene) => scene.id === moment.scene.id);
   const canAct = data.canCreate && data.aiAllowed && !moment.pending && moment.generationsLeft > 0;
   const left = format(s.left, { count: moment.generationsLeft });
 
@@ -165,14 +169,18 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
               </>
             ) : (
               <>
-                <button
-                  className={screen.primary}
-                  type="button"
-                  disabled={!canAct || regenerate.isPending}
-                  onClick={() => regenerate.mutate({})}
-                >
-                  {moment.photoUrl ? s.regenerateFrame : s.retry} ({left})
-                </button>
+                {sceneActive ? (
+                  <button
+                    className={screen.primary}
+                    type="button"
+                    disabled={!canAct || regenerate.isPending}
+                    onClick={() => regenerate.mutate({})}
+                  >
+                    {moment.photoUrl ? s.regenerateFrame : s.retry} ({left})
+                  </button>
+                ) : (
+                  <p className={screen.note}>{s.oldScene}</p>
+                )}
                 {otherScene ? (
                   <button
                     className={screen.secondary}

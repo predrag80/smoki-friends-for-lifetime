@@ -1,8 +1,14 @@
-import type { LifePeriod, Territory } from "@sffl/shared";
+import { momentRituals, type CatalogMoment, type LifePeriod, type Territory } from "@sffl/shared";
 
 export type PromptInput = {
   scenePrompt: string;
   territory: Territory;
+  /** Smoki moment of a v2 scene: its mood and the ritual that connects the three periods. */
+  moment?: CatalogMoment;
+  /** The one visual gag of the scene (v2 scenes). */
+  gag?: string;
+  /** The packshot shows the package as it looked in the past (PRODUCT_REFERENCE_IMAGE_PAST), for YESTERDAY. */
+  pastPackshot?: boolean;
   period: LifePeriod;
   targetAge: number;
   currentAge: number;
@@ -30,6 +36,14 @@ const territoryMood: Record<Territory, string> = {
   RELAXING: "calm, cosy and personal",
   SOCIALIZING: "warm, friendly and full of genuine laughter",
   SPORT_CHEERING: "energetic, passionate and joyful"
+};
+
+/** Mood of a v2 scene, per Smoki moment (v1 scenes use their territory). */
+const momentMood: Record<CatalogMoment, string> = {
+  MOVIE: "cosy, warm and intimate",
+  MUSIC: "joyful, playful and full of rhythm",
+  GAMING: "playful, competitive and funny",
+  CHEERING: "energetic, passionate and joyful"
 };
 
 const REGION = "Central and Southeast Europe (Serbia, Bosnia and Herzegovina, Croatia, North Macedonia, Austria)";
@@ -61,6 +75,10 @@ function ageInstruction(targetAge: number, currentAge: number): string {
   );
 }
 
+/**
+ * Period look from the client's visual direction: the past is a family photo of its year, today is editorial and
+ * dynamic, the future is imaginative but warm.
+ */
 function eraInstruction(period: LifePeriod, year: number): string {
   if (period === "YESTERDAY") {
     const look =
@@ -69,14 +87,43 @@ function eraInstruction(period: LifePeriod, year: number): string {
         : "the look of an early digital camera photo of that time";
     return (
       `The moment takes place around ${year} in ${REGION}: clothing, hairstyles, furniture, interiors, cars and technology ` +
-      `(TVs, phones, game consoles) are typical for ${year} there, with nothing from later years. Photo style: ${look}.`
+      `(TVs, phones, game consoles) are typical for ${year} there, with nothing from later years. ` +
+      "It feels like a real memory from a family album: natural colours of that time, never sepia or black and white, " +
+      `and real everyday clothes of that year, never a costume or a retro theme party. Photo style: ${look}.`
     );
   }
   if (period === "SOMEDAY") {
-    return `The moment takes place around ${year} in ${REGION}: a believable, familiar everyday setting, not science fiction. Photo style: candid, natural modern photo.`;
+    return (
+      `The moment takes place around ${year} in ${REGION}, in an imaginative but warm and believable future: ` +
+      "the future shows in the setting, the technology and the way of life (smart devices, greenery, soft light, new materials), " +
+      "not in silver costumes; people dress stylishly and comfortably, and older people age with dignity, lively and elegant. " +
+      "Photo style: candid, warm cinematic photo, not science fiction."
+    );
   }
-  return `The moment takes place today in ${REGION}. Photo style: candid documentary photo, soft natural light.`;
+  return (
+    `The moment takes place today in ${REGION}. Photo style: editorial lifestyle photo with a dynamic composition ` +
+    "(depth, a slight angle, movement in the frame), candid and not posed, warm natural or practical light."
+  );
 }
+
+/** One action, one gag and the ritual that ties the three periods together (v2 scenes). */
+function storyInstructions(input: { moment?: CatalogMoment; gag?: string }): string[] {
+  return [
+    ...(input.gag
+      ? [`One concrete action and exactly one visual gag, clearly readable in the photo: ${input.gag}. No other jokes or props competing with it.`]
+      : []),
+    ...(input.moment
+      ? [
+          `This photo is one of three from the same person's life (childhood, today and the future) that share one ritual: ${momentRituals[input.moment]}.`
+        ]
+      : []),
+    "A candid moment caught in the middle of the action, not a posed photo shoot."
+  ];
+}
+
+/** Hands and duplicates are the most common defects of generated photos (visual direction QA checklist). */
+const HANDS_RULE =
+  "Hands look natural: every visible hand has four fingers and a thumb, with no extra, missing or merged fingers and no extra hands or arms.";
 
 function companionsInstruction(targetAge: number): string {
   return (
@@ -85,16 +132,31 @@ function companionsInstruction(targetAge: number): string {
   );
 }
 
-function productInstruction(placement: string | undefined, position: number, period?: LifePeriod): string {
+/**
+ * Packaging per period (visual direction): the old package in the past when its packshot exists (otherwise today's
+ * design in the look of that year), today's package now, an evolved package in the future that keeps the red colour
+ * and the brand elements. Always one package at its real size.
+ */
+function productInstruction(
+  placement: string | undefined,
+  position: number,
+  period?: LifePeriod,
+  pastPackshot = false
+): string {
+  const design =
+    period === "SOMEDAY"
+      ? "Show an evolved future version of this package: the same red colour, logo and brand elements, with a slightly modernised shape or material, instantly recognisable as the same brand. "
+      : period === "YESTERDAY" && pastPackshot
+        ? "It shows the package as it looked back then: reproduce that design faithfully (shape, colours, logo and printing), lit and photographed in the style of the photo's year. "
+        : period === "YESTERDAY"
+          ? "Reproduce it faithfully (shape, colours, logo and printing), lit and photographed in the style of the photo's year so it blends into the old photo. "
+          : "Reproduce it faithfully (shape, colours, logo and printing). ";
   return (
-    `The ${ORDINALS[position - 1]} reference image shows a snack package: reproduce it faithfully (shape, colours, logo and printing), never invent other packaging, ` +
-    `and place it ${placement ?? "naturally in the scene"}. It is a natural part of the moment, never held up or presented to the camera ` +
-    "like an advertisement; the person looks at the others or the scene, not posing with the product." +
-    (period === "YESTERDAY"
-      ? " Keep the package design exactly as in the reference, lit and photographed in the style of the photo's year (it blends into the old photo)."
-      : period === "SOMEDAY"
-        ? " The same package design, as part of an ordinary everyday moment."
-        : "")
+    `The ${ORDINALS[position - 1]} reference image shows a snack package. ${design}Never invent other packaging. ` +
+    `Place it ${placement ?? "naturally in the scene"}, at its real size next to hands and furniture, never oversized. ` +
+    "Exactly one package in the whole photo (the snacks may also be in a bowl); never two or more packages and no other snack brands. " +
+    "It is a natural part of the moment, never held up or presented to the camera like an advertisement; " +
+    "the person looks at the others or the scene, not posing with the product."
   );
 }
 
@@ -143,10 +205,12 @@ export function buildPhotoPrompt(input: PromptInput): string {
       : "The person is the main subject: in the centre of the frame and in the foreground (never at the edge), in sharp focus, face clearly visible and well lit; everyone else is secondary.",
     "Dress the person in everyday clothes that fit the scene, the season, their age and the year; do not copy the clothing or any printed text from the reference photo.",
     `Scene: ${input.scenePrompt}.`,
+    ...storyInstructions(input),
     eraInstruction(input.period, year),
     companionsInstruction(input.targetAge),
-    `Mood: ${territoryMood[input.territory]}.`,
-    ...(productPosition ? [productInstruction(input.productPlacement, productPosition, input.period)] : []),
+    `Mood: ${input.moment ? momentMood[input.moment] : territoryMood[input.territory]}.`,
+    ...(productPosition ? [productInstruction(input.productPlacement, productPosition, input.period, input.pastPackshot)] : []),
+    HANDS_RULE,
     "Other people in the scene are fictional and must not resemble real or famous people.",
     "No logos, labels or brand names on bottles, cans, drinks, food, clothing, devices or anywhere else" +
       (productReference ? " (except the snack package from the reference image)" : "") +
@@ -193,6 +257,9 @@ export type SharedPerson = {
 export function buildSharedPhotoPrompt(input: {
   scenePrompt: string;
   territory: Territory;
+  moment?: CatalogMoment;
+  gag?: string;
+  pastPackshot?: boolean;
   period: LifePeriod;
   people: SharedPerson[];
   /** True for YESTERDAY: the references are portraits at the target age. */
@@ -233,11 +300,21 @@ export function buildSharedPhotoPrompt(input: {
       "eyes open and clearly visible, gentle natural smiles; nobody is cut off by the frame or hidden behind someone else.",
     "Dress everyone in everyday clothes that fit the scene, the season, their age and the year; do not copy the clothing or any printed text from the reference photos.",
     `Scene: ${input.scenePrompt}.`,
+    ...(input.gag ? [`One concrete action and exactly one visual gag, clearly readable in the photo: ${input.gag}.`] : []),
+    "Real interaction between everyone (talking, laughing, sharing), not separate portraits side by side.",
     eraInstruction(input.period, year),
-    `Mood: ${territoryMood[input.territory]}, a real moment shared by friends.`,
+    `Mood: ${input.moment ? momentMood[input.moment] : territoryMood[input.territory]}, a real moment shared by friends.`,
     ...(productReference
-      ? [productInstruction(`${input.productPlacement ?? "in the scene"}, within reach of the whole group`, count + 1, input.period)]
+      ? [
+          productInstruction(
+            `${input.productPlacement ?? "in the scene"}, within reach of the whole group`,
+            count + 1,
+            input.period,
+            input.pastPackshot
+          )
+        ]
       : []),
+    HANDS_RULE,
     "If anyone else is in the scene, they are few, in the background, out of focus, fictional and must not resemble real or famous people.",
     "No logos, labels or brand names on bottles, cans, drinks, food, clothing, devices or anywhere else" +
       (productReference ? " (except the snack package from the reference image)" : "") +

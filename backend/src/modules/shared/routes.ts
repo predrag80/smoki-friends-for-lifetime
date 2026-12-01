@@ -170,7 +170,8 @@ async function memberRoutes(app: FastifyInstance) {
     const scene = await prisma.scene.findUnique({ where: { id: parsed.data.sceneId } });
     const age = getAge({ month: user.birthMonth, year: user.birthYear });
     const { period } = parsed.data;
-    const yearsOffset = scene?.isActive ? chooseSharedYearsOffset(period, age, scene) : null;
+    // V2: every scene belongs to one period.
+    const yearsOffset = scene?.isActive && scene.period === period ? chooseSharedYearsOffset(period, age, scene) : null;
     if (!scene || yearsOffset === null) return fail(reply, 422, "SCENE_NOT_AVAILABLE");
 
     try {

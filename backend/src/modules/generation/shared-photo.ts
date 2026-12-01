@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { getAge, sceneCatalog, sharedTargetAge } from "@sffl/shared";
+import { findAnyScene, getAge, sharedTargetAge } from "@sffl/shared";
 
 import { getEnv } from "../../config/env.js";
 import { toDeliveryImage } from "../../lib/images.js";
@@ -11,7 +11,7 @@ import { sharedPhotoReadyMessage } from "../shared/emails.js";
 import { sceneTitle } from "../shared/service.js";
 import { needsAnotherCandidate, weakestScore } from "./likeness.js";
 import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
-import { getProductReference } from "./product-reference.js";
+import { getPackshotFor } from "./product-reference.js";
 import { buildSharedPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
@@ -92,12 +92,20 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
     const [first, ...others] = people;
     if (!first || others.length === 0) throw new ProviderError("NO_FRIEND_PHOTOS", false);
 
-    const productImage = await getProductReference(getEnv().PRODUCT_REFERENCE_IMAGE);
-    const catalogScene = sceneCatalog.find((scene) => scene.id === moment.sceneId);
+    const env = getEnv();
+    const packshot = await getPackshotFor(moment.period, {
+      current: env.PRODUCT_REFERENCE_IMAGE,
+      past: env.PRODUCT_REFERENCE_IMAGE_PAST
+    });
+    const productImage = packshot.image;
+    const catalogScene = findAnyScene(moment.sceneId);
     const title = sceneTitle(moment.scene, "sr");
     const prompt = buildSharedPhotoPrompt({
       scenePrompt: moment.scene.aiPrompt ?? catalogScene?.prompt ?? moment.sceneId,
       territory: moment.scene.territory,
+      moment: catalogScene && "moment" in catalogScene ? catalogScene.moment : undefined,
+      gag: catalogScene && "gag" in catalogScene ? catalogScene.gag : undefined,
+      pastPackshot: packshot.past,
       period: moment.period,
       people: people.map(({ currentAge, targetAge }) => ({ currentAge, targetAge })),
       portraitReferences: portraits,

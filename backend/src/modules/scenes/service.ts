@@ -1,4 +1,4 @@
-import { defaultLocale, type AppLocale, type Territory } from "@sffl/shared";
+import { defaultLocale, type AppLocale, type SmokiMoment, type Territory } from "@sffl/shared";
 
 export type SceneTranslationRow = {
   locale: AppLocale;
@@ -9,6 +9,7 @@ export type SceneTranslationRow = {
 export type SceneRow = {
   id: string;
   territory: Territory;
+  moment: SmokiMoment | null;
   sortOrder: number;
   minAge: number;
   maxAge: number;
@@ -18,6 +19,8 @@ export type SceneRow = {
 export type SceneDto = {
   id: string;
   territory: Territory;
+  /** Smoki moment of the scene (null for v1 scenes). */
+  moment: SmokiMoment | null;
   /** Ages the scene is meant for; the story plan offers only scenes that fit the chosen age. */
   minAge: number;
   maxAge: number;
@@ -55,6 +58,7 @@ export function toSceneDtos(rows: SceneRow[], locale: AppLocale): SceneDto[] {
             {
               id: row.id,
               territory: row.territory,
+              moment: row.moment,
               minAge: row.minAge,
               maxAge: row.maxAge,
               title: translation.title,

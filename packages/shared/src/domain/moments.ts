@@ -1,49 +1,14 @@
-import { getPeriodAgeRange, getProposalAgeRange, lifePeriods, type AgeRange, type LifePeriod } from "./life-periods.js";
+import { getPeriodAgeRange, getProposalAgeRange, type AgeRange, type LifePeriod } from "./life-periods.js";
+import { catalogMoments, findScene, sceneCatalog, type CatalogMoment } from "./scenes.js";
 
 /**
  * "Smoki momenti" (V2 prototype, agreed 2026-11-30): the user picks one moment and gets a proposal for all three
- * periods at once. Until the moment-based scene catalog exists (step 2), each moment points to scenes of the current
- * catalog; the first available scene per period is the proposal, the next ones are the "Zameni kadar" alternatives.
+ * periods at once. Since V2 step 2b every moment has its own scenes in the catalog (three per period, in sortOrder:
+ * the first is the proposal, the others are the "Zameni kadar" options). "Iznenadi me" picks one of the four
+ * moments at random for the whole story.
  */
-export const smokiMoments = ["MOVIE", "MUSIC", "GAMING", "CHEERING", "SURPRISE"] as const;
+export const smokiMoments = [...catalogMoments, "SURPRISE"] as const;
 export type SmokiMoment = (typeof smokiMoments)[number];
-
-type PeriodScenes = Record<LifePeriod, readonly string[]>;
-
-export const momentScenePreferences: Record<Exclude<SmokiMoment, "SURPRISE">, PeriodScenes> = {
-  MOVIE: {
-    YESTERDAY: ["movie-night-couch", "house-birthday", "weekend-terrace"],
-    TODAY: ["movie-night-couch", "evening-for-two", "weekend-terrace"],
-    SOMEDAY: ["movie-night-couch", "evening-for-two", "weekend-terrace"]
-  },
-  MUSIC: {
-    YESTERDAY: ["music-afternoon", "house-birthday", "crew-in-front-of-school"],
-    TODAY: ["music-afternoon", "house-birthday", "weekend-terrace"],
-    SOMEDAY: ["music-afternoon", "weekend-terrace", "house-birthday"]
-  },
-  GAMING: {
-    YESTERDAY: ["home-gaming", "card-games-at-home"],
-    TODAY: ["home-gaming", "card-games-at-home"],
-    SOMEDAY: ["home-gaming", "card-games-at-home"]
-  },
-  CHEERING: {
-    YESTERDAY: ["match-in-living-room", "local-stands", "neighborhood-court"],
-    TODAY: ["local-stands", "match-in-cafe", "match-in-living-room"],
-    SOMEDAY: ["post-match-celebration", "match-in-living-room", "local-stands"]
-  }
-};
-
-/** "Iznenadi me": any of these, in random order. */
-export const surpriseScenePool: readonly string[] = [
-  "weekend-terrace",
-  "house-birthday",
-  "neighborhood-bench",
-  "break-from-duties",
-  "crew-in-front-of-school",
-  "card-games-at-home",
-  "evening-for-two",
-  "neighborhood-court"
-];
 
 /** Fisher–Yates shuffle with an injectable random source (returns a new array). */
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
@@ -55,9 +20,18 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
   return copy;
 }
 
+/** Scene ids of a moment for one period, proposal first. */
+export function momentScenes(moment: CatalogMoment, period: LifePeriod): string[] {
+  return sceneCatalog
+    .filter((scene) => scene.moment === moment && scene.period === period)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((scene) => scene.id);
+}
+
 /**
  * Scene ids for one period, best first, limited to the scenes that are available for this user and period
- * (`available` comes from GET /scenes). Empty when the period has nothing to offer.
+ * (`available` comes from GET /scenes). "Iznenadi me" without a resolved moment (e.g. the shared moment) offers the
+ * scenes of every moment in random order. Empty when the period has nothing to offer.
  */
 export function momentSceneOptions(
   moment: SmokiMoment,
@@ -66,33 +40,42 @@ export function momentSceneOptions(
   random: () => number = Math.random
 ): string[] {
   const allowed = new Set(available);
-  const preferred = moment === "SURPRISE" ? shuffled(surpriseScenePool, random) : momentScenePreferences[moment][period];
+  const preferred =
+    moment === "SURPRISE"
+      ? shuffled(
+          catalogMoments.flatMap((item) => momentScenes(item, period)),
+          random
+        )
+      : momentScenes(moment, period);
   return preferred.filter((id) => allowed.has(id));
 }
 
-export type MomentProposal = Record<LifePeriod, string[]>;
-
-/** Options for all three periods; `available[period]` is null when the period is not possible for this user. */
-export function proposeMoment(
-  moment: SmokiMoment,
-  available: Record<LifePeriod, readonly string[] | null>,
-  random: () => number = Math.random
-): MomentProposal {
-  const proposal = {} as MomentProposal;
-  for (const period of lifePeriods) {
-    const ids = available[period];
-    proposal[period] = ids ? momentSceneOptions(moment, period, ids, random) : [];
-  }
-  return proposal;
+/** "Iznenadi me": one random moment for all three periods of the story. */
+export function pickSurpriseMoment(random: () => number = Math.random): CatalogMoment {
+  return catalogMoments[Math.floor(random() * catalogMoments.length)] ?? catalogMoments[0];
 }
 
-/** The moment a scene belongs to for this period (first match), or null for scenes only reachable by surprise. */
-export function momentOfScene(sceneId: string, period: LifePeriod): SmokiMoment | null {
-  for (const moment of smokiMoments) {
-    if (moment === "SURPRISE") continue;
-    if (momentScenePreferences[moment][period].includes(sceneId)) return moment;
-  }
-  return null;
+/** The moment a scene belongs to, or null for v1 scenes. */
+export function momentOfScene(sceneId: string): CatalogMoment | null {
+  return findScene(sceneId)?.moment ?? null;
+}
+
+/**
+ * Moment whose scenes a frame may swap to: the story's moment, or for "Iznenadi me" the moment of the frame's
+ * current scene (so the three periods stay in one moment). "SURPRISE" when that is unknown (v1 scene).
+ */
+export function frameMoment(storyMoment: SmokiMoment, sceneId: string): SmokiMoment {
+  return storyMoment === "SURPRISE" ? (momentOfScene(sceneId) ?? "SURPRISE") : storyMoment;
+}
+
+/** True when a scene may be used for this period of a story with this moment. */
+export function sceneFitsFrame(
+  scene: { moment: string | null; period: string | null },
+  storyMoment: SmokiMoment,
+  period: LifePeriod
+): boolean {
+  if (scene.moment === null || scene.period !== period) return false;
+  return storyMoment === "SURPRISE" || scene.moment === storyMoment;
 }
 
 /**

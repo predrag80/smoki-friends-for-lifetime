@@ -28,5 +28,5 @@ export function momentFrameImage(moment: SmokiMoment, period: LifePeriod): strin
 
 /** Example frame for a scene: the moment it belongs to, or the surprise examples for other scenes. */
 export function sceneFrameImage(sceneId: string, period: LifePeriod): string {
-  return momentFrameImage(momentOfScene(sceneId, period) ?? "SURPRISE", period);
+  return momentFrameImage(momentOfScene(sceneId) ?? "SURPRISE", period);
 }

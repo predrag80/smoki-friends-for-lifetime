@@ -308,6 +308,8 @@ async function generateCase(options: {
   const prompt = buildPhotoPrompt({
     scenePrompt: item.scene.prompt,
     territory: item.scene.territory,
+    moment: item.scene.moment,
+    gag: item.scene.gag,
     period: item.period,
     targetAge: item.targetAge,
     currentAge,

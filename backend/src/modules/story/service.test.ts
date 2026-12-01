@@ -73,35 +73,59 @@ test("a story lists its frames in period order", () => {
 });
 
 test("story frames are checked against the period, the age and the scene", () => {
+  const scene = (moment: string | null, period: string | null, minAge: number, isActive = true) => ({
+    minAge,
+    maxAge: 90,
+    isActive,
+    moment,
+    period
+  });
   const scenes = new Map([
-    ["movie-night-couch", { minAge: 6, maxAge: 90, isActive: true }],
-    ["evening-for-two", { minAge: 18, maxAge: 90, isActive: true }],
-    ["old-scene", { minAge: 6, maxAge: 90, isActive: false }]
+    ["past", { ...scene("MOVIE", "YESTERDAY", 6), maxAge: 12 }],
+    ["today", scene("MOVIE", "TODAY", 18)],
+    ["future", scene("MOVIE", "SOMEDAY", 22)],
+    ["music-today", scene("MUSIC", "TODAY", 12)],
+    ["v1-scene", scene(null, null, 6, false)]
   ]);
   const ok = [
-    { period: "YESTERDAY" as const, sceneId: "movie-night-couch", targetAge: 9 },
-    { period: "TODAY" as const, sceneId: "evening-for-two", targetAge: 36 },
-    { period: "SOMEDAY" as const, sceneId: "evening-for-two", targetAge: 90 }
+    { period: "YESTERDAY" as const, sceneId: "past", targetAge: 9 },
+    { period: "TODAY" as const, sceneId: "today", targetAge: 36 },
+    { period: "SOMEDAY" as const, sceneId: "future", targetAge: 90 }
   ];
-  assert.equal(checkStoryFrames(ok, 36, scenes), null);
-  assert.deepEqual(checkStoryFrames([{ ...ok[0], targetAge: 13 }], 36, scenes), {
+  assert.equal(checkStoryFrames("MOVIE", ok, 36, scenes), null);
+  assert.deepEqual(checkStoryFrames("MOVIE", [{ ...ok[0], targetAge: 13 }], 36, scenes), {
     period: "YESTERDAY",
     error: "AGE_OUT_OF_PERIOD_RANGE"
   });
-  assert.deepEqual(checkStoryFrames([{ ...ok[0], sceneId: "evening-for-two" }], 36, scenes), {
-    period: "YESTERDAY",
-    error: "SCENE_NOT_AVAILABLE"
-  });
-  assert.deepEqual(checkStoryFrames([ok[1], { ...ok[2], sceneId: "old-scene" }], 36, scenes), {
-    period: "SOMEDAY",
-    error: "SCENE_NOT_AVAILABLE"
-  });
-  assert.deepEqual(checkStoryFrames([{ ...ok[1], sceneId: "missing" }], 36, scenes), {
+  assert.deepEqual(checkStoryFrames("MOVIE", [{ ...ok[1], targetAge: 16 }], 16, scenes), {
     period: "TODAY",
     error: "SCENE_NOT_AVAILABLE"
   });
-  assert.deepEqual(checkStoryFrames([{ ...ok[2], targetAge: 66 }], 81, scenes), {
+  assert.deepEqual(checkStoryFrames("MOVIE", [ok[1], { ...ok[2], sceneId: "v1-scene" }], 36, scenes), {
+    period: "SOMEDAY",
+    error: "SCENE_NOT_AVAILABLE"
+  });
+  assert.deepEqual(checkStoryFrames("MOVIE", [{ ...ok[1], sceneId: "missing" }], 36, scenes), {
+    period: "TODAY",
+    error: "SCENE_NOT_AVAILABLE"
+  });
+  assert.deepEqual(checkStoryFrames("MOVIE", [{ ...ok[2], targetAge: 66 }], 81, scenes), {
     period: "SOMEDAY",
     error: "PERIOD_NOT_AVAILABLE"
+  });
+});
+
+test("a frame must use a scene of its own period and of the story's moment", () => {
+  const scenes = new Map([
+    ["music-today", { minAge: 12, maxAge: 90, isActive: true, moment: "MUSIC", period: "TODAY" }],
+    ["music-future", { minAge: 22, maxAge: 90, isActive: true, moment: "MUSIC", period: "SOMEDAY" }]
+  ]);
+  const today = { period: "TODAY" as const, sceneId: "music-today", targetAge: 36 };
+  assert.equal(checkStoryFrames("MUSIC", [today], 36, scenes), null);
+  assert.equal(checkStoryFrames("SURPRISE", [today], 36, scenes), null);
+  assert.deepEqual(checkStoryFrames("MOVIE", [today], 36, scenes), { period: "TODAY", error: "SCENE_NOT_AVAILABLE" });
+  assert.deepEqual(checkStoryFrames("MUSIC", [{ ...today, sceneId: "music-future" }], 36, scenes), {
+    period: "TODAY",
+    error: "SCENE_NOT_AVAILABLE"
   });
 });

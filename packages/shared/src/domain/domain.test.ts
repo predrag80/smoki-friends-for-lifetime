@@ -4,13 +4,15 @@ import { test } from "node:test";
 import {
   getPeriodAgeRange,
   getProposalAgeRange,
+  lifePeriods,
   getSceneAgeRange,
   isAgeInPeriod,
   pickRandomAge,
   MAX_SCENE_AGE,
   MIN_SCENE_AGE
 } from "./life-periods.js";
-import { filterScenesByAge, sceneCatalog, territories } from "./scenes.js";
+import { MIN_USER_AGE } from "./age.js";
+import { catalogMoments, filterScenesByAge, findAnyScene, findScene, legacySceneCatalog, sceneCatalog } from "./scenes.js";
 
 test("period age ranges follow the V2 rules: childhood, today, today + 10 up to 90", () => {
   assert.deepEqual(getPeriodAgeRange("YESTERDAY", 46), { min: MIN_SCENE_AGE, max: 12 });
@@ -50,40 +52,54 @@ test("scene and period ranges are intersected, and random ages stay inside", () 
   assert.equal(pickRandomAge({ min: 36, max: 36 }, () => 0.5), 36);
 });
 
-test("catalog has 15 scenes, five per territory, with unique ids", () => {
-  assert.equal(sceneCatalog.length, 15);
-  assert.equal(new Set(sceneCatalog.map((scene) => scene.id)).size, 15);
-  for (const territory of territories) {
-    assert.equal(sceneCatalog.filter((scene) => scene.territory === territory).length, 5, territory);
+test("catalog v2 has 36 scenes with unique ids, three per moment and period", () => {
+  assert.equal(sceneCatalog.length, 36);
+  const ids = [...sceneCatalog, ...legacySceneCatalog].map((scene) => scene.id);
+  assert.equal(new Set(ids).size, ids.length, "ids are unique across v1 and v2");
+  for (const moment of catalogMoments) {
+    for (const period of lifePeriods) {
+      const group = sceneCatalog.filter((scene) => scene.moment === moment && scene.period === period);
+      assert.deepEqual(group.map((scene) => scene.sortOrder).sort(), [1, 2, 3], `${moment} ${period}`);
+    }
   }
+  assert.equal(legacySceneCatalog.length, 15);
 });
 
-test("school crew is not offered at 65 and evening for two is not offered to children", () => {
-  const atSixtyFive = filterScenesByAge(sceneCatalog, 65).map((scene) => scene.id);
-  const atTen = filterScenesByAge(sceneCatalog, 10).map((scene) => scene.id);
-
-  assert.ok(!atSixtyFive.includes("crew-in-front-of-school"));
-  assert.ok(!atTen.includes("evening-for-two"));
-  assert.ok(!atTen.includes("match-in-cafe"));
-  assert.ok(atTen.includes("crew-in-front-of-school"));
-});
-
-test("every age a period can offer has at least one scene in every territory", () => {
-  for (let age = MIN_SCENE_AGE; age <= MAX_SCENE_AGE; age += 1) {
-    const available = filterScenesByAge(sceneCatalog, age);
-    for (const territory of territories) {
-      assert.ok(
-        available.some((scene) => scene.territory === territory),
-        `no ${territory} scene at age ${age}`
-      );
+test("every age a period can show has a scene in every moment", () => {
+  const periodAges = { YESTERDAY: [MIN_SCENE_AGE, 12], TODAY: [MIN_USER_AGE, MAX_SCENE_AGE], SOMEDAY: [MIN_USER_AGE + 10, MAX_SCENE_AGE] };
+  for (const moment of catalogMoments) {
+    for (const period of lifePeriods) {
+      const [min, max] = periodAges[period];
+      const group = sceneCatalog.filter((scene) => scene.moment === moment && scene.period === period);
+      for (let age = min!; age <= max!; age += 1) {
+        assert.ok(filterScenesByAge(group, age).length > 0, `no ${moment} scene for ${period} at age ${age}`);
+      }
     }
   }
 });
 
-test("every scene has a brand-free AI prompt and a product placement", () => {
+test("scene ages stay inside what their period can show", () => {
   for (const scene of sceneCatalog) {
-    assert.ok(scene.prompt.length > 40, scene.id);
-    assert.doesNotMatch(scene.prompt, /Smoki/, scene.id);
-    assert.ok(scene.productPlacement.length > 5, scene.id);
+    if (scene.period === "YESTERDAY") assert.ok(scene.minAge >= MIN_SCENE_AGE && scene.maxAge <= 12, scene.id);
+    if (scene.period === "TODAY") assert.ok(scene.minAge >= MIN_USER_AGE && scene.maxAge <= MAX_SCENE_AGE, scene.id);
+    if (scene.period === "SOMEDAY") assert.ok(scene.minAge >= MIN_USER_AGE + 10 && scene.maxAge <= MAX_SCENE_AGE, scene.id);
   }
+});
+
+test("every scene has a brand-free prompt, one gag and a real-size package placement", () => {
+  for (const scene of sceneCatalog) {
+    for (const text of [scene.prompt, scene.gag, scene.productPlacement]) {
+      assert.ok(text.length > 20, scene.id);
+      assert.doesNotMatch(text, /Smoki/i, scene.id);
+    }
+    assert.match(scene.productPlacement, /real size/, scene.id);
+    assert.ok(scene.title.length > 3 && scene.description.length > 20, scene.id);
+  }
+  for (const scene of legacySceneCatalog) assert.doesNotMatch(scene.prompt, /Smoki/, scene.id);
+});
+
+test("scenes are found by id, v1 scenes only through findAnyScene", () => {
+  assert.equal(findScene("music-today-karaoke")?.moment, "MUSIC");
+  assert.equal(findScene("movie-night-couch"), undefined);
+  assert.equal(findAnyScene("movie-night-couch")?.title, "Filmsko veče na kauču");
 });

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { classifyApiStatus, interpretFaceCheck, isSafetyStop, parseFaceCheckAnswer } from "./gemini.js";
+import {
+  classifyApiStatus,
+  interpretFaceCheck,
+  isSafetyStop,
+  parseFaceCheckAnswer,
+  parseQualityReport,
+  qualityQuestion
+} from "./gemini.js";
 
 const good = { isPhoto: true, faceCount: 1, clear: true, obstructed: false };
 
@@ -47,4 +54,28 @@ test("face traits become one prompt sentence and skip empty fields", async () =>
     formatFaceTraits({ faceShape: "oval", eyes: "brown, deep-set", ears: " ", distinctiveMarks: "mole on left cheek" }),
     "face shape: oval; eyes: brown, deep-set; distinctive marks: mole on left cheek"
   );
+});
+
+test("the quality question covers the checklist and the package rule of the period", () => {
+  const future = qualityQuestion({ referenceAge: 36, targetAge: 70, period: "SOMEDAY", product: true });
+  assert.match(future, /meant to show this same person at age 70/);
+  assert.match(future, /Image 3 is the packshot/);
+  assert.match(future, /four fingers and a thumb/);
+  assert.match(future, /loose snacks in a bowl or in a hand are not packages/);
+  assert.match(future, /modernised future design of the same brand is fine/);
+  const past = qualityQuestion({ referenceAge: 9, targetAge: 9, period: "YESTERDAY", product: false });
+  assert.match(past, /at the same age/);
+  assert.match(past, /packageMatches: null/);
+  assert.doesNotMatch(past, /Image 3/);
+});
+
+test("the quality answer is parsed and clamped; a broken answer is a retryable error", () => {
+  const report = parseQualityReport(
+    JSON.stringify({ likeness: 12, ageMatches: true, handsOk: false, packageCount: 2, packageMatches: true, issues: "extra finger" }),
+    true
+  );
+  assert.deepEqual(report, { likeness: 10, ageMatches: true, handsOk: false, packageCount: 2, packageMatches: true, issues: "extra finger" });
+  assert.equal(parseQualityReport(JSON.stringify({ ...report, packageMatches: true }), false).packageMatches, null);
+  assert.throws(() => parseQualityReport("not json", true), { code: "QUALITY_INVALID_RESPONSE" });
+  assert.throws(() => parseQualityReport(JSON.stringify({ likeness: 7 }), true), { code: "QUALITY_INVALID_RESPONSE" });
 });

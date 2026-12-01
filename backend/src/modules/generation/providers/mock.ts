@@ -79,6 +79,17 @@ export function createMockProvider(options: MockOptions): AiProvider {
       return Math.round(5 + random() * 4);
     },
 
+    async checkQuality(input) {
+      return {
+        likeness: Math.round(6 + random() * 3),
+        ageMatches: true,
+        handsOk: true,
+        packageCount: input.product ? 1 : 0,
+        packageMatches: input.product ? true : null,
+        issues: ""
+      };
+    },
+
     async generatePhoto(input: GeneratePhotoInput) {
       await sleep(options.delayMs);
       if (random() < options.failureRate) {

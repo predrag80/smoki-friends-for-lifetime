@@ -1,6 +1,7 @@
 import {
   defaultLocale,
   generationsLeft,
+  sceneFitsFrame,
   type AppLocale,
   type LifePeriod,
   type MomentDto,
@@ -81,18 +82,27 @@ export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
   };
 }
 
-export type FrameScene = { minAge: number; maxAge: number; isActive: boolean };
+export type FrameScene = {
+  minAge: number;
+  maxAge: number;
+  isActive: boolean;
+  moment: string | null;
+  period: string | null;
+};
 
 /**
- * First rule a frame of a new story breaks (age outside the period, scene missing, inactive or not meant for the
- * age), or null when every frame can be made.
+ * First rule a frame of a new story breaks (age outside the period; scene missing, inactive, not meant for the age,
+ * or from another moment or period), or null when every frame can be made.
  */
 export function checkStoryFrames(
+  moment: SmokiMoment,
   frames: readonly StoryFrameRequest[],
   currentAge: number,
   scenes: ReadonlyMap<string, FrameScene>
 ): { period: LifePeriod; error: MomentChoiceError } | null {
   for (const frame of frames) {
+    const scene = scenes.get(frame.sceneId);
+    if (scene && !sceneFitsFrame(scene, moment, frame.period)) return { period: frame.period, error: "SCENE_NOT_AVAILABLE" };
     const error = checkMomentChoice({
       period: frame.period,
       targetAge: frame.targetAge,

@@ -103,6 +103,16 @@ const envSchema = z.object({
    * Relative paths start in the backend folder. A missing file only turns the package off (logged once).
    */
   PRODUCT_REFERENCE_IMAGE: z.preprocess(emptyAsUndefined, z.string().default("assets/smoki-pakovanje.webp")),
+  /**
+   * Packshot of the old Smoki package for Juče (visual direction: the package of that era). Until the client sends
+   * it, Juče uses PRODUCT_REFERENCE_IMAGE. Relative paths start in the backend folder.
+   */
+  PRODUCT_REFERENCE_IMAGE_PAST: optionalString,
+  /**
+   * Quality check after every solo photo (likeness, age, hands, duplicate products, packaging); a failed photo is
+   * made once more in the same job, without using the user's limit. One extra AI check call per photo.
+   */
+  PHOTO_QA_CHECK: booleanFromEnv(true),
   /** Comma-separated accounts allowed to use AI (empty = everyone). For the public dev server. */
   AI_ALLOWED_EMAILS: z.string().optional(),
   /** Photo generations per rolling 24 h for the whole server (0 = no cap). */

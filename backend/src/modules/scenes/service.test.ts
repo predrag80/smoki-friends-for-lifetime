@@ -7,6 +7,7 @@ const rows: SceneRow[] = [
   {
     id: "match-in-cafe",
     territory: "SPORT_CHEERING",
+    moment: null,
     sortOrder: 2,
     minAge: 18,
     maxAge: 90,
@@ -15,6 +16,7 @@ const rows: SceneRow[] = [
   {
     id: "movie-night-couch",
     territory: "RELAXING",
+    moment: "MOVIE",
     sortOrder: 1,
     minAge: 6,
     maxAge: 90,
@@ -44,4 +46,5 @@ test("scene DTOs carry the age range so the plan can match scenes to the chosen 
   const [movie] = toSceneDtos(rows, "sr");
   assert.equal(movie?.minAge, 6);
   assert.equal(movie?.maxAge, 90);
+  assert.equal(movie?.moment, "MOVIE");
 });

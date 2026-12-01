@@ -48,14 +48,19 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 ## Core Decisions
 - Store all timestamps in UTC; display in the user's local timezone.
 - Keep business logic in domain services, not route handlers.
-- Scenes are data: 15 scenes for v1, each with territory and allowed life periods/age ranges.
-  The UI only offers scenes valid for the selected age (e.g. "Ekipa ispred škole" not offered at 65).
+- Scenes are data. Catalog v2 (V2 step 2b, 2026-12-01): 36 scenes, 4 Smoki moments × 3 periods × 3 scenes, each with
+  one period, an age range, a concrete action, ONE visual gag and the package placement at its real size. The first
+  scene of a moment and period is the proposal, the others are the "Zameni kadar" options; the three periods of a moment
+  share one ritual (`momentRituals`). The draft was written by us; the client reviews scenes and copy. The UI only
+  offers scenes of the period that fit the chosen age.
 - Generation limits (attempts per user/day, retries) are configuration, not code.
 - Domain rules live in `packages/shared/src/domain` and are used by both frontend and backend:
   - Life period age ranges (V2, agreed 2026-11-30; `getPeriodAgeRange`): YESTERDAY 6..min(12, current-5),
     TODAY = current, SOMEDAY (current+10)..90. A period is unavailable if its range would be empty.
-  - Scene catalog v1 (15 scenes) with per-scene min/max age; the DB is seeded from it
-    (`npm run db:seed -w @sffl/backend`).
+  - Scene catalog (`sceneCatalog`, 36 active v2 scenes; `legacySceneCatalog`, the 15 v1 scenes kept inactive so older
+    photos keep their scene) with per-scene min/max age; the DB is seeded from it (`npm run db:seed -w @sffl/backend`).
+    `Scene.moment` and `Scene.period` are null for v1 scenes. Every moment has a scene for every age a period can show
+    (tested).
 - Only month and year of birth are stored (not the full date); age is derived with `getAge`, which
   treats the birth month as "birthday not yet passed" (conservative for every age gate).
 - Minimum user age is 12. Users below the market's digital consent age need a parent/guardian
@@ -101,12 +106,21 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   write prompts. Scene prompts are brand-free: past moments are set in their calendar year (period look),
   companions match the target age, no third-party brands, neutral local text (e.g. a birthday banner) is
   allowed. The Smoki package appears only when `PRODUCT_REFERENCE_IMAGE` (real packshot) is configured.
+  Prompts follow the client's visual direction (V2 step 2b): one action and exactly one gag, candid not posed, the
+  ritual of the moment, natural hands (four fingers and a thumb), exactly one package at its real size. Look per period:
+  Juče = family-album photo of that year (never sepia, never a costume), Danas = editorial with a dynamic composition,
+  Jednog dana = imaginative but warm future shown in setting and technology, dignified ageing.
+- Quality check after every solo photo (`PHOTO_QA_CHECK`, default on; `checkQuality` on `GEMINI_CHECK_MODEL`):
+  likeness (against the aged portrait for Juče, today's photo otherwise), age, hands, duplicate packages, missing or
+  wrong package. A failed photo is made once more in the same job (no extra user limit) and the better candidate is kept
+  (`qualityVerdict`, `isBetterCandidate`). With the check off, Juče keeps the strict portrait likeness rule.
 - Past moments ("Juče") use two steps, chosen in the likeness experiment (variant E, `poc:photos --variants`):
   1) `AgedPortrait`: a neutral portrait at the target age, made once per source photo and age (stored as
   `AGED_PORTRAIT`, reused for every scene and regeneration); 2) the scene with that portrait as the first reference
   and today's photo second, plus stable `faceTraits` (described once per source photo), close framing and a calm
   expression (cheering allowed for SPORT_CHEERING, face visible). A strict likeness check against the portrait
-  regenerates once when the score is <= 4 (same job, no extra user limit). "Danas" and "Sutra" stay single-step.
+  regenerates once when the score is <= 4 (same job, no extra user limit); with `PHOTO_QA_CHECK` this is part of the
+  quality check. "Danas" and "Sutra" stay single-step.
 - Image model: `gemini-nano-banana-2.1` on Vertex AI, location `global` (Nano Banana 2 /
   `gemini-3.1-flash-image` is being retired). Proof-of-concept runner: `npm run poc:photos -w @sffl/backend`.
 - Every stored file is a `MediaAsset` row pointing to a private storage key (source photo,
@@ -127,8 +141,10 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   that does. The API checks every frame (`checkMomentChoice`). "Napravi ponovo" keeps the age; another scene keeps it
   when it fits; a frame may be made again with another age (`regenerationAge`).
 - The real Smoki package is in every scene when `backend/assets/smoki-pakovanje.webp` exists
-  (`PRODUCT_REFERENCE_IMAGE`); placement per scene, shared with the group in shared photos, design always as in the
-  packshot. A missing file only turns the package off.
+  (`PRODUCT_REFERENCE_IMAGE`); placement per scene, shared with the group in shared photos. A missing file only turns
+  the package off. Packaging per period (`getPackshotFor`): Juče uses the old package from
+  `PRODUCT_REFERENCE_IMAGE_PAST` once the client sends it (until then today's package in the look of that year), Danas
+  the packshot as it is, Jednog dana an evolved design that keeps the red colour, logo and brand elements.
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods
   and the user has a username (chosen at registration or on the account page). One per user: a period (Juče / Danas /
   Jednog dana) and a scene; everyone is moved by the same number of years (`yearsOffset`, chosen at random from the
@@ -145,9 +161,10 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   V2 (agreed 2026-11-30, step 2): up to 4 friends; the AI group photo stays and a group film is added (the group
   film moves to phase 5 with the other montages, agreed 2026-12-01).
 - V2 prototype decisions (2026-11-30):
-  - Smoki moments replace territories as the user's choice. `packages/shared/src/domain/moments.ts` maps each moment to
-    scenes of the current catalog per period (first available = proposal, the rest = "Zameni kadar"; "Iznenadi me"
-    shuffles a pool). This mapping is temporary until the moment-based catalog (step 2).
+  - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
+    (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
+    keeps SURPRISE and "Zameni kadar" stays within the moment of the frame's scene (`frameMoment`). The API refuses a
+    scene of another period, or of another moment unless the story is SURPRISE (`sceneFitsFrame`).
   - Master film: the user picks 1–9 frames (solo and shared) in the Galerija, in order; it replaces the automatic
     final film after three periods.
   - Videos and films are montages of generated photos (ffmpeg in the worker); there is no AI video.
@@ -156,7 +173,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   - Image prompts and checks follow the client's "Smoki – vizuelna direkcija" (SharePoint): one action and one
     visual gag per frame, past = childhood memory in the look of a family photo of that era, imaginative but warm
     future, packaging per period (old / current / evolved), everyone the same age in shared photos, continuity across
-    the three periods, a quality check for likeness, hands and duplicate products (step 2).
+    the three periods, a quality check for likeness, hands and duplicate products (solo photos: step 2b; shared
+    photos: step 2c).
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /
   Galerija) and the same tabs in the header on desktop, plus Novosti and Nalog. Screens: `/` (landing), `/example`,
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
@@ -203,7 +221,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    - 2a — story model (several stories per user, all three frames in one request, "Zameni kadar"), user-chosen ages,
      `STORIES_PER_DAY` (3). (done)
    - 2b — moment-based catalog of 36 scenes (4 moments × 3 periods × 3; drafted by us, reviewed by the client),
-     prompts per the visual direction, packaging per period, QA check after every photo (`PHOTO_QA_CHECK`, on).
+     prompts per the visual direction, packaging per period, QA check after every photo (`PHOTO_QA_CHECK`, on). (done;
+     the scenes still need a run on the real model with `poc:photos` and the client's review)
    - 2c — shared moment with up to 4 friends, everyone the same age. The group film moves to phase 5.
 5. Video pipeline — montage job that edits a video from the generated scene photos (no AI video),
    queue/status, fallback on failure.

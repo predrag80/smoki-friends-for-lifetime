@@ -21,9 +21,10 @@ test("plan covers all three periods with valid ages and scenes", () => {
   }
 });
 
-test("the childhood birthday is always part of the plan", () => {
+test("the plan rotates through the Smoki moments, starting with the proposal scenes", () => {
   const cases = planCases(40);
-  assert.ok(cases.some((item) => item.period === "YESTERDAY" && item.targetAge === 8 && item.scene.id === "house-birthday"));
+  assert.ok(cases.some((item) => item.period === "YESTERDAY" && item.targetAge === 8 && item.scene.id === "movie-past-blanket-fort"));
+  assert.deepEqual(new Set(cases.map((item) => item.scene.moment)), new Set(["MOVIE", "MUSIC", "GAMING", "CHEERING"]));
 });
 
 test("photo names carry the birth year and optional month", () => {
