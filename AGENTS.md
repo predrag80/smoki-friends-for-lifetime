@@ -208,7 +208,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `/unsubscribe` and `List-Unsubscribe` + `List-Unsubscribe-Post` headers to `POST /reminders/unsubscribe`), which
   revokes the marketing consent.
 - Admin + analytics (phase 8, agreed 2026-12-02): internal tool for our team only; the client gets the numbers as
-  Excel or PDF files that we send. Only aggregated numbers, never single users.
+  Excel or PDF files that we send, the same report including the AI costs (agreed 2026-12-02). Only aggregated
+  numbers, never single users.
   - Access: `/admin` (frontend, noindex) and `GET /admin/report`, `/admin/report.xlsx`, `/admin/report.pdf`
     (`modules/admin`, `?from=&to=` calendar days, default the last 30, at most 366) only for verified, active accounts
     in `ADMIN_EMAILS`; everyone else gets 404. Restricting it further by IP or Cloudflare is decided later.
