@@ -1,12 +1,14 @@
 "use client";
 
+import type { NewsResponse } from "@sffl/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, ChevronLeft, Clapperboard, House, Images, UserRound, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { apiFetch } from "../lib/api";
 import { format } from "../lib/messages";
-import { fetchStory, storyQueryKey } from "../lib/story";
+import { newsQueryKey } from "../lib/story";
 import styles from "./app-shell.module.css";
 import { useMessages } from "./messages-provider";
 
@@ -28,8 +30,14 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
   const { messages } = useMessages();
   const nav = messages.nav;
   const pathname = usePathname();
-  const story = useQuery({ queryKey: storyQueryKey, queryFn: fetchStory, enabled: !guest, retry: false });
-  const unread = story.data?.shared.incoming.length ?? 0;
+  const news = useQuery({
+    queryKey: newsQueryKey,
+    queryFn: () => apiFetch<NewsResponse>("/news"),
+    enabled: !guest,
+    retry: false,
+    refetchInterval: 60_000
+  });
+  const unread = news.data?.unread ?? 0;
 
   const tabs: Tab[] = [
     { href: "/story", label: nav.story, icon: House, prefixes: ["/story"] },

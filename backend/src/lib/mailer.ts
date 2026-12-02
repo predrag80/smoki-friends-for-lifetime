@@ -2,7 +2,14 @@ import nodemailer, { type Transporter } from "nodemailer";
 
 import { getEnv } from "../config/env.js";
 
-export type MailMessage = { to: string; subject: string; text: string; html: string };
+export type MailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** Extra headers, e.g. List-Unsubscribe for reminder emails. */
+  headers?: Record<string, string>;
+};
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
 
 let transporter: Transporter | null = null;

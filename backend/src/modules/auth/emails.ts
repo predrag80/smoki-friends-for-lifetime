@@ -111,7 +111,9 @@ export function renderEmail(
   copy: EmailCopy,
   link: string,
   body: string,
-  brand: EmailBrand = defaultBrand()
+  brand: EmailBrand = defaultBrand(),
+  /** Reminder emails: a one-click unsubscribe link at the bottom. */
+  unsubscribe?: { label: string; url: string }
 ): Pick<MailMessage, "text" | "html"> {
   const text = [
     "SMOKI · Friend for a Lifetime",
@@ -127,7 +129,8 @@ export function renderEmail(
     "—",
     CAMPAIGN,
     AUTOMATIC,
-    brand.appUrl
+    brand.appUrl,
+    ...(unsubscribe ? ["", `${unsubscribe.label}: ${unsubscribe.url}`] : [])
   ].join("\n");
 
   const logo = brand.logoUrl
@@ -168,7 +171,11 @@ export function renderEmail(
       <strong style="color:#ffffff;">Smoki · Friend for a Lifetime</strong><br>
       ${escapeHtml(CAMPAIGN)}<br>
       ${escapeHtml(AUTOMATIC)}<br>
-      <a href="${escapeHtml(brand.appUrl)}" style="color:#ffd533;">${escapeHtml(brand.appUrl.replace(/^https?:\/\//, ""))}</a>
+      <a href="${escapeHtml(brand.appUrl)}" style="color:#ffd533;">${escapeHtml(brand.appUrl.replace(/^https?:\/\//, ""))}</a>${
+        unsubscribe
+          ? `<br><a href="${escapeHtml(unsubscribe.url)}" style="color:#ffe9e9;">${escapeHtml(unsubscribe.label)}</a>`
+          : ""
+      }
     </td></tr>
   </table>
 </body>

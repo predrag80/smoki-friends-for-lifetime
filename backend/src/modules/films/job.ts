@@ -10,6 +10,7 @@ import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage
 import { nextRetryDelay } from "../generation/retry.js";
 import { displayName } from "../shared/service.js";
 import { creditsLine, filmCopy, sharedFrameText, soloFrameText, type FrameText } from "./copy.js";
+import { notifyFilmReady } from "../reminders/data.js";
 import { dropVertical, enqueueFilmRender } from "./data.js";
 import { renderFilm } from "./render.js";
 
@@ -232,7 +233,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
       } else {
         await tx.film.update({
           where: { id: film.id },
-          data: { videoAssetId: asset.id, status: "READY", durationMs: result.durationMs }
+          data: { videoAssetId: asset.id, status: "READY", durationMs: result.durationMs, readyAt: new Date() }
         });
         // The 9:16 version shows the previous film: remove it and make it again for this one.
         if (current.verticalAssetId) {
@@ -261,6 +262,10 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
       { jobId: job.id, filmId: film.id, kind: film.kind, vertical, frames: content.frames.length, ms: result.durationMs },
       "Film rendered"
     );
+    // "Tvoj film je spreman" after the first version of a story film.
+    if (!vertical) {
+      await notifyFilmReady(film.id, logger).catch((error: unknown) => logger.error({ err: error, filmId: film.id }, "Film email not sent"));
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error({ jobId: job.id, filmId: film.id, attempt: job.attempts, err: error }, "Film rendering failed");

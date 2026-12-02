@@ -44,6 +44,7 @@ export function isGenerating(data: StoryResponse | undefined): boolean {
 }
 
 export const storyQueryKey = ["story"] as const;
+export const newsQueryKey = ["news"] as const;
 
 export function fetchStory(): Promise<StoryResponse> {
   return apiFetch<StoryResponse>("/story");

@@ -194,6 +194,19 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     time. The page plays the film without signing in (`GET /share/:token`, `GET /share/:token/video` with Range,
     view count), is not indexed (robots noindex, `x-robots-tag`) and invites to "Napravi svoju priču". Link
     previews always show the branded `frontend/public/share/og.png`, never a face.
+- Novosti (phase 7, `GET /news`, `POST /news/seen`): invites, friends who joined, finished films (`Film.readyAt`),
+  "Neko ti nedostaje?" once a story has all three frames and the user is on no shared photo, and campaign inspiration
+  cards (`newsInspirations` in `@sffl/shared`, copy in the app messages by id; two cards modeled on the prototype until
+  the client sends campaign content). Items newer than `User.newsSeenAt` are unread (badge in the header); opening
+  Novosti marks them read.
+- Emails (phase 7): "Tvoj film je spreman" once per story film after its first render (service message,
+  `Film.notifiedAt`). Reminder emails ("Napravi priču", "Novi momenat", "Pozovi prijatelja") only with an active
+  marketing consent and a verified email, only during the campaign (`CAMPAIGN_START`..`CAMPAIGN_END`, UTC dates,
+  `REMINDERS_ENABLED`), at most 3 per user, a week apart, never within a week of the user's last story;
+  "Napravi priču" and "Pozovi prijatelja" once each (`chooseReminder`, `ReminderLog`, worker every
+  `REMINDER_INTERVAL_MINUTES`). Every reminder has a one-click unsubscribe (`UNSUBSCRIBE` auth token; footer link to
+  `/unsubscribe` and `List-Unsubscribe` + `List-Unsubscribe-Post` headers to `POST /reminders/unsubscribe`), which
+  revokes the marketing consent.
 - V2 prototype decisions (2026-11-30):
   - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
     (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
@@ -262,8 +275,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    queue/status, fallback on failure. (done 2026-12-01, together with phase 6: story, group and master films)
 6. "Moji filmovi" — film library, Galerija and the master film (1–9 chosen frames) montage job. (done in phase 5;
    sharing follows in phase 7)
-7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders. (sharing done
-   2026-12-02: file share, 9:16 version, public link and page)
+7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders. (done 2026-12-02:
+   file share, 9:16 version, public link and page, Novosti with read state, film and reminder emails)
 8. Admin + analytics — success rate, limits, cost per generation, funnel.
 9. Deployment — dev server on Hetzner with automatic deploy from `main` (see `deploy/README.md`);
    production infrastructure and load test before the 2027-01-01 launch.
@@ -275,4 +288,5 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Confirmation of the retro package for Juče (the prototype's creative reference is used since 2026-12-02).
 - AI provider for production (recommended: Gemini on Vertex AI); fallback rules.
 - Minimum user age, consents, other people in frame, moderation, retention and deletion.
-- Final translations, timezone for campaign start/end, server/storage capacity.
+- Final translations, timezone for campaign start/end (reminders use UTC dates until decided), server/storage capacity.
+- Campaign content for Novosti and the final copy of the reminder emails (drafts by us).

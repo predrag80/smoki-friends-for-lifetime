@@ -119,6 +119,14 @@ const envSchema = z.object({
   FILM_MUSIC_FILE: optionalString,
   /** Master films a user may start per rolling 24 h (deleted ones still count). */
   MASTER_FILMS_PER_DAY: z.coerce.number().int().positive().default(5),
+  /**
+   * Reminder emails (phase 7): only to users with marketing consent, only during the campaign (UTC dates, the end
+   * date included), checked every REMINDER_INTERVAL_MINUTES by the worker.
+   */
+  REMINDERS_ENABLED: booleanFromEnv(true),
+  CAMPAIGN_START: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default("2027-01-01"),
+  CAMPAIGN_END: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default("2027-03-31"),
+  REMINDER_INTERVAL_MINUTES: z.coerce.number().int().positive().default(60),
   /** Comma-separated accounts allowed to use AI (empty = everyone). For the public dev server. */
   AI_ALLOWED_EMAILS: z.string().optional(),
   /** Photo generations per rolling 24 h for the whole server (0 = no cap). */

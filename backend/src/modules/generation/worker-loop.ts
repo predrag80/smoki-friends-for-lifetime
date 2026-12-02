@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 
 import { getEnv } from "../../config/env.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
+import { sendReminders } from "../reminders/data.js";
 import { claimNextJob, processJob, purgeDeletedAccounts, requeueStaleJobs } from "./jobs.js";
 import { getAiProvider } from "./providers/index.js";
 
@@ -43,6 +44,10 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
   void purge();
   const purgeTimer = setInterval(purge, env.ACCOUNT_PURGE_INTERVAL_MINUTES * 60 * 1000);
 
+  // Reminder emails (phase 7): only during the campaign and only with marketing consent.
+  const remind = () => sendReminders(logger).catch((error: unknown) => logger.error({ err: error }, "Reminder emails failed"));
+  const reminderTimer = setInterval(remind, env.REMINDER_INTERVAL_MINUTES * 60 * 1000);
+
   logger.info({ workerId, provider: provider.name, concurrency: env.WORKER_CONCURRENCY }, "Generation worker started");
 
   return async () => {
@@ -50,6 +55,7 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
     clearInterval(jobTimer);
     clearInterval(staleTimer);
     clearInterval(purgeTimer);
+    clearInterval(reminderTimer);
     await Promise.allSettled([...running]);
   };
 }

@@ -1,79 +1,105 @@
 "use client";
 
-import type { StoryDto, StoryResponse } from "@sffl/shared";
-import { Clapperboard, UserPlus, Users, type LucideIcon } from "lucide-react";
+import type { NewsItem, NewsKind, NewsResponse } from "@sffl/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clapperboard, Film, Sparkles, UserCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import styles from "../films/library.module.css";
-import { format } from "../lib/messages";
-import { isStoryPending, storyDate, storyHref } from "../lib/story";
-import { StoryGate } from "../story/story-gate";
+import { apiFetch, errorCode } from "../lib/api";
+import { errorMessage, format, type Messages } from "../lib/messages";
+import { newsQueryKey, storyDate } from "../lib/story";
 
-type NewsItem = { key: string; icon: LucideIcon; text: string; cta: string; href: string };
+const icons: Record<NewsKind, LucideIcon> = {
+  INVITE: UserPlus,
+  FRIEND_JOINED: UserCheck,
+  STORY_FILM: Clapperboard,
+  SHARED_FILM: Users,
+  MASTER_FILM: Film,
+  INVITE_FRIEND: UserPlus,
+  INSPIRATION: Sparkles
+};
 
-/** Finished stories shown as news (newest first). */
-const READY_STORIES_SHOWN = 3;
-
-function isStoryReady(story: StoryDto): boolean {
-  return !isStoryPending(story) && story.moments.some((moment) => moment.photoUrl);
+/** Text and button of one item; inspiration cards come from the campaign copy by id. */
+function itemText(messages: Messages, item: NewsItem): { text: string; detail?: string; cta: string } {
+  const n = messages.news;
+  switch (item.kind) {
+    case "INVITE":
+      return { text: format(n.invite, { from: item.values.from ?? "", scene: item.values.scene ?? "" }), cta: n.inviteCta };
+    case "FRIEND_JOINED":
+      return { text: format(n.friendJoined, { name: item.values.name ?? "" }), cta: n.peopleCta };
+    case "STORY_FILM": {
+      const moment = messages.moments[item.values.moment as keyof Messages["moments"]] ?? "";
+      return { text: format(n.storyFilm, { moment, date: storyDate(item.values.created ?? item.at) }), cta: n.filmCta };
+    }
+    case "SHARED_FILM":
+      return { text: format(n.sharedFilm, { scene: item.values.scene ?? "" }), cta: n.filmCta };
+    case "MASTER_FILM":
+      return { text: n.masterFilm, cta: n.filmCta };
+    case "INVITE_FRIEND":
+      return { text: n.inviteFriend, detail: n.inviteFriendText, cta: n.inviteFriendCta };
+    case "INSPIRATION": {
+      const card = n.inspirations[item.values.id ?? ""];
+      return card ? { text: card.title, detail: card.text, cta: card.cta } : { text: "", cta: "" };
+    }
+  }
 }
 
-/** "Novosti": what needs the user's attention, derived from the story (no push or read state yet). */
+/** "Novosti": what changed for the user, newest first. Opening it marks everything as read. */
 export function NewsView() {
-  return (
-    <div className={screen.page}>
-      <StoryGate requireCreate={false}>{(data) => <News data={data} />}</StoryGate>
-    </div>
-  );
-}
-
-function News({ data }: { data: StoryResponse }) {
   const { messages } = useMessages();
   const n = messages.news;
-  const readyStories = data.stories.filter(isStoryReady).slice(0, READY_STORIES_SHOWN);
+  const queryClient = useQueryClient();
+  const news = useQuery({ queryKey: newsQueryKey, queryFn: () => apiFetch<NewsResponse>("/news"), retry: false });
+  const seen = useMutation({
+    mutationFn: () => apiFetch("/news/seen", { method: "POST" }),
+    // The list keeps its marks for this visit; only the badge in the header is cleared.
+    onSuccess: () => queryClient.setQueryData<NewsResponse>(newsQueryKey, (data) => (data ? { ...data, unread: 0 } : data))
+  });
+  const marked = useRef(false);
 
-  const items: NewsItem[] = [
-    ...data.shared.incoming.map((invite) => ({
-      key: `invite:${invite.id}`,
-      icon: UserPlus,
-      text: format(n.invite, { from: invite.from, scene: invite.sceneTitle }),
-      cta: n.inviteCta,
-      href: "/people"
-    })),
-    ...[data.shared.mine, ...data.shared.joined].flatMap((moment) =>
-      moment?.photoUrl && !moment.pending
-        ? [{ key: `shared:${moment.id}`, icon: Users, text: format(n.sharedReady, { scene: moment.scene.title }), cta: n.sharedReadyCta, href: "/people" }]
-        : []
-    ),
-    ...readyStories.map((story) => ({
-      key: `story:${story.id}`,
-      icon: Clapperboard,
-      text: format(n.storyReady, { moment: messages.moments[story.moment], date: storyDate(story.createdAt) }),
-      cta: n.storyReadyCta,
-      href: storyHref(story.id)
-    }))
-  ];
+  useEffect(() => {
+    if (news.data && !marked.current) {
+      marked.current = true;
+      if (news.data.unread > 0) seen.mutate();
+    }
+  }, [news.data, seen]);
 
   return (
-    <>
+    <div className={screen.page}>
       <span className={screen.eyebrow}>{n.eyebrow}</span>
       <h1 className={screen.title}>{n.title}</h1>
       <p className={screen.description}>{n.intro}</p>
-      {items.length ? (
+      {news.isPending ? (
+        <p className={screen.mini} role="status">
+          {n.loading}
+        </p>
+      ) : news.isError ? (
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, errorCode(news.error))}
+        </p>
+      ) : news.data.items.length ? (
         <ul className={styles.news}>
-          {items.map((item) => {
-            const Icon = item.icon;
+          {news.data.items.map((item) => {
+            const Icon = icons[item.kind];
+            const { text, detail, cta } = itemText(messages, item);
             return (
-              <li key={item.key}>
-                <Link className={styles.newsItem} href={item.href}>
+              <li key={item.id}>
+                <Link className={item.unread ? styles.newsItem : `${styles.newsItem} ${styles.newsRead}`} href={item.href}>
                   <span className={styles.newsIcon}>
                     <Icon aria-hidden="true" />
                   </span>
                   <span>
-                    <strong>{item.text}</strong>
-                    <span className={styles.newsCta}>{item.cta}</span>
+                    <strong>
+                      {item.unread ? <span className={screen.visuallyHidden}>{n.unread}: </span> : null}
+                      {text}
+                    </strong>
+                    {detail ? <span>{detail}</span> : null}
+                    <span className={styles.newsTime}>{storyDate(item.at)}</span>
+                    <span className={styles.newsCta}>{cta}</span>
                   </span>
                 </Link>
               </li>
@@ -83,6 +109,6 @@ function News({ data }: { data: StoryResponse }) {
       ) : (
         <p className={`${screen.note} ${screen.section}`}>{n.empty}</p>
       )}
-    </>
+    </div>
   );
 }

@@ -98,6 +98,13 @@ const sr = {
       copied: "Link je kopiran."
     } as Record<string, string>
   },
+  unsubscribe: {
+    title: "Odjava od podsetnika",
+    text: "Ne šaljemo ti više podsetnike o kampanji (npr. „Novi Smoki momenat te čeka”). Poruke o tvojim filmovima i pozivima prijatelja i dalje stižu.",
+    confirm: "Odjavi me",
+    done: "Odjavljen/a si. Podsetnike o kampanji ti više ne šaljemo. Saglasnost možeš ponovo da uključiš na svom nalogu.",
+    home: "Na početnu"
+  },
   sharePage: {
     eyebrow: "SMOKI · FRIEND FOR A LIFETIME",
     title: "Neko ti je poslao svoju Smoki priču.",
@@ -150,13 +157,32 @@ const sr = {
     eyebrow: "TVOJA PRIČA SE NASTAVLJA",
     title: "Novosti.",
     intro: "Sledeći korak za tvoju Smoki priču.",
-    empty: "Za sada nema novosti. Ovde ćeš videti pozive prijatelja i gotove kadrove.",
+    loading: "Učitavamo novosti…",
+    empty: "Za sada nema novosti. Ovde ćeš videti pozive prijatelja, gotove filmove i nove ideje za momente.",
+    unread: "Novo",
     invite: "{from} te zove na zajedničku fotografiju „{scene}”.",
     inviteCta: "Otvori Moje ljude",
-    storyReady: "Tvoja priča „{moment}” ({date}) je spremna. Kadrovi te čekaju.",
-    storyReadyCta: "Pogledaj priču",
-    sharedReady: "Zajednička fotografija „{scene}” je spremna.",
-    sharedReadyCta: "Pogledaj"
+    friendJoined: "{name} je prihvatio/la tvoj poziv na zajednički trenutak.",
+    peopleCta: "Otvori Moje ljude",
+    storyFilm: "Film tvoje priče „{moment}” ({date}) je spreman.",
+    sharedFilm: "Zajednički film „{scene}” je spreman.",
+    masterFilm: "Tvoj master film je spreman.",
+    filmCta: "Pogledaj film",
+    inviteFriend: "Neko ti nedostaje u ovom filmu?",
+    inviteFriendText: " Ti i jedan prijatelj ste dovoljni za zajednički trenutak.",
+    inviteFriendCta: "Povedi nekog svog",
+    inspirations: {
+      "music-encore": {
+        title: "Čeka te drugačija scena: Još jedan bis.",
+        text: " Svetla male scene, isti osmeh i Smoki iza bine. Scena je u momentu Muzika, za Jednog dana.",
+        cta: "Otkrij scenu"
+      },
+      "gaming-piece": {
+        title: "Izgubila se figura? Smoki uskače.",
+        text: " U momentu Gejming, za Juče, jedna Smoki kuglica postaje figura u društvenoj igri.",
+        cta: "Probaj momenat Gejming"
+      }
+    } as Record<string, { title: string; text: string; cta: string }>
   },
   people: {
     eyebrow: "NEKI PRIJATELJI OSTAJU",

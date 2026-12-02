@@ -60,6 +60,18 @@ enum AuthTokenPurpose {
   /// New OAuth user who still has to complete the registration form.
   OAUTH_SIGNUP
   PASSWORD_RESET
+  /// One-click unsubscribe from reminder emails (revokes the marketing consent).
+  UNSUBSCRIBE
+}
+
+/// Reminder emails (phase 7): only with marketing consent, during the campaign, at most 3, a week apart.
+enum ReminderKind {
+  /// Registered but no story yet.
+  FIRST_STORY
+  /// Has stories: a new Smoki moment.
+  NEW_MOMENT
+  /// Has a complete story but no shared moment.
+  INVITE_FRIEND
 }
 
 enum ConsentType {
@@ -164,6 +176,8 @@ model User {
   updatedAt       DateTime   @updatedAt
   /// Set when the user deletes the account; media is purged by a worker.
   deletedAt       DateTime?
+  /// Last time the user opened Novosti; newer items are unread.
+  newsSeenAt      DateTime?
 
   sessions        Session[]
   authTokens      AuthToken[]
@@ -177,6 +191,7 @@ model User {
   films           Film[]
   shareLinks      ShareLink[]
   agedPortraits   AgedPortrait[]
+  reminders       ReminderLog[]
 
   ownedSharedMoment    SharedMoment?       @relation("SharedOwner")
   sharedParticipations SharedParticipant[]
@@ -532,6 +547,10 @@ model Film {
   /// 9:16 version (1080×1920) for social stories; made on request, removed whenever the film changes.
   verticalAssetId String?    @unique
   durationMs      Int?
+  /// When the current 16:9 version was finished (Novosti).
+  readyAt         DateTime?
+  /// When the owner was told by email that the film is ready (story films, once).
+  notifiedAt      DateTime?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -583,4 +602,16 @@ model ShareLink {
 
   @@index([userId])
   @@index([filmId])
+}
+
+/// Reminder emails sent (phase 7), for the limit (at most 3, a week apart) and analytics.
+model ReminderLog {
+  id     String       @id @default(cuid())
+  userId String
+  kind   ReminderKind
+  sentAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sentAt])
 }
