@@ -31,6 +31,8 @@ test("the seeded random source repeats for the same seed and stays in [0, 1)", (
 test("avatar initials", () => {
   assert.equal(initial("marko"), "M");
   assert.equal(initial("  ana"), "A");
+  assert.equal(initial("@marko"), "M");
+  assert.equal(initial("@"), "?");
   assert.equal(initial(null), "?");
   assert.equal(initial(""), "?");
 });

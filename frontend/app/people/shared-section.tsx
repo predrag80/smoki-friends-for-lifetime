@@ -15,8 +15,11 @@ import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage, format } from "../lib/messages";
 import { formatShortDateTime, initial, parseInviteTarget, sharedWhen } from "../lib/shared";
 import { storyQueryKey } from "../lib/story";
-import { SharedBuilder } from "./shared-builder";
 import styles from "./people.module.css";
+
+/** Targets of the crew card's empty places (see PeopleView): the invite form, or the note on what is still missing. */
+export const INVITE_FORM_ID = "invite-friend";
+export const SHARED_NEXT_STEP_ID = "shared-next-step";
 
 /** Runs an action against the API, refreshes the story and keeps the last error code. */
 function useStoryAction<T = void>(run: (input: T) => Promise<unknown>) {
@@ -152,7 +155,7 @@ function InviteForm() {
   }
 
   return (
-    <form className={screen.stack} onSubmit={onSubmit} noValidate>
+    <form id={INVITE_FORM_ID} className={screen.stack} onSubmit={onSubmit} noValidate>
       <TextField
         label={sh.inviteLabel}
         value={value}
@@ -332,11 +335,13 @@ function IncomingInvites({ invites }: { invites: IncomingInvite[] }) {
   );
 }
 
-/** "Zajednički trenutak": the user's own shared photo, photos of friends and invites waiting for an answer. */
-export function SharedSection({ shared, currentAge }: { shared: SharedSectionData; currentAge: number }) {
+/**
+ * "Zajednički trenutak": the user's own shared photo, photos of friends and invites waiting for an answer.
+ * `onStart` opens the shared-moment sheet (rendered by the page, so the crew card can open it too).
+ */
+export function SharedSection({ shared, onStart }: { shared: SharedSectionData; onStart: () => void }) {
   const { messages } = useMessages();
   const sh = messages.shared;
-  const [building, setBuilding] = useState(false);
 
   return (
     <>
@@ -349,11 +354,22 @@ export function SharedSection({ shared, currentAge }: { shared: SharedSectionDat
         <p className={screen.description}>{sh.intro}</p>
 
         <div className={styles.sharedBody}>
-          {!shared.mine && !shared.unlocked ? <p className={screen.note}>{sh.locked}</p> : null}
+          {!shared.mine && !shared.unlocked ? (
+            <div className={screen.stack}>
+              <p id={SHARED_NEXT_STEP_ID} className={`${screen.note} ${styles.nextStep}`} tabIndex={-1}>
+                {sh.locked}
+              </p>
+              <Link className={screen.secondary} href="/story">
+                {sh.lockedCta}
+              </Link>
+            </div>
+          ) : null}
 
           {!shared.mine && shared.unlocked && !shared.username ? (
             <div className={screen.stack}>
-              <p className={screen.note}>{sh.needUsername}</p>
+              <p id={SHARED_NEXT_STEP_ID} className={`${screen.note} ${styles.nextStep}`} tabIndex={-1}>
+                {sh.needUsername}
+              </p>
               <Link className={screen.primary} href="/account">
                 {sh.needUsernameCta}
               </Link>
@@ -361,7 +377,7 @@ export function SharedSection({ shared, currentAge }: { shared: SharedSectionDat
           ) : null}
 
           {!shared.mine && shared.unlocked && shared.username ? (
-            <button className={screen.primary} type="button" onClick={() => setBuilding(true)}>
+            <button className={screen.primary} type="button" onClick={onStart}>
               <UserPlus aria-hidden="true" />
               {sh.start}
             </button>
@@ -383,8 +399,6 @@ export function SharedSection({ shared, currentAge }: { shared: SharedSectionDat
           </div>
         </section>
       ) : null}
-
-      {building ? <SharedBuilder currentAge={currentAge} onClose={() => setBuilding(false)} /> : null}
     </>
   );
 }

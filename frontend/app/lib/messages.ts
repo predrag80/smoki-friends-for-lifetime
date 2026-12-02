@@ -190,7 +190,8 @@ const sr = {
     intro: "Pozovi ljude koji su uvek deo tvoje priče.",
     crewTitle: "Tvoja ekipa",
     crewText: "Ti i jedan prijatelj ste dovoljni. Možeš da pozoveš do {count} prijatelja.",
-    you: "Ti"
+    you: "Ti",
+    invited: "Pozvan/a: {name}, čeka odgovor"
   },
   form: {
     email: "Email",
@@ -452,6 +453,7 @@ const sr = {
     title: "Zajednički trenutak",
     intro: "Jedna fotografija sa do četiri prijatelja, u sceni koju izabereš. Juče i Jednog dana ste svi istog uzrasta.",
     locked: "Otključava se kada jedna tvoja priča ima sva tri kadra: Juče, Danas i Jednog dana.",
+    lockedCta: "Idi na Moju priču",
     needUsername: "Za zajednički trenutak potrebno ti je korisničko ime, da bi te prijatelji prepoznali.",
     needUsernameCta: "Izaberi korisničko ime",
     start: "Napravi zajednički trenutak",

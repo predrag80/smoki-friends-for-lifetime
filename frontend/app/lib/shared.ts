@@ -25,7 +25,7 @@ export function sharedWhen(messages: Messages, period: LifePeriod, targetAge: nu
   return format(sh.whenAge, { age: targetAge });
 }
 
-/** First letter of a name for an avatar, or "?" when the name is unknown. */
+/** First letter of a name for an avatar ("@marko" → "M"), or "?" when the name is unknown. */
 export function initial(name: string | null | undefined): string {
-  return name?.trim().slice(0, 1).toUpperCase() || "?";
+  return name?.trim().replace(/^@+/, "").slice(0, 1).toUpperCase() || "?";
 }

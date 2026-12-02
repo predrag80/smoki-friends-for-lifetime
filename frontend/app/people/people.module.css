@@ -57,6 +57,29 @@
   border-style: dashed;
 }
 
+/* Empty place in the crew: a button that leads to the next step of inviting a friend. */
+.avatarAdd {
+  padding: 0;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.avatarAdd:hover {
+  color: var(--red);
+  border-color: var(--red);
+  background: var(--white);
+}
+
+/* Friend invited, answer pending. */
+.avatarInvited {
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--red);
+}
+
 .sharedBody {
   display: grid;
   gap: 0.75rem;
@@ -315,5 +338,31 @@
 
   .dialog {
     border-radius: 24px;
+  }
+}
+
+/* What is still missing before friends can be invited; highlighted when a "+" of the crew points to it. */
+.nextStep[data-attention] {
+  animation: attention 1.6s ease-out;
+}
+
+@keyframes attention {
+  0%,
+  100% {
+    border-color: var(--line);
+    box-shadow: 0 0 0 0 transparent;
+  }
+
+  15%,
+  65% {
+    border-color: var(--red);
+    box-shadow: 0 0 0 4px rgb(217 17 32 / 0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nextStep[data-attention] {
+    animation: none;
+    border-color: var(--red);
   }
 }
