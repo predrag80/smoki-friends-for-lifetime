@@ -448,8 +448,12 @@ model GenerationJob {
   providerJobId  String?
   errorCode      String?
   errorMessage   String?
-  /// Provider cost in micro-USD (1 USD = 1_000_000).
+  /// Provider cost in micro-USD (1 USD = 1_000_000), all AI calls of the job (phase 8; prices are configuration).
   costMicroUsd   Int?
+  /// Quality check of the photo (phase 8 analytics): passed, problems found, and how many candidates were made.
+  qaPassed       Boolean?
+  qaProblems     String[]            @default([])
+  candidates     Int?
   createdAt      DateTime            @default(now())
   startedAt      DateTime?
   finishedAt     DateTime?
@@ -614,4 +618,17 @@ model ReminderLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, sentAt])
+}
+
+/// Daily counters for the admin statistics (phase 8): one row per day (STATS_TIME_ZONE), metric and dimension
+/// (e.g. market or error code). Counted when things happen, so the numbers stay after accounts are deleted.
+/// No personal data.
+model DailyStat {
+  day       DateTime @db.Date
+  metric    String
+  dimension String   @default("")
+  value     BigInt   @default(0)
+
+  @@id([day, metric, dimension])
+  @@index([metric, day])
 }

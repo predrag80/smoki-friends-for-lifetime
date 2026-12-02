@@ -5,6 +5,7 @@ import { getEnv } from "../../config/env.js";
 import { generateToken, hashToken } from "../../lib/crypto.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import {
   guardianConsentMessage,
   parentLinkMessage,
@@ -97,6 +98,8 @@ export async function createAccount(input: NewAccountInput): Promise<{ userId: s
       },
       select: { id: true }
     });
+    void recordStat("user.registered", { dimension: input.market });
+    if (input.emailVerified) void recordStat("user.verified");
     return { userId: user.id, guardianToken };
   } catch (error) {
     if (isUsernameConflict(error)) throw new UsernameTakenError();

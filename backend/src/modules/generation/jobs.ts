@@ -4,6 +4,7 @@ import { findAnyScene, getAge, GENERATION_WINDOW_MS } from "@sffl/shared";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { toDeliveryImage } from "../../lib/images.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
 import { leaveAllSharedMoments } from "../shared/data.js";
@@ -12,7 +13,7 @@ import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
 import { buildPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
-import { isBetterCandidate, likenessVerdict, qualityVerdict, type Verdict } from "./quality.js";
+import { isBetterCandidate, likenessVerdict, qaFields, qualityVerdict, type Verdict } from "./quality.js";
 import { nextRetryDelay } from "./retry.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
 import { processFilmJob } from "../films/job.js";
@@ -70,6 +71,7 @@ export async function processJob(jobId: string, provider: AiProvider, logger: Lo
 }
 
 export async function processPhotoJob(jobId: string, provider: AiProvider, logger: Logger): Promise<void> {
+  const startedAt = Date.now();
   const job = await prisma.generationJob.findUniqueOrThrow({
     where: { id: jobId },
     include: {
@@ -183,9 +185,13 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
     // A failed candidate is made once more in the same job (no extra user limit); the better one is kept.
     let result = await generate();
     let verdict = await evaluate(result);
+    let candidates = 1;
     if (verdict && !verdict.pass) {
       logger.info({ jobId: job.id, problems: verdict.problems, likeness: verdict.likeness }, "Photo failed the quality check, generating another candidate");
+      for (const problem of verdict.problems) void recordStat("photo.qa_failed", { dimension: problem });
+      void recordStat("photo.second_candidate");
       const second = await generate().catch(() => null);
+      if (second) candidates = 2;
       const secondVerdict = second ? await evaluate(second) : null;
       if (second && isBetterCandidate(secondVerdict, verdict)) {
         result = second;
@@ -218,7 +224,7 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
           status: "SUCCEEDED",
           outputAssetId: asset.id,
           provider: provider.name,
-          costMicroUsd: result.costMicroUsd,
+          ...qaFields(verdict, candidates),
           finishedAt: new Date(),
           lockedBy: null,
           errorCode: null,
@@ -234,6 +240,8 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
     }
 
     logger.info({ jobId: job.id, momentId: moment.id, provider: provider.name }, "Photo generated");
+    void recordStat("photo.generated", { dimension: moment.period });
+    void recordStat("photo.duration_ms", { dimension: moment.period, by: Date.now() - startedAt });
     // The story film (once all frames are done) and master films with this frame are made again.
     await onMomentPhotoReady(moment.id, { changed: true }).catch((error: unknown) =>
       logger.error({ err: error, momentId: moment.id }, "Films not queued after the photo")
@@ -269,6 +277,7 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
         data: { status: moment.photoAssetId ? "PHOTO_READY" : "FAILED" }
       })
     ]);
+    void recordStat("photo.failed", { dimension: code });
     // The photo did not change, but the story may now be complete (its other frames are done).
     await onMomentPhotoReady(moment.id, { changed: false }).catch((error: unknown) =>
       logger.error({ err: error, momentId: moment.id }, "Story film not queued after a failed photo")

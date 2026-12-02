@@ -10,5 +10,6 @@ Both come from the client's V2 prototype (2026-12-02):
 
 A missing file only turns the package off (or, for Juče, falls back to today's package).
 
-`fonts/` — Nunito ExtraBold and Black for the film captions (SIL Open Font License, `fonts/OFL.txt`).
+`fonts/` — Nunito ExtraBold and Black for the film captions, Nunito Regular, Bold and Black for the admin PDF reports
+(SIL Open Font License, `fonts/OFL.txt`).
 `film/smoki-logo.png` — the Smoki logo on the closing card of the films.

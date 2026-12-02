@@ -14,6 +14,7 @@ import type { FastifyInstance } from "fastify";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import {
   isUsernameConflict,
   isUsernameUsed,
@@ -171,6 +172,7 @@ export async function meRoutes(app: FastifyInstance) {
       })
     ]);
 
+    void recordStat("user.deleted");
     // Shared photos of friends that show this user are removed right away (the rest is purged by the worker).
     await leaveAllSharedMoments(userId, request.log);
 

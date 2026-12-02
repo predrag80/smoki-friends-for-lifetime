@@ -2,6 +2,7 @@ import { unsubscribeRequestSchema } from "@sffl/shared";
 import type { FastifyInstance } from "fastify";
 
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { findAuthToken } from "../auth/accounts.js";
 
 /**
@@ -27,10 +28,11 @@ export async function reminderRoutes(app: FastifyInstance) {
       if (lookup.status === "invalid" || lookup.status === "expired" || !lookup.token?.userId) {
         return reply.code(400).send({ error: "INVALID_TOKEN" });
       }
-      await prisma.consent.updateMany({
+      const revoked = await prisma.consent.updateMany({
         where: { userId: lookup.token.userId, type: "MARKETING", revokedAt: null },
         data: { revokedAt: new Date() }
       });
+      if (revoked.count > 0) void recordStat("reminder.unsubscribed");
       request.log.info("Unsubscribed from reminder emails");
       return reply.send({ unsubscribed: true });
     }

@@ -13,6 +13,7 @@ import { z } from "zod";
 import { getEnv, getOAuthBaseUrl, isGoogleConfigured } from "../../config/env.js";
 import { generateToken, hashPassword, pkceChallenge, verifyPassword } from "../../lib/crypto.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import {
   consumeAuthToken,
   createAccount,
@@ -191,6 +192,7 @@ export async function authRoutes(app: FastifyInstance) {
         ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() })
       }
     });
+    if (!user.emailVerifiedAt) void recordStat("user.verified");
     await revokeAllSessions(user.id);
     await sendPasswordChangedEmail(user, request.log);
 
@@ -218,6 +220,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     if (!(await consumeAuthToken(lookup.token.id))) return reply.code(400).send({ error: "INVALID_TOKEN" });
     await prisma.user.update({ where: { id: lookup.token.userId }, data: { emailVerifiedAt: new Date() } });
+    void recordStat("user.verified");
     return reply.send({ verified: true });
   });
 
@@ -327,6 +330,7 @@ export async function authRoutes(app: FastifyInstance) {
             data: byEmail.emailVerifiedAt ? {} : { emailVerifiedAt: new Date(), passwordHash: null }
           })
         ]);
+        if (!byEmail.emailVerifiedAt) void recordStat("user.verified");
         userId = byEmail.id;
       }
     }

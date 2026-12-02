@@ -7,6 +7,7 @@ import Fastify from "fastify";
 import { getEnv } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
 import { closeRedisClient, getRedisClient } from "./lib/redis.js";
+import { adminRoutes } from "./modules/admin/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { guardianRoutes } from "./modules/guardian/routes.js";
 import { healthRoutes } from "./modules/health/routes.js";
@@ -91,6 +92,7 @@ export async function buildServer() {
   await app.register(publicShareRoutes);
   await app.register(newsRoutes);
   await app.register(reminderRoutes);
+  await app.register(adminRoutes);
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();

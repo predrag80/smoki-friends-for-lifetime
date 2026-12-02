@@ -6,6 +6,7 @@ import { defaultLocale, FILM_FORMAT, FILM_FORMAT_VERTICAL, lifePeriods, type App
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
 import { nextRetryDelay } from "../generation/retry.js";
 import { displayName } from "../shared/service.js";
@@ -262,6 +263,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
       { jobId: job.id, filmId: film.id, kind: film.kind, vertical, frames: content.frames.length, ms: result.durationMs },
       "Film rendered"
     );
+    void recordStat(vertical ? "film.vertical" : "film.rendered", { dimension: film.kind });
     // "Tvoj film je spreman" after the first version of a story film.
     if (!vertical) {
       await notifyFilmReady(film.id, logger).catch((error: unknown) => logger.error({ err: error, filmId: film.id }, "Film email not sent"));
@@ -284,6 +286,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
       return;
     }
     await finish(job.id, "FAILED", "RENDER_FAILED", message);
+    void recordStat("film.failed", { dimension: vertical ? "VERTICAL" : film.kind });
     // The previous video stays when there is one; otherwise the app keeps showing the preview and offers a retry.
     // A failed 9:16 version leaves the film as it is (it can be requested again).
     if (!vertical) await prisma.film.updateMany({ where: { id: film.id, videoAssetId: null }, data: { status: "FAILED" } });

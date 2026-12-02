@@ -68,3 +68,8 @@ export function isBetterCandidate(next: Verdict | null, current: Verdict | null)
   if (next.problems.length !== current.problems.length) return next.problems.length < current.problems.length;
   return (next.likeness ?? 0) > (current.likeness ?? 0);
 }
+
+/** Quality fields of a finished photo job (admin statistics). */
+export function qaFields(verdict: Verdict | null, candidates: number) {
+  return { qaPassed: verdict ? verdict.pass : null, qaProblems: verdict?.problems ?? [], candidates };
+}

@@ -6,12 +6,14 @@ import { generateToken } from "../../lib/crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { sendStoredFile } from "../../lib/send-media.js";
 import { deleteObjects } from "../../lib/storage.js";
+import { recordRejection, recordStat } from "../../lib/stats.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { countRecentMasterFilms, deleteFilms, enqueueFilmRender, filmVideos, loadAvailableFrames } from "./data.js";
 import { checkMasterFrames, shareUrl } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   reply.log.info({ status, code: error }, "Film request rejected");
+  recordRejection(error);
   return reply.code(status).send({ error });
 }
 
@@ -60,6 +62,7 @@ export async function publicShareRoutes(app: FastifyInstance) {
       const sent = await sendStoredFile(request, reply, shared.video, "private, max-age=300");
       if (sent.firstBytes) {
         await prisma.shareLink.update({ where: { id: shared.id }, data: { viewCount: { increment: 1 } } }).catch(() => undefined);
+        void recordStat("share_link.view");
       }
       return reply;
     }
@@ -109,6 +112,7 @@ export async function filmRoutes(app: FastifyInstance) {
     if (existing) return reply.send({ url: shareUrl(appUrl, existing.token) } satisfies ShareLinkResponse);
     const token = generateToken();
     await prisma.shareLink.create({ data: { token, userId, filmId: film.id } });
+    void recordStat("share_link.created");
     return reply.code(201).send({ url: shareUrl(appUrl, token) } satisfies ShareLinkResponse);
   });
 
@@ -150,6 +154,7 @@ export async function filmRoutes(app: FastifyInstance) {
       await enqueueFilmRender(tx, created, { manual: true });
       return created;
     });
+    void recordStat("master.created");
     return reply.code(201).send({ id: film.id });
   });
 

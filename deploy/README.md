@@ -88,3 +88,7 @@ grep MAILPIT_UI_AUTH /opt/sffl/.env.production   # Mailpit login (user:password)
 ```
 
 To add SMTP, Google or Gemini keys, edit `/opt/sffl/.env.production` on the server and redeploy.
+
+Admin statistics (`/admin`, Excel and PDF reports) open only for verified accounts listed in `ADMIN_EMAILS`
+(comma-separated) in `/opt/sffl/.env.production`; without it nobody can open them. After editing the file, recreate
+the backend: `docker compose -f deploy/docker-compose.prod.yml --env-file /opt/sffl/.env.production up -d backend`.

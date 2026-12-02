@@ -132,8 +132,45 @@ const envSchema = z.object({
   /** Photo generations per rolling 24 h for the whole server (0 = no cap). */
   AI_DAILY_CAP: z.coerce.number().int().nonnegative().default(0),
   /** Service-account key for Vertex AI on servers; read by the Google SDK. */
-  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional()
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
+
+  /**
+   * Admin statistics (phase 8). Comma-separated accounts that may open /admin (our team only; empty = nobody).
+   * Days of the statistics follow STATS_TIME_ZONE.
+   */
+  ADMIN_EMAILS: z.string().optional(),
+  STATS_TIME_ZONE: z
+    .string()
+    .default("Europe/Belgrade")
+    .refine((zone) => isTimeZone(zone), "unknown time zone"),
+  /**
+   * AI prices in USD per million tokens, for the cost statistics (the provider's billing is the source of truth;
+   * defaults from the public Gemini price list, image output = generated image tokens).
+   */
+  AI_PRICE_IMAGE_INPUT_PER_MILLION_TOKENS: z.coerce.number().nonnegative().default(0.3),
+  AI_PRICE_IMAGE_OUTPUT_PER_MILLION_TOKENS: z.coerce.number().nonnegative().default(30),
+  AI_PRICE_CHECK_INPUT_PER_MILLION_TOKENS: z.coerce.number().nonnegative().default(0.3),
+  AI_PRICE_CHECK_OUTPUT_PER_MILLION_TOKENS: z.coerce.number().nonnegative().default(2.5)
 });
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Admin accounts (lowercase emails) from ADMIN_EMAILS. */
+export function adminEmails(env: Pick<Env, "ADMIN_EMAILS">): Set<string> {
+  return new Set(
+    (env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
 
 export type Env = z.infer<typeof envSchema>;
 

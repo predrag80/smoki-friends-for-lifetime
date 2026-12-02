@@ -207,6 +207,27 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `REMINDER_INTERVAL_MINUTES`). Every reminder has a one-click unsubscribe (`UNSUBSCRIBE` auth token; footer link to
   `/unsubscribe` and `List-Unsubscribe` + `List-Unsubscribe-Post` headers to `POST /reminders/unsubscribe`), which
   revokes the marketing consent.
+- Admin + analytics (phase 8, agreed 2026-12-02): internal tool for our team only; the client gets the numbers as
+  Excel or PDF files that we send. Only aggregated numbers, never single users.
+  - Access: `/admin` (frontend, noindex) and `GET /admin/report`, `/admin/report.xlsx`, `/admin/report.pdf`
+    (`modules/admin`, `?from=&to=` calendar days, default the last 30, at most 366) only for verified, active accounts
+    in `ADMIN_EMAILS`; everyone else gets 404. Restricting it further by IP or Cloudflare is decided later.
+  - Data: `DailyStat` counters (day in `STATS_TIME_ZONE`, default Europe/Belgrade; metric + dimension, `recordStat`
+    in `lib/stats.ts`, never throws, called after the change is saved). They keep deleted accounts and start with the
+    deploy of phase 8 (no backfill). Metrics: registrations (market), verifications, deletions, uploads and rejections
+    (reason), stories (moment), photos generated (period) / failed (code) / made again (SAME, SCENE, OTHER_AGE), quality
+    problems of the first candidate and second candidates, photo processing time, limits reached (code), shared
+    moments, invites, shared photos, films (kind), 9:16 versions, master films, public links and views, film emails,
+    reminders (kind), unsubscribes, AI cost (job type, UPLOAD for the face check).
+  - Funnel, languages and age groups come from the users registered in the range whose account still exists (distinct
+    users per step: verified, photo, story, AI photo, complete story, film, shared photo, public link).
+  - AI cost: every Gemini call adds `usageMetadata` tokens × `AI_PRICE_*` (USD per million tokens; defaults from the
+    public price list, to be confirmed against the billing) to a cost meter (`lib/cost-meter.ts`, AsyncLocalStorage);
+    the worker adds each run's total to `GenerationJob.costMicroUsd` and to the statistics. Photo jobs also store
+    `qaPassed`, `qaProblems` and `candidates`.
+  - One report object (`buildAdminReport`, types and Serbian labels in `@sffl/shared` `contracts/admin.ts`) feeds the
+    page, the Excel file (exceljs: Pregled, Po danima, Funnel, Raspodela, Troškovi) and the A4 PDF (pdfkit with the
+    bundled Nunito, for printing or downloading). The page can also be printed.
 - V2 prototype decisions (2026-11-30):
   - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
     (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
@@ -277,7 +298,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    sharing follows in phase 7)
 7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders. (done 2026-12-02:
    file share, 9:16 version, public link and page, Novosti with read state, film and reminder emails)
-8. Admin + analytics — success rate, limits, cost per generation, funnel.
+8. Admin + analytics — success rate, limits, cost per generation, funnel. (done 2026-12-02: daily counters, AI cost
+   meter, `/admin` for our team, Excel and PDF reports for the client)
 9. Deployment — dev server on Hetzner with automatic deploy from `main` (see `deploy/README.md`);
    production infrastructure and load test before the 2027-01-01 launch.
 

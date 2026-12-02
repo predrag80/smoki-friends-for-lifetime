@@ -1,0 +1,434 @@
+/* Admin statistics (internal). Quiet surfaces, one brand hue for the data, text in text inks. */
+.page {
+  --surface: #ffffff;
+  --panel: #f6f1ea;
+  --grid: #ece5dc;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem var(--page-gutter) 4rem;
+  background: var(--surface);
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 2rem;
+}
+
+.kicker {
+  margin: 0.15rem 0 0;
+  color: var(--red);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 0.85rem;
+}
+
+.logo {
+  width: 96px;
+  height: auto;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.controls label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.controls input {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.presets,
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.downloads {
+  margin-left: auto;
+}
+
+.presets button,
+.downloads a,
+.downloads button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.downloads a:first-child {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--white);
+}
+
+.downloads svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.period {
+  margin: 0.75rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.note {
+  margin: 0.5rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.tile {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.tile span {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.tile strong {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  margin-top: 2rem;
+}
+
+.section h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.15rem;
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 2rem;
+}
+
+/* Funnel: single series, bars grow from one baseline, 4px rounded data end. */
+.funnel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.funnel li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) 1fr minmax(8rem, auto);
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.track {
+  height: 14px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  border-radius: 0 4px 4px 0;
+}
+
+.funnelValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.funnelValue .muted {
+  font-weight: 400;
+}
+
+/* Daily columns with a hover/focus tooltip. */
+.chart {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 220px auto;
+  column-gap: 0.5rem;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-0.45em);
+  height: calc(100% + 0.9em);
+}
+
+.plot {
+  position: relative;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.grid span {
+  border-top: 1px solid var(--grid);
+}
+
+.columnsRow {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  column-gap: 2px;
+}
+
+.slot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.column {
+  position: relative;
+  display: block;
+  width: min(100%, 24px);
+  background: var(--red);
+  border-radius: 4px 4px 0 0;
+}
+
+.column[data-active] {
+  background: var(--red-deeper);
+}
+
+.peak {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0.25rem;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 11rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.8rem;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.xLabels {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.details {
+  margin-top: 1rem;
+}
+
+.details summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--grid);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+}
+
+.table thead th {
+  background: var(--panel);
+  font-weight: 700;
+}
+
+.table thead th:first-child {
+  text-align: left;
+}
+
+.total th,
+.total td {
+  font-weight: 700 !important;
+}
+
+.daily {
+  margin-top: 0.5rem;
+}
+
+.breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem 2rem;
+}
+
+.breakdown h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.breakdown p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.notes {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 40rem) {
+  .funnel li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .downloads {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .controls,
+  .tooltip {
+    display: none;
+  }
+
+  .page {
+    padding: 0;
+    max-width: none;
+  }
+
+  .details summary {
+    display: none;
+  }
+
+  .section,
+  .tile,
+  .breakdown {
+    break-inside: avoid;
+  }
+
+  .bar,
+  .column {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

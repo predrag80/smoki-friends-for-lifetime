@@ -20,6 +20,7 @@ import { generateToken, hashToken } from "../../lib/crypto.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
+import { recordRejection, recordStat } from "../../lib/stats.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { onSharedMomentDeleted } from "../films/data.js";
@@ -38,6 +39,7 @@ import { checkSharedChoice, displayName, fitsGroup, isOpenInvite, sceneTitle, sl
 
 function fail(reply: FastifyReply, status: number, error: string) {
   reply.log.info({ status, code: error }, "Shared moment request rejected");
+  recordRejection(error);
   return reply.code(status).send({ error });
 }
 
@@ -108,6 +110,7 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
     inviteAcceptedMessage(moment.owner.locale, moment.owner.email, `${getEnv().APP_URL}/story`, displayName(friend)),
     log
   );
+  void recordStat("invite.accepted");
   return { status: 200, sharedMomentId: moment.id };
 }
 
@@ -184,6 +187,7 @@ async function memberRoutes(app: FastifyInstance) {
       const moment = await prisma.sharedMoment.create({
         data: { ownerId: userId, sceneId: scene.id, period, targetAge: choice.targetAge }
       });
+      void recordStat("shared.created", { dimension: period });
       return reply.code(201).send({ id: moment.id });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -289,6 +293,7 @@ async function memberRoutes(app: FastifyInstance) {
       }),
       request.log
     );
+    void recordStat("invite.sent", { dimension: invite.channel });
     return reply.code(201).send({ id: invite.id });
   });
 

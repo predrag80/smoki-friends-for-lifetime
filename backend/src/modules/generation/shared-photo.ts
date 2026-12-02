@@ -6,6 +6,7 @@ import { getEnv } from "../../config/env.js";
 import { toDeliveryImage } from "../../lib/images.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
 import { onSharedPhotoReady } from "../films/data.js";
 import { sharedPhotoReadyMessage } from "../shared/emails.js";
@@ -16,7 +17,7 @@ import { getPackshotFor } from "./product-reference.js";
 import { buildSharedPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
-import { groupQualityVerdict, isBetterCandidate, likenessVerdict, type Verdict } from "./quality.js";
+import { groupQualityVerdict, isBetterCandidate, likenessVerdict, qaFields, type Verdict } from "./quality.js";
 import { nextRetryDelay } from "./retry.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -166,9 +167,13 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
 
     let result = await generate();
     let verdict = await evaluate(result);
+    let candidates = 1;
     if (verdict && !verdict.pass) {
       logger.info({ jobId: job.id, problems: verdict.problems, likeness: verdict.likeness }, "Shared photo failed the quality check, generating another candidate");
+      for (const problem of verdict.problems) void recordStat("shared_photo.qa_failed", { dimension: problem });
+      void recordStat("shared_photo.second_candidate");
       const second = await generate().catch(() => null);
+      if (second) candidates = 2;
       const secondVerdict = second ? await evaluate(second) : null;
       if (second && isBetterCandidate(secondVerdict, verdict)) {
         result = second;
@@ -211,7 +216,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
           status: "SUCCEEDED",
           outputAssetId: asset.id,
           provider: provider.name,
-          costMicroUsd: result.costMicroUsd,
+          ...qaFields(verdict, candidates),
           finishedAt: new Date(),
           lockedBy: null,
           errorCode: null,
@@ -225,6 +230,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
       if (previous) await deleteObjects([previous.storageKey]).catch(() => undefined);
     }
     logger.info({ jobId: job.id, sharedMomentId: moment.id, people: people.length }, "Shared photo generated");
+    void recordStat("shared_photo.generated");
     // The group film and master films with this photo are made again.
     await onSharedPhotoReady(moment.id).catch((error: unknown) =>
       logger.error({ err: error, sharedMomentId: moment.id }, "Films not queued after the shared photo")
@@ -264,6 +270,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
       where: { id: job.id },
       data: { status: "FAILED", finishedAt: new Date(), lockedBy: null, errorCode: code, errorMessage: message }
     });
+    void recordStat("shared_photo.failed", { dimension: code });
     if (current) {
       await prisma.sharedMoment.update({
         where: { id: moment.id },

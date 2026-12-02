@@ -1,6 +1,7 @@
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 
 import type { Env } from "../../../config/env.js";
+import { addCost, tokenCostMicroUsd, type TokenPrices, type TokenUsage } from "../../../lib/cost-meter.js";
 import {
   ProviderError,
   type AiProvider,
@@ -307,6 +308,16 @@ export function createGeminiProvider(env: Env): AiProvider {
   const ai = env.GEMINI_USE_VERTEX
     ? new GoogleGenAI({ vertexai: true, project: env.GOOGLE_CLOUD_PROJECT, location: env.GOOGLE_CLOUD_LOCATION })
     : new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const prices: Record<"image" | "check", TokenPrices> = {
+    image: { inputPerMillion: env.AI_PRICE_IMAGE_INPUT_PER_MILLION_TOKENS, outputPerMillion: env.AI_PRICE_IMAGE_OUTPUT_PER_MILLION_TOKENS },
+    check: { inputPerMillion: env.AI_PRICE_CHECK_INPUT_PER_MILLION_TOKENS, outputPerMillion: env.AI_PRICE_CHECK_OUTPUT_PER_MILLION_TOKENS }
+  };
+  /** Adds the call's cost to the running job's meter (admin cost statistics) and returns it. */
+  const bill = (kind: "image" | "check", response: { usageMetadata?: TokenUsage }): number => {
+    const cost = tokenCostMicroUsd(response.usageMetadata, prices[kind]);
+    addCost(cost);
+    return cost;
+  };
 
   return {
     name: env.GEMINI_USE_VERTEX ? "vertex" : "gemini",
@@ -320,6 +331,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         30000
       );
+      bill("check", response);
       if (response.promptFeedback?.blockReason) {
         throw new ProviderError("FACE_CHECK_REFUSED", false, String(response.promptFeedback.blockReason));
       }
@@ -339,6 +351,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         30000
       );
+      bill("check", response);
       try {
         return formatFaceTraits(JSON.parse(response.text ?? "{}") as Record<string, string>);
       } catch {
@@ -361,6 +374,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         30000
       );
+      bill("check", response);
       const score = Number((JSON.parse(response.text ?? "{}") as { score?: number }).score);
       if (!Number.isFinite(score)) throw new ProviderError("LIKENESS_INVALID_RESPONSE", true);
       return Math.min(10, Math.max(1, Math.round(score)));
@@ -383,6 +397,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         30000
       );
+      bill("check", response);
       return parseQualityReport(response.text, Boolean(input.product));
     },
 
@@ -401,6 +416,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         30000
       );
+      bill("check", response);
       return parseGroupQualityReport(response.text, Boolean(input.product));
     },
 
@@ -422,6 +438,7 @@ export function createGeminiProvider(env: Env): AiProvider {
         }),
         env.GENERATION_TIMEOUT_MS
       );
+      const costMicroUsd = bill("image", response);
 
       if (response.promptFeedback?.blockReason) {
         throw new ProviderError("BLOCKED", false, String(response.promptFeedback.blockReason));
@@ -433,7 +450,7 @@ export function createGeminiProvider(env: Env): AiProvider {
             return {
               image: Buffer.from(part.inlineData.data, "base64"),
               mimeType: part.inlineData.mimeType ?? "image/png",
-              costMicroUsd: null
+              costMicroUsd
             };
           }
         }

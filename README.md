@@ -77,6 +77,12 @@ tested for free. To use Gemini set `AI_PROVIDER=gemini` and either `GEMINI_API_K
 `GEMINI_USE_VERTEX=true` with `GOOGLE_CLOUD_PROJECT` / `GOOGLE_CLOUD_LOCATION` (Vertex AI, application
 default credentials). Limits and retries are configured in `backend/.env.example`.
 
+### Admin statistics
+
+`/admin` shows aggregated statistics (funnel, photos, films, limits, AI cost, queue) with Excel and PDF downloads.
+Only verified accounts listed in `ADMIN_EMAILS` (comma-separated, `backend/.env`) can open it; everyone else gets
+"not found". Days follow `STATS_TIME_ZONE` (default Europe/Belgrade); AI cost uses the `AI_PRICE_*` prices.
+
 ### AI proof-of-concept
 
 `npm run poc:photos -w @sffl/backend` runs test photos from `poc/photos/` (named `name__1985.jpg`,

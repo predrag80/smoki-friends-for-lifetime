@@ -1,6 +1,7 @@
 import { getEnv } from "../../config/env.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { issueAuthToken } from "../auth/accounts.js";
 import { filmReadyMessage, MOMENT_NAMES, reminderMessage } from "./emails.js";
 import { chooseReminder, isCampaignActive, REMINDER_GAP_MS, REMINDER_MAX, type ReminderKind } from "./service.js";
@@ -29,7 +30,8 @@ export async function notifyFilmReady(filmId: string, logger: Logger): Promise<v
   const claimed = await prisma.film.updateMany({ where: { id: filmId, notifiedAt: null }, data: { notifiedAt: new Date() } });
   if (claimed.count === 0) return;
   const link = `${getEnv().APP_URL}/story/result?story=${encodeURIComponent(film.storyId)}`;
-  await sendMail(filmReadyMessage(film.user.locale, film.user.email, link, MOMENT_NAMES[film.story.moment] ?? film.story.moment), logger);
+  const sent = await sendMail(filmReadyMessage(film.user.locale, film.user.email, link, MOMENT_NAMES[film.story.moment] ?? film.story.moment), logger);
+  if (sent) void recordStat("email.film_ready");
 }
 
 /**
@@ -100,7 +102,10 @@ export async function sendReminders(
         }),
         logger
       );
-      if (ok) sent += 1;
+      if (ok) {
+        sent += 1;
+        void recordStat("reminder.sent", { dimension: kind });
+      }
     }
     if (users.length < pageSize) break;
   }

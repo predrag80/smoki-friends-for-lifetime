@@ -13,6 +13,7 @@ import {
 import type { FastifyInstance, FastifyReply } from "fastify";
 
 import { getEnv } from "../../config/env.js";
+import { withCostMeter } from "../../lib/cost-meter.js";
 import { PhotoRejectedError, prepareSourcePhoto } from "../../lib/images.js";
 import { prisma } from "../../lib/prisma.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
@@ -30,11 +31,13 @@ import { countRecentMasterFilms, loadMasterFilms } from "../films/data.js";
 import { toFilmDto } from "../films/service.js";
 import { countRecentStories, deleteStory, loadStories } from "./data.js";
 import { sendStoredFile } from "../../lib/send-media.js";
+import { recordRejection, recordStat } from "../../lib/stats.js";
 import { checkStoryFrames, mediaUrl, toStoryDto } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   // Logged so rejected uploads and generations can be explained from the server logs.
   reply.log.info({ status, code: error }, "Story request rejected");
+  recordRejection(error);
   return reply.code(status).send({ error });
 }
 
@@ -129,22 +132,32 @@ export async function storyRoutes(app: FastifyInstance) {
     try {
       prepared = await prepareSourcePhoto(upload, { minDimension: env.PHOTO_MIN_DIMENSION });
     } catch (error) {
-      if (error instanceof PhotoRejectedError) return fail(reply, 422, error.code);
+      if (error instanceof PhotoRejectedError) {
+        void recordStat("photo.rejected", { dimension: error.code });
+        return fail(reply, 422, error.code);
+      }
       throw error;
     }
 
     if (!(await acquireProviderSlot())) return fail(reply, 503, "FACE_CHECK_UNAVAILABLE");
     let faceCheck;
     try {
-      faceCheck = await checkFaceWithRetry(prepared.buffer, prepared.contentType);
+      faceCheck = await withCostMeter(
+        () => checkFaceWithRetry(prepared.buffer, prepared.contentType),
+        (microUsd) => recordStat("cost.micro_usd", { dimension: "UPLOAD", by: microUsd })
+      );
     } catch (error) {
       if (error instanceof ProviderError && error.code === "FACE_CHECK_REFUSED") {
+        void recordStat("photo.rejected", { dimension: "FACE_CHECK_REFUSED" });
         return fail(reply, 422, "FACE_CHECK_REFUSED");
       }
       request.log.error({ err: error }, "Face check failed");
       return fail(reply, 503, "FACE_CHECK_UNAVAILABLE");
     }
-    if (!faceCheck.ok) return fail(reply, 422, faceCheck.reason);
+    if (!faceCheck.ok) {
+      void recordStat("photo.rejected", { dimension: faceCheck.reason });
+      return fail(reply, 422, faceCheck.reason);
+    }
 
     const storageKey = mediaKey(userId, "source", randomUUID(), "jpg");
     await putObject(storageKey, prepared.buffer, prepared.contentType);
@@ -160,6 +173,7 @@ export async function storyRoutes(app: FastifyInstance) {
       }
     });
 
+    void recordStat("photo.uploaded");
     return reply.code(201).send({ id: asset.id, url: mediaUrl(env.API_URL, asset.id) });
   });
 
@@ -209,6 +223,7 @@ export async function storyRoutes(app: FastifyInstance) {
         }
       }
     });
+    void recordStat("story.created", { dimension: moment });
     return reply.code(201).send({ id: story.id } satisfies CreateStoryResponse);
   });
 
@@ -217,6 +232,7 @@ export async function storyRoutes(app: FastifyInstance) {
     const result = await deleteStory(getUserId(request), request.params.id, request.log);
     if (result === "NOT_FOUND") return fail(reply, 404, "NOT_FOUND");
     if (result === "GENERATION_IN_PROGRESS") return fail(reply, 409, "GENERATION_IN_PROGRESS");
+    void recordStat("story.deleted");
     return reply.code(204).send();
   });
 
@@ -277,6 +293,9 @@ export async function storyRoutes(app: FastifyInstance) {
           create: { userId, type: "PHOTO", inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
         }
       }
+    });
+    void recordStat("photo.regenerated", {
+      dimension: sceneId !== moment.sceneId ? "SCENE" : targetAge !== moment.targetAge ? "OTHER_AGE" : "SAME"
     });
     return reply.code(202).send({ id: moment.id });
   });
