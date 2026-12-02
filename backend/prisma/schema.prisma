@@ -97,6 +97,8 @@ enum GenerationJobType {
   SHARED_PHOTO
   /// Montage of a story, shared or master film (ffmpeg in the worker, phase 5).
   FILM
+  /// 9:16 version of a film for social stories, made on request (phase 7).
+  FILM_VERTICAL
 }
 
 enum SharedMomentStatus {
@@ -292,6 +294,7 @@ model MediaAsset {
   photoForMoment   Moment?         @relation("MomentPhoto")
   videoForMoment   Moment?         @relation("MomentVideo")
   filmVideoFor     Film?           @relation("FilmVideo")
+  filmVerticalFor  Film?           @relation("FilmVerticalVideo")
   jobInputs        GenerationJob[] @relation("JobInput")
   jobOutputs       GenerationJob[] @relation("JobOutput")
 
@@ -518,25 +521,28 @@ model SharedInvite {
  * user picked in the Galerija (`frames`, in order). The film is made again when one of its photos changes.
  */
 model Film {
-  id             String     @id @default(cuid())
+  id              String     @id @default(cuid())
   /// Owner: the story's user, the shared moment's owner, or the user who made the master film.
-  userId         String
-  kind           FilmKind
-  storyId        String?    @unique
-  sharedMomentId String?    @unique
-  status         FilmStatus @default(PENDING)
-  videoAssetId   String?    @unique
-  durationMs     Int?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  userId          String
+  kind            FilmKind
+  storyId         String?    @unique
+  sharedMomentId  String?    @unique
+  status          FilmStatus @default(PENDING)
+  videoAssetId    String?    @unique
+  /// 9:16 version (1080×1920) for social stories; made on request, removed whenever the film changes.
+  verticalAssetId String?    @unique
+  durationMs      Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  story        Story?          @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  sharedMoment SharedMoment?   @relation(fields: [sharedMomentId], references: [id], onDelete: Cascade)
-  videoAsset   MediaAsset?     @relation("FilmVideo", fields: [videoAssetId], references: [id], onDelete: SetNull)
-  frames       FilmFrame[]
-  jobs         GenerationJob[]
-  shareLinks   ShareLink[]
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story         Story?          @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  sharedMoment  SharedMoment?   @relation(fields: [sharedMomentId], references: [id], onDelete: Cascade)
+  videoAsset    MediaAsset?     @relation("FilmVideo", fields: [videoAssetId], references: [id], onDelete: SetNull)
+  verticalAsset MediaAsset?     @relation("FilmVerticalVideo", fields: [verticalAssetId], references: [id], onDelete: SetNull)
+  frames        FilmFrame[]
+  jobs          GenerationJob[]
+  shareLinks    ShareLink[]
 
   @@index([userId, kind, createdAt])
 }
@@ -558,7 +564,8 @@ model FilmFrame {
   @@index([sharedMomentId])
 }
 
-/// Public link a friend opens; leads to the landing page where they create their own version.
+/// Public link to a film (phase 7): the page /s/<token> plays it without signing in and invites the viewer to make
+/// their own story. Only solo films of adults; the owner can turn it off (revokedAt).
 model ShareLink {
   id        String    @id @default(cuid())
   /// Unguessable public token used in the URL.
@@ -575,4 +582,5 @@ model ShareLink {
   film   Film?   @relation(fields: [filmId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([filmId])
 }

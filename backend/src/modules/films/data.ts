@@ -1,4 +1,4 @@
-import { GENERATION_WINDOW_MS, lifePeriods, type LifePeriod } from "@sffl/shared";
+import { canSharePublicly, GENERATION_WINDOW_MS, lifePeriods, type LifePeriod } from "@sffl/shared";
 import type { Prisma } from "@prisma/client";
 
 import { getEnv } from "../../config/env.js";
@@ -7,26 +7,27 @@ import type { FilmRow } from "./service.js";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type FilmRef = { id: string; userId: string };
-type FilmWithVideo = { id: string; videoAssetId: string | null };
+type FilmWithVideo = { id: string; videoAssetId: string | null; verticalAssetId: string | null };
 
-const latestFilmJob = {
-  where: { type: "FILM" as const },
-  orderBy: { createdAt: "desc" as const },
-  take: 1,
-  select: { status: true }
-};
+/** Fields every query that may remove a film's videos selects. */
+export const filmVideos = { id: true, videoAssetId: true, verticalAssetId: true } as const;
 
-/** Queues a render of the film unless one is already waiting in the queue. */
-export async function enqueueFilmRender(db: Db, film: FilmRef, options: { manual?: boolean } = {}): Promise<void> {
+/** Queues a render of the film (or of its 9:16 version) unless one is already waiting in the queue. */
+export async function enqueueFilmRender(
+  db: Db,
+  film: FilmRef,
+  options: { manual?: boolean; vertical?: boolean } = {}
+): Promise<void> {
+  const type = options.vertical ? "FILM_VERTICAL" : "FILM";
   const queued = await db.generationJob.findFirst({
-    where: { filmId: film.id, type: "FILM", status: "QUEUED" },
+    where: { filmId: film.id, type, status: "QUEUED" },
     select: { id: true }
   });
   if (queued) return;
   await db.generationJob.create({
     data: {
       userId: film.userId,
-      type: "FILM",
+      type,
       filmId: film.id,
       manual: options.manual ?? false,
       maxAttempts: getEnv().GENERATION_MAX_ATTEMPTS
@@ -34,29 +35,41 @@ export async function enqueueFilmRender(db: Db, film: FilmRef, options: { manual
   });
 }
 
-/** Removes a film's video now and leaves the film waiting for a new render. Returns storage keys to delete. */
+/** Deletes media rows and returns their storage keys (to delete after the transaction). */
+async function deleteAssets(db: Db, ids: (string | null)[]): Promise<string[]> {
+  const present = ids.filter((id): id is string => id !== null);
+  if (present.length === 0) return [];
+  const assets = await db.mediaAsset.findMany({ where: { id: { in: present } }, select: { storageKey: true } });
+  await db.mediaAsset.deleteMany({ where: { id: { in: present } } });
+  return assets.map((asset) => asset.storageKey);
+}
+
+/** Removes a film's videos (both formats) now and leaves the film waiting for a new render. */
 async function dropVideo(db: Db, film: FilmWithVideo): Promise<string[]> {
-  await db.film.update({ where: { id: film.id }, data: { videoAssetId: null, status: "PENDING" } });
-  if (!film.videoAssetId) return [];
-  const asset = await db.mediaAsset
-    .delete({ where: { id: film.videoAssetId }, select: { storageKey: true } })
-    .catch(() => null);
-  return asset ? [asset.storageKey] : [];
+  await db.film.update({ where: { id: film.id }, data: { videoAssetId: null, verticalAssetId: null, status: "PENDING" } });
+  return deleteAssets(db, [film.videoAssetId, film.verticalAssetId]);
+}
+
+/** The 9:16 version shows the old film once the film changes: it is removed (and made again on request). */
+export async function dropVertical(db: Db, film: { id: string; verticalAssetId: string | null }): Promise<string[]> {
+  if (!film.verticalAssetId) return [];
+  await db.film.update({ where: { id: film.id }, data: { verticalAssetId: null } });
+  return deleteAssets(db, [film.verticalAssetId]);
 }
 
 /** Deletes films with their videos and queued renders. Returns storage keys to delete after the transaction. */
 export async function deleteFilms(db: Db, films: FilmWithVideo[]): Promise<string[]> {
   if (films.length === 0) return [];
   const ids = films.map((film) => film.id);
-  const assetIds = films.flatMap((film) => (film.videoAssetId ? [film.videoAssetId] : []));
   await db.generationJob.updateMany({
     where: { filmId: { in: ids }, status: "QUEUED" },
     data: { status: "CANCELED", finishedAt: new Date(), errorCode: "FILM_DELETED" }
   });
-  const assets = await db.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { storageKey: true } });
   await db.film.deleteMany({ where: { id: { in: ids } } });
-  await db.mediaAsset.deleteMany({ where: { id: { in: assetIds } } });
-  return assets.map((asset) => asset.storageKey);
+  return deleteAssets(
+    db,
+    films.flatMap((film) => [film.videoAssetId, film.verticalAssetId])
+  );
 }
 
 /**
@@ -72,7 +85,7 @@ export async function removeMasterFrames(db: Db, where: Prisma.FilmFrameWhereInp
   await db.filmFrame.deleteMany({ where: { id: { in: frames.map((frame) => frame.id) } } });
   const films = await db.film.findMany({
     where: { id: { in: [...new Set(frames.map((frame) => frame.filmId))] } },
-    select: { id: true, userId: true, videoAssetId: true, _count: { select: { frames: true } } }
+    select: { ...filmVideos, userId: true, _count: { select: { frames: true } } }
   });
   const keys = await deleteFilms(
     db,
@@ -142,7 +155,7 @@ export async function onSharedPhotoRemoved(db: Db, sharedMomentId: string, leftU
   const keys = await removeMasterFrames(db, { sharedMomentId, film: { userId: leftUserId } });
   const films = await db.film.findMany({
     where: { OR: [{ sharedMomentId }, { kind: "MASTER", frames: { some: { sharedMomentId } } }] },
-    select: { id: true, userId: true, kind: true, videoAssetId: true }
+    select: { ...filmVideos, userId: true, kind: true }
   });
   for (const film of films) {
     keys.push(...(await dropVideo(db, film)));
@@ -154,7 +167,7 @@ export async function onSharedPhotoRemoved(db: Db, sharedMomentId: string, leftU
 /** Before a shared moment is deleted: its group film goes, and every master film loses the photo. */
 export async function onSharedMomentDeleted(db: Db, sharedMomentId: string): Promise<string[]> {
   const keys = await removeMasterFrames(db, { sharedMomentId });
-  const group = await db.film.findMany({ where: { sharedMomentId }, select: { id: true, videoAssetId: true } });
+  const group = await db.film.findMany({ where: { sharedMomentId }, select: filmVideos });
   keys.push(...(await deleteFilms(db, group)));
   return keys;
 }
@@ -162,7 +175,7 @@ export async function onSharedMomentDeleted(db: Db, sharedMomentId: string): Pro
 /** Before a story's frames are deleted: its film goes, and master films lose those frames. */
 export async function onStoryDeleted(db: Db, storyId: string, momentIds: string[]): Promise<string[]> {
   const keys = await removeMasterFrames(db, { momentId: { in: momentIds } });
-  const story = await db.film.findMany({ where: { storyId }, select: { id: true, videoAssetId: true } });
+  const story = await db.film.findMany({ where: { storyId }, select: filmVideos });
   keys.push(...(await deleteFilms(db, story)));
   return keys;
 }
@@ -196,22 +209,37 @@ export async function loadAvailableFrames(
   return { moments: new Set(moments.map((item) => item.id)), sharedMoments: new Set(shared.map((item) => item.id)) };
 }
 
-/** Include for a film's DTO: the latest render. */
-export const filmInclude = { jobs: latestFilmJob } satisfies Prisma.FilmInclude;
+/** Include for a film's DTO: the latest renders (both formats) and the active public link. */
+export const filmInclude = {
+  jobs: {
+    where: { type: { in: ["FILM", "FILM_VERTICAL"] } },
+    orderBy: { createdAt: "desc" },
+    take: 6,
+    select: { status: true, type: true }
+  },
+  shareLinks: { where: { revokedAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { token: true } }
+} satisfies Prisma.FilmInclude;
 
 type FilmWithJobs = Prisma.FilmGetPayload<{ include: typeof filmInclude }>;
 
-export function filmRow(film: FilmWithJobs, frames: { count: number; posterAssetId: string | null }): FilmRow {
+export function filmRow(
+  film: FilmWithJobs,
+  frames: { count: number; posterAssetId: string | null; canShareLink?: boolean; viewerIsOwner?: boolean }
+): FilmRow {
   return {
     id: film.id,
     kind: film.kind,
     status: film.status,
     videoAssetId: film.videoAssetId,
+    verticalAssetId: film.verticalAssetId,
     durationMs: film.durationMs,
     createdAt: film.createdAt,
-    latestJob: film.jobs[0] ?? null,
+    latestJob: film.jobs.find((job) => job.type === "FILM") ?? null,
+    latestVerticalJob: film.jobs.find((job) => job.type === "FILM_VERTICAL") ?? null,
     frameCount: frames.count,
-    posterAssetId: frames.posterAssetId
+    posterAssetId: frames.posterAssetId,
+    shareToken: frames.viewerIsOwner ? (film.shareLinks[0]?.token ?? null) : null,
+    canShareLink: frames.canShareLink ?? false
   };
 }
 
@@ -222,8 +250,8 @@ export function storyPhotos(moments: { period: LifePeriod; photoAssetId: string 
     .flatMap((moment) => (moment.photoAssetId ? [moment.photoAssetId] : []));
 }
 
-/** The user's master films, newest first, as DTO rows. */
-export async function loadMasterFilms(userId: string): Promise<FilmRow[]> {
+/** The user's master films, newest first, as DTO rows (`ownerAge` decides whether a public link is possible). */
+export async function loadMasterFilms(userId: string, ownerAge: number): Promise<FilmRow[]> {
   const films = await prisma.film.findMany({
     where: { userId, kind: "MASTER" },
     orderBy: { createdAt: "desc" },
@@ -231,7 +259,11 @@ export async function loadMasterFilms(userId: string): Promise<FilmRow[]> {
       ...filmInclude,
       frames: {
         orderBy: { position: "asc" },
-        select: { moment: { select: { photoAssetId: true } }, sharedMoment: { select: { photoAssetId: true } } }
+        select: {
+          sharedMomentId: true,
+          moment: { select: { photoAssetId: true } },
+          sharedMoment: { select: { photoAssetId: true } }
+        }
       }
     }
   });
@@ -240,6 +272,11 @@ export async function loadMasterFilms(userId: string): Promise<FilmRow[]> {
       const id = frame.moment?.photoAssetId ?? frame.sharedMoment?.photoAssetId;
       return id ? [id] : [];
     });
-    return filmRow(film, { count: film.frames.length, posterAssetId: photos[0] ?? null });
+    const canShareLink = canSharePublicly({
+      kind: film.kind,
+      hasSharedFrames: film.frames.some((frame) => frame.sharedMomentId !== null),
+      ownerAge
+    });
+    return filmRow(film, { count: film.frames.length, posterAssetId: photos[0] ?? null, canShareLink, viewerIsOwner: true });
   });
 }

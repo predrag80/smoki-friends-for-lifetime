@@ -2,12 +2,13 @@
 
 import { lifePeriods, type StoryDto, type StoryResponse } from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Share2, TriangleAlert, UserPlus } from "lucide-react";
+import { Check, Download, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { FilmPlayer, FilmStatus, useFilmActions } from "../../components/film-player";
+import { FilmShare } from "../../components/film-share";
 import { FilmPreview, type FilmFrame } from "../../components/film-preview";
 import { useMessages } from "../../components/messages-provider";
 import screen from "../../components/screen.module.css";
@@ -123,22 +124,16 @@ function StoryFilm({ story, frames }: { story: StoryDto; frames: FilmFrame[] }) 
         <FilmPreview frames={frames} note={film ? f.previewNote : f.soon} />
       )}
       <FilmStatus film={film} canRetry />
-      <div className={screen.two}>
-        <button
-          className={screen.secondary}
-          type="button"
-          disabled={!film?.videoUrl || actions.download.isPending}
-          onClick={() => actions.download.mutate()}
-        >
-          <Download aria-hidden="true" />
-          {s.downloadFilm}
-        </button>
-        <button className={screen.secondary} type="button" disabled>
-          <Share2 aria-hidden="true" />
-          {s.shareStory}
-        </button>
-      </div>
-      <p className={`${screen.mini} ${styles.centerNote}`}>{f.shareSoon}</p>
+      <button
+        className={screen.secondary}
+        type="button"
+        disabled={!film?.videoUrl || actions.download.isPending}
+        onClick={() => actions.download.mutate()}
+      >
+        <Download aria-hidden="true" />
+        {s.downloadFilm}
+      </button>
+      {film ? <FilmShare film={film} filename={`smoki-${story.moment.toLowerCase()}`} owner /> : null}
       {actions.error ? (
         <p className={screen.error} role="alert">
           {errorMessage(messages, actions.error)}

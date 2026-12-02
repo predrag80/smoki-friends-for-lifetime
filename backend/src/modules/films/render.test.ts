@@ -28,6 +28,15 @@ test("captions and the closing card are full-frame PNGs drawn with the bundled f
   assert.deepEqual([closing.width, closing.height], [1280, 720]);
 });
 
+test("the 9:16 version uses the full width for the photo", async () => {
+  const still = await sharp(await frameStill(await portrait("#2266aa"), "portrait")).metadata();
+  assert.deepEqual([still.width, still.height], [1080, 1920]);
+  const caption = await sharp(captionOverlay("JUČE", "Bioskop od ćebadi · 9 godina", "portrait")).metadata();
+  assert.deepEqual([caption.width, caption.height], [1080, 1920]);
+  const closing = await sharp(await closingCard({ claim: "I dalje meni savršeno.", tagline: "FRIEND FOR A LIFETIME" }, "portrait")).metadata();
+  assert.deepEqual([closing.width, closing.height], [1080, 1920]);
+});
+
 test("a film is an MP4 with the planned length", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async () => {
   const film = await renderFilm({
     frames: [

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { FilmPlayer, FilmStatus, useFilmActions } from "../components/film-player";
+import { FilmShare } from "../components/film-share";
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { errorMessage, format } from "../lib/messages";
@@ -68,6 +69,7 @@ function Films({ data }: { data: StoryResponse }) {
                       </Link>
                     )}
                     <FilmStatus film={story.film} canRetry />
+                    {story.film ? <FilmShare film={story.film} filename={`smoki-${story.moment.toLowerCase()}`} owner /> : null}
                     <h3>{title}</h3>
                     <StoryFrames story={story} />
                     <Link className={screen.secondary} href={storyHref(story.id)}>
@@ -97,6 +99,7 @@ function Films({ data }: { data: StoryResponse }) {
                     <img className={styles.sharedImage} src={moment.photoUrl ?? ""} alt={format(messages.shared.photoAlt, { scene: moment.scene.title })} />
                   )}
                   <FilmStatus film={moment.film} canRetry={moment.isOwner} />
+                  {moment.film ? <FilmShare film={moment.film} filename="smoki-zajednicki-film" owner={moment.isOwner} /> : null}
                   <h3>{moment.scene.title}</h3>
                   <p className={screen.mini}>{moment.participants.map((person) => person.name).join(" · ")}</p>
                   <Link className={screen.secondary} href="/people">
@@ -148,6 +151,7 @@ function MasterFilm({ film }: { film: FilmDto }) {
         <img className={styles.sharedImage} src={film.posterUrl} alt="" />
       ) : null}
       <FilmStatus film={film} canRetry />
+      <FilmShare film={film} filename="smoki-master-film" owner />
       <h3>{title}</h3>
       <p className={screen.mini}>{format(f.masterFrames, { count: film.frameCount })}</p>
       {film.videoUrl ? (

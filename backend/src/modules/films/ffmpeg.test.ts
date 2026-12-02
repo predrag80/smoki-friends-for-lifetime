@@ -30,6 +30,13 @@ test("photos zoom slowly, clips crossfade where the next segment starts, and the
   assert.deepEqual(args.slice(-3), ["-movflags", "+faststart", "/tmp/out.mp4"]);
 });
 
+test("the 9:16 story version renders at 1080×1920 on a 1.5× zoom canvas", () => {
+  const args = buildFfmpegArgs({ clips, output: "/tmp/out.mp4", format: { width: 1080, height: 1920, fps: 24 } });
+  const graph = args[args.indexOf("-filter_complex") + 1]!;
+  assert.match(graph, /\[0:v\]scale=1620:2880,zoompan=.*s=1080x1920:fps=24/);
+  assert.match(graph, /\[4:v\]scale=1080:1920,fps=24/);
+});
+
 test("a single clip needs no crossfade; music fades out at the end", () => {
   const args = buildFfmpegArgs({ clips: [clips[2]!], output: "/tmp/out.mp4", music: "/tmp/music.m4a" });
   const graph = args[args.indexOf("-filter_complex") + 1]!;

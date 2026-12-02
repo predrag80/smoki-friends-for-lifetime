@@ -1,4 +1,4 @@
-import { GENERATION_WINDOW_MS } from "@sffl/shared";
+import { canSharePublicly, GENERATION_WINDOW_MS } from "@sffl/shared";
 
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
@@ -24,8 +24,8 @@ async function countRecentPhotoJobsByMoment(userId: string, now = new Date()): P
   return new Map(groups.map((group) => [group.momentId ?? "", group._count._all]));
 }
 
-/** The user's stories (not deleted), newest first, with what the story DTO needs. */
-export async function loadStories(userId: string): Promise<StoryRow[]> {
+/** The user's stories (not deleted), newest first, with what the story DTO needs (`ownerAge`: public links). */
+export async function loadStories(userId: string, ownerAge: number): Promise<StoryRow[]> {
   const [stories, recentJobs] = await Promise.all([
     prisma.story.findMany({
       where: { userId, deletedAt: null },
@@ -54,7 +54,14 @@ export async function loadStories(userId: string): Promise<StoryRow[]> {
         latestJob: moment.jobs[0] ?? null,
         recentJobs: recentJobs.get(moment.id) ?? 0
       })),
-      film: story.film ? filmRow(story.film, { count: photos.length, posterAssetId: photos[0] ?? null }) : null
+      film: story.film
+        ? filmRow(story.film, {
+            count: photos.length,
+            posterAssetId: photos[0] ?? null,
+            canShareLink: canSharePublicly({ kind: "STORY", hasSharedFrames: false, ownerAge }),
+            viewerIsOwner: true
+          })
+        : null
     };
   });
 }

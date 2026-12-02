@@ -122,7 +122,7 @@ export async function loadSharedSection(
   ]);
 
   const dto = async (moment: SharedWithIncludes) =>
-    toSharedMomentDto(await toRow(moment), { viewerId: userId, apiUrl: env.API_URL, locale: viewer.locale, now });
+    toSharedMomentDto(await toRow(moment), { viewerId: userId, apiUrl: env.API_URL, appUrl: env.APP_URL, locale: viewer.locale, now });
 
   return {
     unlocked: isSharedMomentUnlocked(periods),

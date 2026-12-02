@@ -16,7 +16,11 @@ export function imageExtension(contentType: string | null | undefined): string {
 export async function downloadMedia(url: string, basename: string): Promise<void> {
   const response = await fetch(url, { credentials: "include" });
   if (!response.ok) throw new Error(`download failed: ${response.status}`);
-  const blob = await response.blob();
+  saveBlob(await response.blob(), basename);
+}
+
+/** Saves a file that is already in memory; the extension follows its type. */
+export function saveBlob(blob: Blob, basename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;

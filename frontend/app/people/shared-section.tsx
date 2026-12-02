@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { FilmPlayer, FilmStatus } from "../components/film-player";
+import { FilmShare } from "../components/film-share";
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { TextField } from "../components/text-field";
@@ -87,6 +88,7 @@ function SharedPhoto({ moment }: { moment: SharedMomentDto }) {
         <FilmPlayer film={moment.film} label={format(messages.film.player, { title: messages.film.groupTitle })} />
       ) : null}
       <FilmStatus film={moment.film} canRetry={moment.isOwner} />
+      {moment.film ? <FilmShare film={moment.film} filename="smoki-zajednicki-film" owner={moment.isOwner} /> : null}
     </>
   );
 }

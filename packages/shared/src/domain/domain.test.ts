@@ -121,3 +121,12 @@ test("films follow the prototype timing: 4.2 s per frame, then the closing card"
   assert.equal(masterFilmsLeft(2, 5), 3);
   assert.equal(masterFilmsLeft(7, 5), 0);
 });
+
+test("public links only for solo films of adults", async () => {
+  const { canSharePublicly } = await import("./films.js");
+  assert.equal(canSharePublicly({ kind: "STORY", hasSharedFrames: false, ownerAge: 18 }), true);
+  assert.equal(canSharePublicly({ kind: "STORY", hasSharedFrames: false, ownerAge: 17 }), false);
+  assert.equal(canSharePublicly({ kind: "SHARED", hasSharedFrames: true, ownerAge: 40 }), false);
+  assert.equal(canSharePublicly({ kind: "MASTER", hasSharedFrames: false, ownerAge: 40 }), true);
+  assert.equal(canSharePublicly({ kind: "MASTER", hasSharedFrames: true, ownerAge: 40 }), false);
+});

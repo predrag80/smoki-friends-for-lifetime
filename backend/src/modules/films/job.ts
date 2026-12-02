@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { defaultLocale, FILM_FORMAT, lifePeriods, type AppLocale } from "@sffl/shared";
+import { defaultLocale, FILM_FORMAT, FILM_FORMAT_VERTICAL, lifePeriods, type AppLocale } from "@sffl/shared";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
@@ -10,6 +10,7 @@ import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage
 import { nextRetryDelay } from "../generation/retry.js";
 import { displayName } from "../shared/service.js";
 import { creditsLine, filmCopy, sharedFrameText, soloFrameText, type FrameText } from "./copy.js";
+import { dropVertical, enqueueFilmRender } from "./data.js";
 import { renderFilm } from "./render.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -151,19 +152,31 @@ async function finish(jobId: string, status: "CANCELED" | "FAILED", errorCode: s
   });
 }
 
-/** Renders a film (story, group or master) and replaces its previous video. */
+/**
+ * Renders a film (story, group or master) and replaces its previous video; FILM_VERTICAL jobs make the 9:16 version
+ * for social stories. A new 16:9 version makes the old 9:16 one outdated: it is removed and made again.
+ */
 export async function processFilmJob(jobId: string, logger: Logger): Promise<void> {
   const job = await prisma.generationJob.findUniqueOrThrow({
     where: { id: jobId },
-    select: { id: true, filmId: true, attempts: true, maxAttempts: true, createdAt: true }
+    select: { id: true, type: true, filmId: true, attempts: true, maxAttempts: true, createdAt: true }
   });
+  const vertical = job.type === "FILM_VERTICAL";
   const film = job.filmId
     ? await prisma.film.findUnique({
         where: { id: job.filmId },
-        select: { id: true, userId: true, kind: true, user: { select: { locale: true, deletedAt: true } } }
+        select: {
+          id: true,
+          userId: true,
+          kind: true,
+          videoAssetId: true,
+          user: { select: { locale: true, deletedAt: true } }
+        }
       })
     : null;
   if (!film || film.user.deletedAt) return finish(job.id, "CANCELED", "INVALID_JOB");
+  // The 9:16 version follows the current film; without one there is nothing to make it from.
+  if (vertical && !film.videoAssetId) return finish(job.id, "CANCELED", "FILM_NOT_READY");
 
   try {
     const env = getEnv();
@@ -181,20 +194,26 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
         ...(content.credits ? { credits: creditsLine(copy, content.credits) } : {})
       },
       ffmpegPath: env.FFMPEG_PATH,
-      musicFile: await musicFile(env.FILM_MUSIC_FILE)
+      musicFile: await musicFile(env.FILM_MUSIC_FILE),
+      orientation: vertical ? "portrait" : "landscape"
     });
 
     // A photo changed again while this render ran: the newer render wins.
     const newer = await prisma.generationJob.count({
-      where: { filmId: film.id, type: "FILM", createdAt: { gt: job.createdAt }, status: { in: ["QUEUED", "IN_PROGRESS", "SUCCEEDED"] } }
+      where: { filmId: film.id, type: job.type, createdAt: { gt: job.createdAt }, status: { in: ["QUEUED", "IN_PROGRESS", "SUCCEEDED"] } }
     });
     if (newer > 0) return finish(job.id, "CANCELED", "SUPERSEDED");
 
+    const format = vertical ? FILM_FORMAT_VERTICAL : FILM_FORMAT;
     const storageKey = mediaKey(film.userId, "film", randomUUID(), "mp4");
     await putObject(storageKey, result.video, "video/mp4");
-    const previous = await prisma.$transaction(async (tx) => {
-      const current = await tx.film.findUnique({ where: { id: film.id }, select: { videoAssetId: true } });
-      if (!current) return null;
+    const outcome = await prisma.$transaction(async (tx) => {
+      const current = await tx.film.findUnique({
+        where: { id: film.id },
+        select: { id: true, userId: true, videoAssetId: true, verticalAssetId: true }
+      });
+      // Deleted meanwhile, or (for the 9:16 version) the film changed again and lost its video.
+      if (!current || (vertical && !current.videoAssetId)) return null;
       const asset = await tx.mediaAsset.create({
         data: {
           userId: film.userId,
@@ -202,32 +221,46 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
           storageKey,
           contentType: "video/mp4",
           byteSize: result.video.length,
-          width: FILM_FORMAT.width,
-          height: FILM_FORMAT.height,
+          width: format.width,
+          height: format.height,
           durationMs: result.durationMs
         }
       });
-      await tx.film.update({
-        where: { id: film.id },
-        data: { videoAssetId: asset.id, status: "READY", durationMs: result.durationMs }
-      });
+      let staleKeys: string[] = [];
+      if (vertical) {
+        await tx.film.update({ where: { id: film.id }, data: { verticalAssetId: asset.id } });
+      } else {
+        await tx.film.update({
+          where: { id: film.id },
+          data: { videoAssetId: asset.id, status: "READY", durationMs: result.durationMs }
+        });
+        // The 9:16 version shows the previous film: remove it and make it again for this one.
+        if (current.verticalAssetId) {
+          staleKeys = await dropVertical(tx, current);
+          await enqueueFilmRender(tx, current, { vertical: true });
+        }
+      }
       await tx.generationJob.update({
         where: { id: job.id },
         data: { status: "SUCCEEDED", outputAssetId: asset.id, provider: "ffmpeg", finishedAt: new Date(), lockedBy: null, errorCode: null, errorMessage: null }
       });
-      return { videoAssetId: current.videoAssetId };
+      return { previousAssetId: vertical ? current.verticalAssetId : current.videoAssetId, staleKeys };
     });
 
-    if (!previous) {
-      // The film was deleted while it was being made.
+    if (!outcome) {
       await deleteObjects([storageKey]).catch(() => undefined);
-      return finish(job.id, "CANCELED", "FILM_DELETED");
+      return finish(job.id, "CANCELED", "FILM_CHANGED");
     }
-    if (previous.videoAssetId) {
-      const old = await prisma.mediaAsset.delete({ where: { id: previous.videoAssetId } }).catch(() => null);
-      if (old) await deleteObjects([old.storageKey]).catch(() => undefined);
+    const oldKeys = [...outcome.staleKeys];
+    if (outcome.previousAssetId) {
+      const old = await prisma.mediaAsset.delete({ where: { id: outcome.previousAssetId } }).catch(() => null);
+      if (old) oldKeys.push(old.storageKey);
     }
-    logger.info({ jobId: job.id, filmId: film.id, kind: film.kind, frames: content.frames.length, ms: result.durationMs }, "Film rendered");
+    await deleteObjects(oldKeys).catch(() => undefined);
+    logger.info(
+      { jobId: job.id, filmId: film.id, kind: film.kind, vertical, frames: content.frames.length, ms: result.durationMs },
+      "Film rendered"
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error({ jobId: job.id, filmId: film.id, attempt: job.attempts, err: error }, "Film rendering failed");
@@ -247,6 +280,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
     }
     await finish(job.id, "FAILED", "RENDER_FAILED", message);
     // The previous video stays when there is one; otherwise the app keeps showing the preview and offers a retry.
-    await prisma.film.updateMany({ where: { id: film.id, videoAssetId: null }, data: { status: "FAILED" } });
+    // A failed 9:16 version leaves the film as it is (it can be requested again).
+    if (!vertical) await prisma.film.updateMany({ where: { id: film.id, videoAssetId: null }, data: { status: "FAILED" } });
   }
 }

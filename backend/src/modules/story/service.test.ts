@@ -14,7 +14,7 @@ const row: MomentRow = {
   latestJob: { status: "QUEUED", errorCode: null },
   recentJobs: 1
 };
-const options = { apiUrl: "https://api.example.rs/", locale: "de" as const, dailyLimit: 3 };
+const options = { apiUrl: "https://api.example.rs/", appUrl: "https://app.example.rs", locale: "de" as const, dailyLimit: 3 };
 
 test("a queued moment is pending, uses the Serbian title as fallback and counts the limit", () => {
   const dto = toMomentDto(row, options);

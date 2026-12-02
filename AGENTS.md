@@ -183,6 +183,17 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     preview. `GET /media/:id` answers Range requests (206) for video playback and seeking.
   - Endpoints: `POST /films/master`, `DELETE /films/:id` (master films), `POST /films/:id/retry`; films are part of
     `GET /story` (`stories[].film`, `shared.*.film`, `masterFilms`, `masterFilmsLeft`).
+- Sharing (phase 7, agreed 2026-12-02; nothing is published by default):
+  - "Podeli film" shares the MP4 file through the phone's share sheet (Web Share API), as in the V2 prototype; where
+    that is not possible the file is downloaded to share by hand.
+  - 9:16 version (1080×1920, photo across the full width, caption above the area where social apps draw their
+    buttons) for Instagram/TikTok stories, made on request (`POST /films/:id/vertical`, job `FILM_VERTICAL`) by the
+    owner or anyone on a group film; it is removed and made again whenever the film changes.
+  - Public link `/s/<token>` (`ShareLink`, `POST/DELETE /films/:id/share-link`): only for solo films of adults
+    (`canSharePublicly`: story films, master films without shared photos; owner 18+), turned off by the owner at any
+    time. The page plays the film without signing in (`GET /share/:token`, `GET /share/:token/video` with Range,
+    view count), is not indexed (robots noindex, `x-robots-tag`) and invites to "Napravi svoju priču". Link
+    previews always show the branded `frontend/public/share/og.png`, never a face.
 - V2 prototype decisions (2026-11-30):
   - Smoki moments replace territories as the user's choice. Since step 2b every moment has its own scenes
     (`momentScenes`); "Iznenadi me" picks one moment at random for all three periods (`pickSurpriseMoment`), the story
@@ -251,7 +262,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
    queue/status, fallback on failure. (done 2026-12-01, together with phase 6: story, group and master films)
 6. "Moji filmovi" — film library, Galerija and the master film (1–9 chosen frames) montage job. (done in phase 5;
    sharing follows in phase 7)
-7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders.
+7. Sharing + return — export, share links/landing for friends, Novosti and meaningful reminders. (sharing done
+   2026-12-02: file share, 9:16 version, public link and page)
 8. Admin + analytics — success rate, limits, cost per generation, funnel.
 9. Deployment — dev server on Hetzner with automatic deploy from `main` (see `deploy/README.md`);
    production infrastructure and load test before the 2027-01-01 launch.

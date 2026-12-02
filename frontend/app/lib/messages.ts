@@ -76,8 +76,39 @@ const sr = {
     delete: "Obriši film",
     deleteText: "Brišemo ovaj master film. Kadrovi ostaju u Galeriji.",
     deleteConfirm: "Da, obriši film",
-    shareSoon: "Deljenje filma stiže uskoro.",
     groupTitle: "Zajednički film"
+  },
+  filmShare: {
+    text: "Moja Smoki priča. Friend for a Lifetime.",
+    share: "Podeli film",
+    shareVertical: "Podeli za priče (9:16)",
+    makeVertical: "Verzija za priče (9:16)",
+    makingVertical: "Pravimo verziju za priče…",
+    linkLabel: "Link za prijatelje",
+    copy: "Kopiraj link",
+    turnOff: "Isključi link",
+    createLink: "Napravi link za prijatelje",
+    linkNote: "Svako ko ima link može da pogleda ovaj film, bez prijave. Link možeš da isključiš kad god želiš.",
+    linkNotAllowed: "Link za prijatelje je dostupan samo za solo filmove punoletnih korisnika.",
+    outcomes: {
+      shared: "Film je podeljen.",
+      canceled: "Deljenje je otkazano. Film ostaje sačuvan.",
+      downloaded: "Telefon nije dozvolio deljenje, pa je film preuzet. Možeš da ga podeliš ručno.",
+      downloadedNoShare: "Ovde deljenje fajlova nije dostupno, pa je film preuzet. Možeš da ga podeliš ručno.",
+      copied: "Link je kopiran."
+    } as Record<string, string>
+  },
+  sharePage: {
+    eyebrow: "SMOKI · FRIEND FOR A LIFETIME",
+    title: "Neko ti je poslao svoju Smoki priču.",
+    intro: "Ista osoba kroz različita životna doba, a Smoki je uvek tu. Napravi svoju priču od jedne fotografije.",
+    cta: "Napravi svoju priču",
+    how: "Kako funkcioniše",
+    loading: "Učitavamo film…",
+    inactive: "Ovaj link više nije aktivan. Svoju Smoki priču možeš da napraviš za par minuta.",
+    player: "Smoki priča",
+    metaTitle: "Smoki priča · Friend for a Lifetime",
+    metaDescription: "Pogledaj Smoki priču i napravi svoju od jedne fotografije."
   },
   films: {
     eyebrow: "TVOJA FILMSKA BIBLIOTEKA",
@@ -366,7 +397,6 @@ const sr = {
     resultTitle: "Tvoja priča je spremna.",
     resultClaim: "I dalje meni savršeno.",
     downloadFilm: "Preuzmi film",
-    shareStory: "Podeli priču",
     missingTitle: "Neko ti nedostaje?",
     missingText: "Priča je tu. Sada napravi trenutak sa nekim svojim. Jedan prijatelj je dovoljan.",
     missingCta: "Pozovi prijatelja",
@@ -526,6 +556,9 @@ const sr = {
     MASTER_FILM_LIMIT_REACHED: "Za danas si napravio/la sve master filmove. Sledeći možeš da napraviš sutra.",
     FRAME_NOT_AVAILABLE: "Neki od izabranih kadrova više nije dostupan. Izaberi ponovo.",
     FILM_NOT_FOUND: "Film nije pronađen.",
+    FILM_NOT_READY: "Film još nije gotov. Pokušaj za minut.",
+    SHARE_NOT_ALLOWED: "Link za prijatelje je dostupan samo za solo filmove punoletnih korisnika.",
+    SHARE_NOT_FOUND: "Ovaj link više nije aktivan.",
     STORY_LIMIT_REACHED: "Za danas si napravio/la sve nove priče. Sledeću možeš da napraviš sutra.",
     FACE_CHECK_UNAVAILABLE: "Provera fotografije trenutno nije dostupna. Pokušaj za minut.",
     GENERATION_FAILED: "Fotografija ovaj put nije uspela. Probaj ponovo.",

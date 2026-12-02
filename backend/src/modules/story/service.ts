@@ -71,7 +71,7 @@ export function sortMoments<T extends { period: LifePeriod }>(moments: T[]): T[]
 
 export type StoryRow = { id: string; moment: SmokiMoment; createdAt: Date; moments: MomentRow[]; film: FilmRow | null };
 
-type DtoOptions = { apiUrl: string; locale: AppLocale; dailyLimit: number };
+type DtoOptions = { apiUrl: string; appUrl: string; locale: AppLocale; dailyLimit: number };
 
 /** A story with its frames ordered Juče, Danas, Jednog dana. */
 export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
@@ -80,7 +80,7 @@ export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
     moment: row.moment,
     createdAt: row.createdAt.toISOString(),
     moments: sortMoments(row.moments).map((moment) => toMomentDto(moment, options)),
-    film: row.film ? toFilmDto(row.film, options.apiUrl) : null
+    film: row.film ? toFilmDto(row.film, { apiUrl: options.apiUrl, appUrl: options.appUrl }) : null
   };
 }
 

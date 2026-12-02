@@ -62,7 +62,7 @@ export async function processJob(jobId: string, provider: AiProvider, logger: Lo
   const { type } = await prisma.generationJob.findUniqueOrThrow({ where: { id: jobId }, select: { type: true } });
   if (type === "SHARED_PHOTO") return processSharedPhotoJob(jobId, provider, logger);
   if (type === "PHOTO") return processPhotoJob(jobId, provider, logger);
-  if (type === "FILM") return processFilmJob(jobId, logger);
+  if (type === "FILM" || type === "FILM_VERTICAL") return processFilmJob(jobId, logger);
   await prisma.generationJob.update({
     where: { id: jobId },
     data: { status: "CANCELED", finishedAt: new Date(), lockedBy: null, errorCode: "UNSUPPORTED_JOB" }

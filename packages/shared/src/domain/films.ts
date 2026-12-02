@@ -1,3 +1,5 @@
+import { ADULT_AGE } from "./age.js";
+
 /**
  * Films (phase 5, agreed 2026-12-01): montages of the generated photos, rendered with ffmpeg in the worker (no AI
  * video). Format and timing follow the client's V2 prototype: 16:9, 1280×720, 24 fps, 4.2 s per frame with a slow
@@ -11,6 +13,9 @@ export const filmStatuses = ["PENDING", "READY", "FAILED"] as const;
 export type FilmStatus = (typeof filmStatuses)[number];
 
 export const FILM_FORMAT = { width: 1280, height: 720, fps: 24 } as const;
+/** 9:16 version for Instagram and TikTok stories (phase 7), made on request. */
+export const FILM_FORMAT_VERTICAL = { width: 1080, height: 1920, fps: 24 } as const;
+export type FilmOrientation = "landscape" | "portrait";
 
 export const FILM_TIMING = {
   frameMs: 4200,
@@ -47,6 +52,16 @@ export function filmTimeline(frameCount: number, options: { credits?: boolean } 
 export function filmDurationMs(frameCount: number, options: { credits?: boolean } = {}): number {
   const last = filmTimeline(frameCount, options).at(-1);
   return last ? last.startMs + last.durationMs : 0;
+}
+
+/**
+ * A public link (phase 7, agreed 2026-12-02) shows a film to anyone who has it, so it is only offered for solo films
+ * (a story film, or a master film without shared photos: the friends on them did not agree) of adult users.
+ */
+export function canSharePublicly(film: { kind: FilmKind; hasSharedFrames: boolean; ownerAge: number }): boolean {
+  if (film.ownerAge < ADULT_AGE) return false;
+  if (film.kind === "SHARED") return false;
+  return !(film.kind === "MASTER" && film.hasSharedFrames);
 }
 
 /** How many more master films the user may start in the rolling 24-hour window (deleted ones still count). */

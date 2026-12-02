@@ -11,8 +11,13 @@ export type FilmClip = {
 };
 
 const ZOOM_END = 1.06;
-/** Photos are zoomed on a 2× canvas so the push-in stays smooth (zoompan moves in whole pixels). */
-const ZOOM_CANVAS = 2;
+/**
+ * Photos are zoomed on a larger canvas so the push-in stays smooth (zoompan moves in whole pixels): 2× for 16:9,
+ * 1.5× for the much larger 9:16 frame to keep rendering fast.
+ */
+function zoomCanvas(width: number, height: number): number {
+  return height > width ? 1.5 : 2;
+}
 
 const seconds = (ms: number) => (ms / 1000).toFixed(3);
 
@@ -22,8 +27,16 @@ const seconds = (ms: number) => (ms / 1000).toFixed(3);
  * is fully loaded. Each clip but the last runs one crossfade longer, so every segment is fully visible for its own
  * duration and the film lasts exactly the sum of the durations.
  */
-export function buildFfmpegArgs(input: { clips: FilmClip[]; output: string; music?: string; threads?: number }): string[] {
-  const { width, height, fps } = FILM_FORMAT;
+export function buildFfmpegArgs(input: {
+  clips: FilmClip[];
+  output: string;
+  music?: string;
+  threads?: number;
+  /** Output size (16:9 by default; 9:16 for the story version). */
+  format?: { width: number; height: number; fps: number };
+}): string[] {
+  const { width, height, fps } = input.format ?? FILM_FORMAT;
+  const canvas = zoomCanvas(width, height);
   const crossfade = FILM_TIMING.crossfadeMs;
   const clips = input.clips;
   if (clips.length === 0) throw new Error("A film needs at least one clip");
@@ -39,7 +52,7 @@ export function buildFfmpegArgs(input: { clips: FilmClip[]; output: string; musi
     args.push("-loop", "1", "-framerate", String(fps), "-t", seconds(lengthMs), "-i", clip.still);
     const stillInput = inputIndex++;
     const base = clip.zoom
-      ? `[${stillInput}:v]scale=${width * ZOOM_CANVAS}:${height * ZOOM_CANVAS},` +
+      ? `[${stillInput}:v]scale=${Math.round(width * canvas)}:${Math.round(height * canvas)},` +
         `zoompan=z='1+${(ZOOM_END - 1).toFixed(3)}*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${width}x${height}:fps=${fps}`
       : `[${stillInput}:v]scale=${width}:${height},fps=${fps}`;
     if (clip.overlay) {

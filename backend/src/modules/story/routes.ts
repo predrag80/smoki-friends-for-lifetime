@@ -16,7 +16,7 @@ import { getEnv } from "../../config/env.js";
 import { PhotoRejectedError, prepareSourcePhoto } from "../../lib/images.js";
 import { prisma } from "../../lib/prisma.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
-import { getObject, mediaKey, putObject } from "../../lib/storage.js";
+import { mediaKey, putObject } from "../../lib/storage.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { aiGuard } from "../generation/ai-guard.js";
@@ -29,7 +29,8 @@ import { loadSharedSection } from "../shared/data.js";
 import { countRecentMasterFilms, loadMasterFilms } from "../films/data.js";
 import { toFilmDto } from "../films/service.js";
 import { countRecentStories, deleteStory, loadStories } from "./data.js";
-import { checkStoryFrames, mediaUrl, parseRange, toStoryDto } from "./service.js";
+import { sendStoredFile } from "../../lib/send-media.js";
+import { checkStoryFrames, mediaUrl, toStoryDto } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   // Logged so rejected uploads and generations can be explained from the server logs.
@@ -74,25 +75,27 @@ export async function storyRoutes(app: FastifyInstance) {
   app.get("/story", async (request): Promise<StoryResponse> => {
     const env = getEnv();
     const userId = getUserId(request);
-    const [me, user, photo, stories, recentStories, masterFilms, recentMasterFilms] = await Promise.all([
+    const user = await loadUser(userId);
+    const currentAge = getAge({ month: user.birthMonth, year: user.birthYear });
+    const [me, photo, stories, recentStories, masterFilms, recentMasterFilms] = await Promise.all([
       loadMe(userId),
-      loadUser(userId),
       latestSourcePhoto(userId),
-      loadStories(userId),
+      loadStories(userId, currentAge),
       countRecentStories(userId),
-      loadMasterFilms(userId),
+      loadMasterFilms(userId, currentAge),
       countRecentMasterFilms(userId)
     ]);
-    const dtoOptions = { apiUrl: env.API_URL, locale: user.locale, dailyLimit: env.GENERATIONS_PER_PERIOD_PER_DAY };
+    const urls = { apiUrl: env.API_URL, appUrl: env.APP_URL };
+    const dtoOptions = { ...urls, locale: user.locale, dailyLimit: env.GENERATIONS_PER_PERIOD_PER_DAY };
 
     return {
       canCreate: me.readiness.canCreate,
       aiAllowed: isEmailAllowed(user.email, parseAllowedEmails(env.AI_ALLOWED_EMAILS)),
-      currentAge: getAge({ month: user.birthMonth, year: user.birthYear }),
+      currentAge,
       sourcePhoto: photo ? { id: photo.id, url: mediaUrl(env.API_URL, photo.id) } : null,
       stories: stories.map((story) => toStoryDto(story, dtoOptions)),
       storiesLeft: storiesLeft(recentStories, env.STORIES_PER_DAY),
-      masterFilms: masterFilms.map((film) => toFilmDto(film, env.API_URL)),
+      masterFilms: masterFilms.map((film) => toFilmDto(film, urls)),
       masterFilmsLeft: masterFilmsLeft(recentMasterFilms, env.MASTER_FILMS_PER_DAY),
       limits: {
         generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY,
@@ -298,24 +301,8 @@ export async function storyRoutes(app: FastifyInstance) {
     });
     if (!asset) return fail(reply, 404, "NOT_FOUND");
 
-    const body = await getObject(asset.storageKey);
     // A media id always points to the same file (a new photo or film gets a new id), so browsers may keep it.
-    reply
-      .header("cache-control", "private, max-age=31536000, immutable")
-      .header("x-content-type-options", "nosniff")
-      .header("accept-ranges", "bytes")
-      .type(asset.contentType);
-
-    const range = parseRange(request.headers.range, body.length);
-    if (range === "invalid") {
-      return reply.code(416).header("content-range", `bytes */${body.length}`).send();
-    }
-    if (range) {
-      return reply
-        .code(206)
-        .header("content-range", `bytes ${range.start}-${range.end}/${body.length}`)
-        .send(body.subarray(range.start, range.end + 1));
-    }
-    return reply.send(body);
+    await sendStoredFile(request, reply, asset, "private, max-age=31536000, immutable");
+    return reply;
   });
 }

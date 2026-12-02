@@ -98,7 +98,7 @@ function sharedError(row: SharedRow, pending: boolean): string | null {
 
 export function toSharedMomentDto(
   row: SharedRow,
-  options: { viewerId: string; apiUrl: string; locale: AppLocale; now?: Date }
+  options: { viewerId: string; apiUrl: string; appUrl?: string; locale: AppLocale; now?: Date }
 ): SharedMomentDto {
   const now = options.now ?? new Date();
   const isOwner = row.ownerId === options.viewerId;
@@ -142,6 +142,6 @@ export function toSharedMomentDto(
       : [],
     slotsLeft: isOwner ? slotsLeft(row.participants.length, open.length) : 0,
     generationsLeft: isOwner ? Math.max(0, SHARED_GENERATIONS_PER_DAY - row.manualJobs) : 0,
-    film: row.film ? toFilmDto(row.film, options.apiUrl) : null
+    film: row.film ? toFilmDto(row.film, { apiUrl: options.apiUrl, appUrl: options.appUrl ?? "" }) : null
   };
 }
