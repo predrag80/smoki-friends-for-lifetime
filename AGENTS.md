@@ -143,9 +143,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   when it fits; a frame may be made again with another age (`regenerationAge`).
 - The real Smoki package is in every scene when `backend/assets/smoki-pakovanje.webp` exists
   (`PRODUCT_REFERENCE_IMAGE`); placement per scene, shared with the group in shared photos. A missing file only turns
-  the package off. Packaging per period (`getPackshotFor`): Juče uses the old package from
-  `PRODUCT_REFERENCE_IMAGE_PAST` once the client sends it (until then today's package in the look of that year), Danas
-  the packshot as it is, Jednog dana an evolved design that keeps the red colour, logo and brand elements.
+  the package off. Packaging per period (`getPackshotFor`): Juče uses the retro package
+  (`PRODUCT_REFERENCE_IMAGE_PAST`, `assets/smoki-pakovanje-retro.webp`), Danas today's package as it is, Jednog dana
+  an evolved design that keeps the red colour, logo and brand elements. Both packshots come from the client's V2
+  prototype (agreed 2026-12-02; the retro one is a creative reference, its exact look in a given year is not
+  confirmed).
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods
   and the user has a username (chosen at registration or on the account page). One per user: a period (Juče / Danas /
   Jednog dana), a scene of that period and, since V2 step 2c (2026-12-01), one age for everyone (visual direction):
@@ -258,7 +260,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Film length and format: decided 2026-12-01 as in the V2 prototype (16:9, 4.2 s per frame, story film about 14 s,
   master film up to about 40 s); a vertical 9:16 version for social stories may follow with sharing (phase 7).
 - Licensed music for the films (`FILM_MUSIC_FILE`); silent until the client sends a track.
-- A real packshot of the old Smoki package for past frames (needed for packaging per period).
+- Confirmation of the retro package for Juče (the prototype's creative reference is used since 2026-12-02).
 - AI provider for production (recommended: Gemini on Vertex AI); fallback rules.
 - Minimum user age, consents, other people in frame, moderation, retention and deletion.
 - Final translations, timezone for campaign start/end, server/storage capacity.

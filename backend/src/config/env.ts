@@ -104,10 +104,10 @@ const envSchema = z.object({
    */
   PRODUCT_REFERENCE_IMAGE: z.preprocess(emptyAsUndefined, z.string().default("assets/smoki-pakovanje.webp")),
   /**
-   * Packshot of the old Smoki package for Juče (visual direction: the package of that era). Until the client sends
-   * it, Juče uses PRODUCT_REFERENCE_IMAGE. Relative paths start in the backend folder.
+   * Packshot of the retro Smoki package for Juče (visual direction: the package of that era; the client's creative
+   * reference from the V2 prototype). Without the file Juče uses PRODUCT_REFERENCE_IMAGE.
    */
-  PRODUCT_REFERENCE_IMAGE_PAST: optionalString,
+  PRODUCT_REFERENCE_IMAGE_PAST: z.preprocess(emptyAsUndefined, z.string().default("assets/smoki-pakovanje-retro.webp")),
   /**
    * Quality check after every solo photo (likeness, age, hands, duplicate products, packaging); a failed photo is
    * made once more in the same job, without using the user's limit. One extra AI check call per photo.
