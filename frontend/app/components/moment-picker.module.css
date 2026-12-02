@@ -1,12 +1,23 @@
+/*
+ * The picker sizes itself to the space it gets (the story page or the shared-moment sheet), not to the screen:
+ * 2 columns with a wide "Iznenadi me", then 3 columns, then all five in one row.
+ */
+.picker {
+  container-type: inline-size;
+  margin: 1.375rem 0;
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-  margin: 1.375rem 0;
 }
 
+/* A button centres its content vertically; the cards keep the picture on top whatever the label length. */
 .card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -20,6 +31,7 @@
 
 .card img {
   display: block;
+  flex-shrink: 0;
   width: 100%;
   height: 104px;
   object-fit: cover;
@@ -30,10 +42,13 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
   padding: 0.875rem 0.75rem;
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 900;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .label svg {
@@ -42,8 +57,9 @@
   height: 19px;
 }
 
+/* "Iznenadi me": a wide card with the picture on the left. */
 .card:last-child {
-  display: flex;
+  flex-direction: row;
   grid-column: 1 / -1;
   align-items: center;
   gap: 0.75rem;
@@ -64,19 +80,38 @@
   border-color: var(--red);
 }
 
-@media (min-width: 720px) {
+@container (min-width: 32rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .card:last-child {
+    grid-column: span 2;
+    align-items: stretch;
+  }
+
+  .card:last-child img {
+    width: 50%;
+    height: auto;
+    min-height: 104px;
+  }
+}
+
+@container (min-width: 46rem) {
   .grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .card:last-child {
-    display: block;
+    flex-direction: column;
     grid-column: auto;
+    gap: 0;
   }
 
   .card img,
   .card:last-child img {
     width: 100%;
     height: 120px;
+    min-height: 0;
   }
 }

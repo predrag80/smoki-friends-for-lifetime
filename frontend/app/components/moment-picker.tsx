@@ -20,31 +20,33 @@ type MomentPickerProps = {
   onChange: (moment: SmokiMoment) => void;
 };
 
-/** The five Smoki moments as picture cards; one can be selected. */
+/** The five Smoki moments as picture cards; one can be selected. The layout follows the space it gets (see CSS). */
 export function MomentPicker({ value, onChange }: MomentPickerProps) {
   const { messages } = useMessages();
   return (
-    <div className={styles.grid} role="group" aria-label={messages.story.momentsLabel}>
-      {smokiMoments.map((moment) => {
-        const Icon = icons[moment];
-        const selected = value === moment;
-        return (
-          <button
-            key={moment}
-            type="button"
-            className={selected ? `${styles.card} ${styles.selected}` : styles.card}
-            aria-pressed={selected}
-            onClick={() => onChange(moment)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
-            <img src={momentImage(moment)} alt="" />
-            <span className={styles.label}>
-              <Icon aria-hidden="true" />
-              {messages.moments[moment]}
-            </span>
-          </button>
-        );
-      })}
+    <div className={styles.picker}>
+      <div className={styles.grid} role="group" aria-label={messages.story.momentsLabel}>
+        {smokiMoments.map((moment) => {
+          const Icon = icons[moment];
+          const selected = value === moment;
+          return (
+            <button
+              key={moment}
+              type="button"
+              className={selected ? `${styles.card} ${styles.selected}` : styles.card}
+              aria-pressed={selected}
+              onClick={() => onChange(moment)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
+              <img src={momentImage(moment)} alt="" />
+              <span className={styles.label}>
+                <Icon aria-hidden="true" />
+                {messages.moments[moment]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
