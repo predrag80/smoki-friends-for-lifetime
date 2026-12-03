@@ -17,6 +17,22 @@ import { mediaUrl } from "../story/service.js";
 
 type Person = { id: string; username: string | null; email: string };
 
+type Viewer = { id: string; email: string; emailVerifiedAt: Date | null };
+
+/**
+ * Invites addressed to this account: by account, or by its email once the address is verified (someone who registered
+ * another person's address must not see or answer the invites sent to it).
+ */
+export function isAddressedTo(invite: { inviteeUserId: string | null; email: string | null }, viewer: Viewer): boolean {
+  if (invite.inviteeUserId === viewer.id) return true;
+  return viewer.emailVerifiedAt !== null && invite.email !== null && invite.email === viewer.email;
+}
+
+/** The same rule as a database filter. */
+export function addressedToFilter(viewer: Viewer) {
+  return { OR: [{ inviteeUserId: viewer.id }, ...(viewer.emailVerifiedAt ? [{ email: viewer.email }] : [])] };
+}
+
 export type SharedRow = {
   id: string;
   ownerId: string;

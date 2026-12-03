@@ -32,6 +32,18 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return key.length === expected.length && timingSafeEqual(key, expected);
 }
 
+let decoyHash: Promise<string> | null = null;
+
+/**
+ * For a sign-in with an email that has no password (no account, or Google only): spends the same time as a real
+ * password check and always fails, so the response time does not tell whether the account exists.
+ */
+export async function verifyDecoyPassword(password: string): Promise<false> {
+  decoyHash ??= hashPassword(generateToken());
+  await verifyPassword(password, await decoyHash);
+  return false;
+}
+
 /** URL-safe random token for cookies and links. */
 export function generateToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");

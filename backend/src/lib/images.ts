@@ -11,6 +11,12 @@ type ImageMetadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 
 const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp"]);
 
+/**
+ * Largest upload we decode: 40 MP covers every phone camera. A small file can declare a huge image (a "decompression
+ * bomb"); sharp's own default (~268 MP) would let one upload take about 1 GB of memory.
+ */
+export const MAX_INPUT_PIXELS = 40_000_000;
+
 export type PreparedPhoto = { buffer: Buffer; width: number; height: number; contentType: "image/jpeg" };
 
 /**
@@ -20,11 +26,13 @@ export type PreparedPhoto = { buffer: Buffer; width: number; height: number; con
  */
 export async function prepareSourcePhoto(
   input: Buffer,
-  options: { minDimension: number; maxDimension?: number }
+  options: { minDimension: number; maxDimension?: number; maxInputPixels?: number }
 ): Promise<PreparedPhoto> {
+  const limitInputPixels = options.maxInputPixels ?? MAX_INPUT_PIXELS;
   let metadata: ImageMetadata;
   try {
-    metadata = await sharp(input).metadata();
+    // Reads only the header, so the size is known before anything is decoded.
+    metadata = await sharp(input, { limitInputPixels: false }).metadata();
   } catch {
     throw new PhotoRejectedError("PHOTO_UNREADABLE");
   }
@@ -35,10 +43,13 @@ export async function prepareSourcePhoto(
   if (!metadata.width || !metadata.height || Math.min(metadata.width, metadata.height) < options.minDimension) {
     throw new PhotoRejectedError("PHOTO_TOO_SMALL");
   }
+  if (metadata.width * metadata.height > limitInputPixels) {
+    throw new PhotoRejectedError("PHOTO_DIMENSIONS_TOO_LARGE");
+  }
 
   const maxDimension = options.maxDimension ?? 1600;
   // sharp drops all metadata unless withMetadata()/keepExif() is called.
-  const { data, info } = await sharp(input)
+  const { data, info } = await sharp(input, { limitInputPixels })
     .rotate()
     .resize({ width: maxDimension, height: maxDimension, fit: "inside", withoutEnlargement: true })
     .jpeg({ quality: 88, mozjpeg: true })

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { evaluateRegistration } from "./registration.js";
+import { evaluateRegistration, googleSignInFor } from "./registration.js";
 
 const now = new Date("2026-10-08T10:00:00Z");
 const base = { email: "dete@example.com", username: "dete_13", market: "SRB" as const, marketingOptIn: true };
@@ -62,4 +62,11 @@ test("adults keep their marketing choice and never get a guardian", () => {
     evaluateRegistration({ ...base, birthMonth: 5, birthYear: 1990, guardianEmail: "x@example.com" }, now),
     { ok: true, age: 36, guardianEmail: null, marketing: true }
   );
+});
+
+test("Google sign-in links only accounts that verified the address, and replaces unverified ones", () => {
+  assert.equal(googleSignInFor(null), "NEW");
+  assert.equal(googleSignInFor({ emailVerifiedAt: now }), "LINK");
+  // Possibly registered by someone without the mailbox: their session must not stay on the account.
+  assert.equal(googleSignInFor({ emailVerifiedAt: null }), "REPLACE");
 });

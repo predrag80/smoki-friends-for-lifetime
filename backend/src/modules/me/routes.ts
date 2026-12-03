@@ -15,7 +15,9 @@ import type { FastifyInstance } from "fastify";
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
+import { limits, takeLimit } from "../../lib/throttle.js";
 import {
+  deleteAccount,
   isUsernameConflict,
   isUsernameUsed,
   linkParent,
@@ -102,6 +104,9 @@ export async function meRoutes(app: FastifyInstance) {
       }
       if (user.guardianConsent.confirmedAt) return reply.code(409).send({ error: "GUARDIAN_ALREADY_CONFIRMED" });
       if (parsed.data.guardianEmail === user.email) return reply.code(422).send({ error: "GUARDIAN_EMAIL_SAME_AS_USER" });
+      // Checked before a new link replaces the one already sent.
+      const recipient = parsed.data.guardianEmail ?? user.guardianConsent.guardianEmail;
+      if (!(await takeLimit(limits.guardianEmails(recipient)))) return reply.code(429).send({ error: "RATE_LIMITED" });
 
       const { token, guardianEmail } = await rotateGuardianToken(user.id, parsed.data.guardianEmail);
       await sendGuardianEmail({ guardianEmail, childEmail: user.email, locale: user.locale, token }, request.log);
@@ -123,6 +128,8 @@ export async function meRoutes(app: FastifyInstance) {
     }
     const { parentEmail } = parsed.data;
     if (parentEmail === user.email) return reply.code(422).send({ error: "GUARDIAN_EMAIL_SAME_AS_USER" });
+    // Checked before a new link replaces the one already sent.
+    if (!(await takeLimit(limits.guardianEmails(parentEmail)))) return reply.code(429).send({ error: "RATE_LIMITED" });
 
     const token = await linkParent(user.id, parentEmail);
     await sendParentLinkEmail(
@@ -151,26 +158,7 @@ export async function meRoutes(app: FastifyInstance) {
    */
   app.delete("/me", async (request, reply) => {
     const userId = getUserId(request);
-    const now = new Date();
-
-    await prisma.$transaction([
-      prisma.session.deleteMany({ where: { userId } }),
-      prisma.authToken.deleteMany({ where: { userId } }),
-      prisma.oAuthAccount.deleteMany({ where: { userId } }),
-      prisma.guardianConsent.deleteMany({ where: { userId } }),
-      prisma.consent.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
-      prisma.user.update({
-        where: { id: userId },
-        data: {
-          email: `deleted-${userId}@deleted.invalid`,
-          // Frees the username right away (the row itself is purged later by the worker).
-          username: null,
-          passwordHash: null,
-          emailVerifiedAt: null,
-          deletedAt: now
-        }
-      })
-    ]);
+    await deleteAccount(userId);
 
     void recordStat("user.deleted");
     // Shared photos of friends that show this user are removed right away (the rest is purged by the worker).

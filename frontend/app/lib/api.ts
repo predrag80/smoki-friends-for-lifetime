@@ -43,11 +43,12 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // The API's own code wins (e.g. STORY_LIMIT_REACHED is also a 429); a bare 429 is a rate limit.
     const code =
-      response.status === 429
-        ? "RATE_LIMITED"
-        : typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
-          ? data.error
+      typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
+        ? data.error
+        : response.status === 429
+          ? "RATE_LIMITED"
           : "UNKNOWN";
     throw new ApiError(response.status, code);
   }

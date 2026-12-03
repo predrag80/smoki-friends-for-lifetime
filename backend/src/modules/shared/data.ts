@@ -12,7 +12,7 @@ import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { filmInclude, filmRow, onSharedPhotoRemoved } from "../films/data.js";
-import { displayName, isOpenInvite, sceneTitle, toSharedMomentDto, type SharedRow } from "./service.js";
+import { addressedToFilter, displayName, isOpenInvite, sceneTitle, toSharedMomentDto, type SharedRow } from "./service.js";
 
 type Tx = Prisma.TransactionClient;
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -31,8 +31,12 @@ export const sharedInclude = {
 type SharedWithIncludes = Prisma.SharedMomentGetPayload<{ include: typeof sharedInclude }>;
 
 /** Photos the owner asked for in the rolling 24-hour window (automatic photos after an acceptance are free). */
-export async function countManualSharedJobs(sharedMomentId: string, now = new Date()): Promise<number> {
-  return prisma.generationJob.count({
+export async function countManualSharedJobs(
+  sharedMomentId: string,
+  now = new Date(),
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<number> {
+  return db.generationJob.count({
     where: {
       sharedMomentId,
       type: "SHARED_PHOTO",
@@ -97,7 +101,7 @@ export async function loadMembers(sharedMomentId: string): Promise<(SharingPerso
 /** Everything the shared section of GET /story needs. */
 export async function loadSharedSection(
   userId: string,
-  viewer: { email: string; username: string | null; locale: AppLocale }
+  viewer: { email: string; emailVerifiedAt: Date | null; username: string | null; locale: AppLocale }
 ): Promise<SharedSection> {
   const env = getEnv();
   const now = new Date();
@@ -113,7 +117,7 @@ export async function loadSharedSection(
       where: {
         status: "PENDING",
         expiresAt: { gt: now },
-        OR: [{ inviteeUserId: userId }, { email: viewer.email }],
+        ...addressedToFilter({ id: userId, ...viewer }),
         sharedMoment: { ownerId: { not: userId }, owner: { deletedAt: null }, participants: { none: { userId } } }
       },
       include: { sharedMoment: { include: { owner: person, scene: { include: { translations: true } } } } },

@@ -4,7 +4,9 @@ import { test } from "node:test";
 import {
   checkSharedChoice,
   displayName,
+  addressedToFilter,
   fitsGroup,
+  isAddressedTo,
   isOpenInvite,
   slotsLeft,
   toSharedMomentDto,
@@ -128,4 +130,20 @@ test("the owner picks one age for everyone in Juče and Jednog dana; Danas keeps
     error: "SCENE_NOT_AVAILABLE"
   });
   assert.deepEqual(checkSharedChoice({ period: "TODAY", ownerAge: 36, scene: null }), { error: "SCENE_NOT_AVAILABLE" });
+});
+
+test("invites by email reach an account only once its address is verified", () => {
+  const viewer = { id: "u2", email: "ana@example.com", emailVerifiedAt: now };
+  const unverified = { ...viewer, emailVerifiedAt: null };
+  const byEmail = { inviteeUserId: null, email: "ana@example.com" };
+  const byAccount = { inviteeUserId: "u2", email: null };
+
+  assert.equal(isAddressedTo(byEmail, viewer), true);
+  assert.equal(isAddressedTo(byEmail, unverified), false);
+  assert.equal(isAddressedTo(byAccount, unverified), true);
+  assert.equal(isAddressedTo({ inviteeUserId: "u3", email: null }, viewer), false);
+  assert.equal(isAddressedTo({ inviteeUserId: null, email: "marko@example.com" }, viewer), false);
+
+  assert.deepEqual(addressedToFilter(viewer), { OR: [{ inviteeUserId: "u2" }, { email: "ana@example.com" }] });
+  assert.deepEqual(addressedToFilter(unverified), { OR: [{ inviteeUserId: "u2" }] });
 });

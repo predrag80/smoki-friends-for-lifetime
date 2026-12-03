@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 
 import { getEnv } from "../../config/env.js";
 import { generateToken } from "../../lib/crypto.js";
+import { lockKey } from "../../lib/locks.js";
 import { prisma } from "../../lib/prisma.js";
 import { sendStoredFile } from "../../lib/send-media.js";
 import { deleteObjects } from "../../lib/storage.js";
@@ -69,11 +70,14 @@ export async function publicShareRoutes(app: FastifyInstance) {
   );
 }
 
+/** Making a film costs server time (ffmpeg); a person never needs more than a few of these a minute. */
+const renderLimit = { rateLimit: { max: 10, timeWindow: "1 minute" } };
+
 export async function filmRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
 
   /** The 9:16 version for social stories, made on request (owner, or anyone on a group film). */
-  app.post<{ Params: { id: string } }>("/films/:id/vertical", async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/films/:id/vertical", { config: renderLimit }, async (request, reply) => {
     const film = await prisma.film.findFirst({
       where: { id: request.params.id, ...visibleFilm(getUserId(request)) },
       select: { id: true, userId: true, videoAssetId: true, verticalAssetId: true }
@@ -125,7 +129,7 @@ export async function filmRoutes(app: FastifyInstance) {
   });
 
   /** A master film from 1–9 frames the user picked in the Galerija (own frames, shared photos they are on). */
-  app.post("/films/master", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+  app.post("/films/master", { config: renderLimit }, async (request, reply) => {
     const parsed = createMasterFilmRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_BODY", issues: parsed.error.issues });
 
@@ -143,6 +147,9 @@ export async function filmRoutes(app: FastifyInstance) {
     if (!frames) return fail(reply, 422, "FRAME_NOT_AVAILABLE");
 
     const film = await prisma.$transaction(async (tx) => {
+      // Checked again under a lock, so parallel requests cannot all pass the daily limit.
+      await lockKey(tx, `master:${userId}`);
+      if ((await countRecentMasterFilms(userId, new Date(), tx)) >= env.MASTER_FILMS_PER_DAY) return null;
       const created = await tx.film.create({
         data: {
           userId,
@@ -154,6 +161,7 @@ export async function filmRoutes(app: FastifyInstance) {
       await enqueueFilmRender(tx, created, { manual: true });
       return created;
     });
+    if (!film) return fail(reply, 429, "MASTER_FILM_LIMIT_REACHED");
     void recordStat("master.created");
     return reply.code(201).send({ id: film.id });
   });
@@ -171,7 +179,7 @@ export async function filmRoutes(app: FastifyInstance) {
   });
 
   /** Makes a failed film again (the owner of the film). */
-  app.post<{ Params: { id: string } }>("/films/:id/retry", async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/films/:id/retry", { config: renderLimit }, async (request, reply) => {
     const film = await prisma.film.findFirst({
       where: { id: request.params.id, userId: getUserId(request), status: "FAILED" },
       select: { id: true, userId: true }

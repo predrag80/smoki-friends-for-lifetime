@@ -64,3 +64,13 @@ export function evaluateRegistration(input: RegistrationInput, now: Date = new D
     marketing: canOfferMarketing(age) && input.marketingOptIn
   };
 }
+
+/**
+ * What a Google sign-in does with an account that has its (Google-verified) email but is not linked to Google yet.
+ * An unverified account may have been registered by someone without access to the mailbox (account pre-hijacking):
+ * linking it would keep their session, profile and consents, so it is closed and the Google user registers afresh.
+ */
+export function googleSignInFor(existing: { emailVerifiedAt: Date | null } | null): "LINK" | "REPLACE" | "NEW" {
+  if (!existing) return "NEW";
+  return existing.emailVerifiedAt ? "LINK" : "REPLACE";
+}

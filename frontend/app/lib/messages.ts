@@ -599,6 +599,7 @@ const sr = {
     PHOTO_TOO_LARGE: "Fotografija je veća od 10 MB.",
     PHOTO_UNSUPPORTED_FORMAT: "Podržani su JPG, PNG i WebP formati.",
     PHOTO_TOO_SMALL: "Fotografija je premala. Potrebno je bar 512 piksela po kraćoj strani.",
+    PHOTO_DIMENSIONS_TOO_LARGE: "Fotografija ima prevelike dimenzije. Probaj običnu fotografiju sa telefona.",
     PHOTO_UNREADABLE: "Ovu fotografiju ne možemo da otvorimo. Probaj drugu.",
     NO_FACE: "Na fotografiji nismo pronašli lice.",
     MULTIPLE_FACES: "Na fotografiji je više osoba. Potrebna je fotografija na kojoj si samo ti.",
@@ -624,6 +625,8 @@ const sr = {
       "Ovaj poziv nije moguć: punoletni i maloletni korisnici mogu biti na istoj fotografiji samo ako je u pitanju roditelj ili staratelj. Možda i scena nije za sve uzraste.",
     INVITE_PERIOD_AGE:
       "Izabrani uzrast ili scena ne odgovaraju tvojim godinama: za Juče moraš danas imati bar 5 godina više, a za Jednog dana bar 10 godina manje od uzrasta na fotografiji. Zamoli osobu koja te je pozvala da izabere drugi uzrast ili Danas.",
+    INVITE_NOT_POSSIBLE:
+      "Ovu osobu ne možeš da pozoveš na ovu fotografiju. Na istoj fotografiji mogu biti samo osobe kojima izabrani uzrast i scena odgovaraju.",
     INVITE_NEEDS_PHOTO: "Da prihvatiš poziv, prvo postavi svoju fotografiju u Mojoj priči.",
     INVITE_NEEDS_READY: "Da prihvatiš poziv, prvo završi korake na svom nalogu: potvrda email adrese i saglasnosti.",
     inviteTargetInvalid: "Unesi email adresu ili korisničko ime.",

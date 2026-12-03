@@ -181,8 +181,8 @@ export async function onStoryDeleted(db: Db, storyId: string, momentIds: string[
 }
 
 /** Master films the user started in the rolling 24-hour window (the MASTER_FILMS_PER_DAY limit). */
-export async function countRecentMasterFilms(userId: string, now = new Date()): Promise<number> {
-  return prisma.generationJob.count({
+export async function countRecentMasterFilms(userId: string, now = new Date(), db: Db = prisma): Promise<number> {
+  return db.generationJob.count({
     where: { userId, type: "FILM", manual: true, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
   });
 }

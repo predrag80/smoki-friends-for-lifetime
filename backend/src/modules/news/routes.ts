@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 import { prisma } from "../../lib/prisma.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
-import { displayName, sceneTitle } from "../shared/service.js";
+import { addressedToFilter, displayName, sceneTitle } from "../shared/service.js";
 import { buildNews } from "./service.js";
 
 const ready = { readyAt: { not: null } } as const;
@@ -19,7 +19,7 @@ export async function newsRoutes(app: FastifyInstance) {
     const now = new Date();
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { email: true, locale: true, newsSeenAt: true }
+      select: { email: true, emailVerifiedAt: true, locale: true, newsSeenAt: true }
     });
     const onShared = { OR: [{ ownerId: userId }, { participants: { some: { userId } } }] };
     const [invites, mine, stories, sharedFilms, masterFilms, joinedElsewhere] = await Promise.all([
@@ -27,7 +27,7 @@ export async function newsRoutes(app: FastifyInstance) {
         where: {
           status: "PENDING",
           expiresAt: { gt: now },
-          OR: [{ inviteeUserId: userId }, { email: user.email }],
+          ...addressedToFilter({ id: userId, ...user }),
           sharedMoment: { ownerId: { not: userId }, owner: { deletedAt: null }, participants: { none: { userId } } }
         },
         select: { id: true, createdAt: true, sharedMoment: { select: { owner: personName, scene } } }

@@ -5,6 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 
 import { getEnv } from "./config/env.js";
+import { isAllowedOrigin } from "./lib/origin.js";
 import { prisma } from "./lib/prisma.js";
 import { closeRedisClient, getRedisClient } from "./lib/redis.js";
 import { adminRoutes } from "./modules/admin/routes.js";
@@ -36,10 +37,10 @@ export async function buildServer() {
     requestTimeout: 120_000,
     logger: {
       serializers: {
-        // Query strings can contain one-time tokens; never write them to logs.
+        // Query strings can contain one-time tokens and /share/<token> is a public link; never write them to logs.
         req: (request) => ({
           method: request.method,
-          url: request.url.split("?")[0],
+          url: request.url.split("?")[0].replace(/^\/share\/[^/]+/, "/share/:token"),
           host: request.host,
           remoteAddress: request.ip
         })
@@ -62,6 +63,12 @@ export async function buildServer() {
         return;
       }
       callback(null, false);
+    }
+  });
+
+  app.addHook("onRequest", async (request, reply) => {
+    if (!isAllowedOrigin(request.method, request.headers.origin, allowedOrigins)) {
+      return reply.code(403).send({ error: "FORBIDDEN_ORIGIN" });
     }
   });
 

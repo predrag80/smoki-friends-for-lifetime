@@ -11,12 +11,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import { getEnv, getOAuthBaseUrl, isGoogleConfigured } from "../../config/env.js";
-import { generateToken, hashPassword, pkceChallenge, verifyPassword } from "../../lib/crypto.js";
+import { generateToken, hashPassword, pkceChallenge, verifyDecoyPassword, verifyPassword } from "../../lib/crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
+import { isLimitReached, limits, resetLimit, takeLimit } from "../../lib/throttle.js";
 import {
   consumeAuthToken,
   createAccount,
+  deleteAccount,
   EmailTakenError,
   UsernameTakenError,
   isUsernameUsed,
@@ -29,7 +31,7 @@ import {
 } from "./accounts.js";
 import { buildGoogleAuthUrl, exchangeGoogleCode } from "./google.js";
 import { loadMe } from "./load-me.js";
-import { evaluateRegistration } from "./registration.js";
+import { evaluateRegistration, googleSignInFor } from "./registration.js";
 import { getUserId, requireUser } from "./require-user.js";
 import {
   clearSessionCookie,
@@ -73,13 +75,21 @@ export async function authRoutes(app: FastifyInstance) {
     if (!parsed.success) return invalidBody(reply, parsed.error.issues);
 
     const body = parsed.data;
+    // "Email taken" tells whether an address has an account; after a few such answers the IP waits (no list checks).
+    const takenAnswers = limits.registrationTaken(request.ip);
+    if (await isLimitReached(takenAnswers)) return reply.code(429).send({ error: "RATE_LIMITED" });
+    const emailTaken = async () => {
+      await takeLimit(takenAnswers);
+      return reply.code(409).send({ error: "EMAIL_TAKEN" });
+    };
+
     if (checkPasswordStrength(body.password, body.email)) return reply.code(422).send({ error: "WEAK_PASSWORD" });
 
     const decision = evaluateRegistration(body);
     if (!decision.ok) return reply.code(422).send({ error: decision.error });
 
     const existing = await prisma.user.findUnique({ where: { email: body.email }, select: { id: true } });
-    if (existing) return reply.code(409).send({ error: "EMAIL_TAKEN" });
+    if (existing) return emailTaken();
     if (await isUsernameUsed(body.username)) return reply.code(409).send({ error: "USERNAME_TAKEN" });
 
     const meta = getRequestMeta(request);
@@ -99,13 +109,17 @@ export async function authRoutes(app: FastifyInstance) {
         meta
       });
     } catch (error) {
-      if (error instanceof EmailTakenError) return reply.code(409).send({ error: "EMAIL_TAKEN" });
+      if (error instanceof EmailTakenError) return emailTaken();
       if (error instanceof UsernameTakenError) return reply.code(409).send({ error: "USERNAME_TAKEN" });
       throw error;
     }
 
-    await sendVerificationEmail({ id: account.userId, email: body.email, locale: body.locale }, request.log);
-    if (decision.guardianEmail && account.guardianToken) {
+    // Per-address limits: registering, deleting and registering again must not flood someone's inbox. Over the limit
+    // the account is still made; the user can ask for the email again later.
+    if (await takeLimit(limits.verificationEmails(body.email))) {
+      await sendVerificationEmail({ id: account.userId, email: body.email, locale: body.locale }, request.log);
+    }
+    if (decision.guardianEmail && account.guardianToken && (await takeLimit(limits.guardianEmails(decision.guardianEmail)))) {
       await sendGuardianEmail(
         { guardianEmail: decision.guardianEmail, childEmail: body.email, locale: body.locale, token: account.guardianToken },
         request.log
@@ -120,13 +134,23 @@ export async function authRoutes(app: FastifyInstance) {
     const parsed = loginRequestSchema.safeParse(request.body);
     if (!parsed.success) return invalidBody(reply, parsed.error.issues);
 
+    // Failed attempts are limited per address too (the route limit is per IP), whether or not the account exists.
+    const failures = limits.loginFailures(parsed.data.email);
+    if (await isLimitReached(failures)) return reply.code(429).send({ error: "RATE_LIMITED" });
+
     const user = await prisma.user.findFirst({
       where: { email: parsed.data.email, deletedAt: null },
       select: { id: true, passwordHash: true }
     });
-    const valid = user?.passwordHash ? await verifyPassword(parsed.data.password, user.passwordHash) : false;
+    const valid = user?.passwordHash
+      ? await verifyPassword(parsed.data.password, user.passwordHash)
+      : await verifyDecoyPassword(parsed.data.password);
 
-    if (!user || !valid) return reply.code(401).send({ error: "INVALID_CREDENTIALS" });
+    if (!user || !valid) {
+      await takeLimit(failures);
+      return reply.code(401).send({ error: "INVALID_CREDENTIALS" });
+    }
+    await resetLimit(failures);
 
     await startSession(reply, user.id, getRequestMeta(request));
     return reply.send(await loadMe(user.id));
@@ -153,11 +177,13 @@ export async function authRoutes(app: FastifyInstance) {
       const parsed = forgotPasswordRequestSchema.safeParse(request.body);
       if (!parsed.success) return invalidBody(reply, parsed.error.issues);
 
+      // Counted for every address (same work whether or not it has an account); over the limit nothing is sent.
+      const allowed = await takeLimit(limits.passwordResetEmails(parsed.data.email));
       const user = await prisma.user.findFirst({
         where: { email: parsed.data.email, deletedAt: null },
         select: { id: true, email: true, locale: true }
       });
-      if (user) {
+      if (user && allowed) {
         // Not awaited, so the response time does not reveal whether the account exists.
         void sendPasswordResetEmail(user, request.log).catch((error: unknown) =>
           request.log.error({ err: error }, "Password reset email failed")
@@ -233,6 +259,8 @@ export async function authRoutes(app: FastifyInstance) {
         select: { id: true, email: true, locale: true, emailVerifiedAt: true }
       });
       if (user.emailVerifiedAt) return reply.code(409).send({ error: "ALREADY_VERIFIED" });
+      // Checked before a new link replaces the one already sent.
+      if (!(await takeLimit(limits.verificationEmails(user.email)))) return reply.code(429).send({ error: "RATE_LIMITED" });
 
       await sendVerificationEmail(user, request.log);
       return reply.code(202).send({ sent: true });
@@ -318,20 +346,15 @@ export async function authRoutes(app: FastifyInstance) {
         select: { id: true, emailVerifiedAt: true }
       });
 
-      if (byEmail) {
-        // Google has verified this address. If the existing account never verified it, someone else
-        // may have registered it with a password, so that password is removed when linking.
-        await prisma.$transaction([
-          prisma.oAuthAccount.create({
-            data: { userId: byEmail.id, provider: "GOOGLE", providerAccountId: profile.sub }
-          }),
-          prisma.user.update({
-            where: { id: byEmail.id },
-            data: byEmail.emailVerifiedAt ? {} : { emailVerifiedAt: new Date(), passwordHash: null }
-          })
-        ]);
-        if (!byEmail.emailVerifiedAt) void recordStat("user.verified");
+      const decision = googleSignInFor(byEmail);
+      if (byEmail && decision === "LINK") {
+        await prisma.oAuthAccount.create({ data: { userId: byEmail.id, provider: "GOOGLE", providerAccountId: profile.sub } });
         userId = byEmail.id;
+      } else if (byEmail && decision === "REPLACE") {
+        // Never verified, so possibly registered by someone else: closed (their sessions end at once), and the Google
+        // user registers with this address below.
+        await deleteAccount(byEmail.id);
+        request.log.info("Unverified account closed for a Google sign-in with the same address");
       }
     }
 
@@ -414,7 +437,7 @@ export async function authRoutes(app: FastifyInstance) {
       throw error;
     }
 
-    if (decision.guardianEmail && account.guardianToken) {
+    if (decision.guardianEmail && account.guardianToken && (await takeLimit(limits.guardianEmails(decision.guardianEmail)))) {
       await sendGuardianEmail(
         { guardianEmail: decision.guardianEmail, childEmail: payload.email, locale: body.locale, token: account.guardianToken },
         request.log

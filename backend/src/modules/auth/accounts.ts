@@ -110,6 +110,31 @@ export async function createAccount(input: NewAccountInput): Promise<{ userId: s
   }
 }
 
+/**
+ * Closes an account: personal data is removed or anonymised at once and every session ends; the worker purges the
+ * files and the row later (deletedAt).
+ */
+export async function deleteAccount(userId: string, now = new Date()): Promise<void> {
+  await prisma.$transaction([
+    prisma.session.deleteMany({ where: { userId } }),
+    prisma.authToken.deleteMany({ where: { userId } }),
+    prisma.oAuthAccount.deleteMany({ where: { userId } }),
+    prisma.guardianConsent.deleteMany({ where: { userId } }),
+    prisma.consent.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        email: `deleted-${userId}@deleted.invalid`,
+        // Frees the username right away (the row itself is purged later by the worker).
+        username: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        deletedAt: now
+      }
+    })
+  ]);
+}
+
 export async function issueAuthToken(
   purpose: AuthTokenPurpose,
   options: { userId?: string; payload?: Prisma.InputJsonValue; ttlMs: number }

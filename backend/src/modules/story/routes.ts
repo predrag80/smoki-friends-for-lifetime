@@ -16,6 +16,7 @@ import { getEnv } from "../../config/env.js";
 import { withCostMeter } from "../../lib/cost-meter.js";
 import { PhotoRejectedError, prepareSourcePhoto } from "../../lib/images.js";
 import { prisma } from "../../lib/prisma.js";
+import { lockKey } from "../../lib/locks.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
 import { mediaKey, putObject } from "../../lib/storage.js";
 import { loadMe } from "../auth/load-me.js";
@@ -67,7 +68,7 @@ async function latestSourcePhoto(userId: string) {
 async function loadUser(userId: string) {
   return prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { birthMonth: true, birthYear: true, locale: true, email: true, username: true }
+    select: { birthMonth: true, birthYear: true, locale: true, email: true, emailVerifiedAt: true, username: true }
   });
 }
 
@@ -204,25 +205,36 @@ export async function storyRoutes(app: FastifyInstance) {
     const problem = checkStoryFrames(moment, frames, currentAge, new Map(scenes.map((scene) => [scene.id, scene])));
     if (problem) return fail(reply, 422, problem.error);
 
-    const story = await prisma.story.create({
-      data: {
-        userId,
-        moment,
-        moments: {
-          create: frames.map((frame) => ({
-            userId,
-            period: frame.period,
-            targetAge: frame.targetAge,
-            sceneId: frame.sceneId,
-            sourcePhotoId: photo.id,
-            status: "PHOTO_PENDING" as const,
-            jobs: {
-              create: { userId, type: "PHOTO" as const, inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
-            }
-          }))
+    // The limit is checked again under a lock, so parallel requests cannot all pass it (each story is 3 AI photos).
+    const story = await prisma.$transaction(async (tx) => {
+      await lockKey(tx, `stories:${userId}`);
+      if ((await countRecentStories(userId, new Date(), tx)) >= env.STORIES_PER_DAY) return null;
+      return tx.story.create({
+        data: {
+          userId,
+          moment,
+          moments: {
+            create: frames.map((frame) => ({
+              userId,
+              period: frame.period,
+              targetAge: frame.targetAge,
+              sceneId: frame.sceneId,
+              sourcePhotoId: photo.id,
+              status: "PHOTO_PENDING" as const,
+              jobs: {
+                create: {
+                  userId,
+                  type: "PHOTO" as const,
+                  inputAssetId: photo.id,
+                  maxAttempts: env.GENERATION_MAX_ATTEMPTS
+                }
+              }
+            }))
+          }
         }
-      }
+      });
     });
+    if (!story) return fail(reply, 429, "STORY_LIMIT_REACHED");
     void recordStat("story.created", { dimension: moment });
     return reply.code(201).send({ id: story.id } satisfies CreateStoryResponse);
   });
@@ -237,7 +249,8 @@ export async function storyRoutes(app: FastifyInstance) {
   });
 
   /** New photo for one frame of a story (optionally another scene and/or age), within the daily limit. */
-  app.post<{ Params: { id: string } }>("/moments/:id/regenerate", async (request, reply) => {
+  const regenerateLimit = { rateLimit: { max: 10, timeWindow: "1 minute" } };
+  app.post<{ Params: { id: string } }>("/moments/:id/regenerate", { config: regenerateLimit }, async (request, reply) => {
     const parsed = regenerateMomentRequestSchema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_BODY", issues: parsed.error.issues });
 
@@ -282,18 +295,33 @@ export async function storyRoutes(app: FastifyInstance) {
     if ("error" in choice) return fail(reply, 422, choice.error);
     const targetAge = choice.age;
 
-    await prisma.moment.update({
-      where: { id: moment.id },
-      data: {
-        targetAge,
-        sceneId,
-        sourcePhotoId: photo.id,
-        status: "PHOTO_PENDING",
-        jobs: {
-          create: { userId, type: "PHOTO", inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
-        }
+    // Checked again under a lock: parallel requests must not queue more photos than the limit allows.
+    const blocked = await prisma.$transaction(async (tx) => {
+      await lockKey(tx, `moment:${moment.id}`);
+      const current = await tx.generationJob.findFirst({
+        where: { momentId: moment.id },
+        orderBy: { createdAt: "desc" },
+        select: { status: true }
+      });
+      if (current && (current.status === "QUEUED" || current.status === "IN_PROGRESS")) return "GENERATION_IN_PROGRESS";
+      if ((await countRecentPhotoJobs(moment.id, new Date(), tx)) >= env.GENERATIONS_PER_PERIOD_PER_DAY) {
+        return "DAILY_LIMIT_REACHED";
       }
+      await tx.moment.update({
+        where: { id: moment.id },
+        data: {
+          targetAge,
+          sceneId,
+          sourcePhotoId: photo.id,
+          status: "PHOTO_PENDING",
+          jobs: {
+            create: { userId, type: "PHOTO", inputAssetId: photo.id, maxAttempts: env.GENERATION_MAX_ATTEMPTS }
+          }
+        }
+      });
+      return null;
     });
+    if (blocked) return fail(reply, blocked === "DAILY_LIMIT_REACHED" ? 429 : 409, blocked);
     void recordStat("photo.regenerated", {
       dimension: sceneId !== moment.sceneId ? "SCENE" : targetAge !== moment.targetAge ? "OTHER_AGE" : "SAME"
     });

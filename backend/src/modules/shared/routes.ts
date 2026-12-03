@@ -17,10 +17,12 @@ import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 
 import { getEnv } from "../../config/env.js";
 import { generateToken, hashToken } from "../../lib/crypto.js";
+import { lockKey } from "../../lib/locks.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { recordRejection, recordStat } from "../../lib/stats.js";
+import { limits, takeLimit } from "../../lib/throttle.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { onSharedMomentDeleted } from "../films/data.js";
@@ -35,7 +37,7 @@ import {
   loadSharingPerson
 } from "./data.js";
 import { inviteAcceptedMessage, sharedInviteMessage } from "./emails.js";
-import { checkSharedChoice, displayName, fitsGroup, isOpenInvite, sceneTitle, slotsLeft } from "./service.js";
+import { checkSharedChoice, displayName, fitsGroup, isAddressedTo, isOpenInvite, sceneTitle, slotsLeft } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   reply.log.info({ status, code: error }, "Shared moment request rejected");
@@ -119,11 +121,6 @@ async function closeInvite(inviteId: string, status: "DECLINED" | "CANCELED") {
     where: { id: inviteId, status: "PENDING" },
     data: { status, respondedAt: new Date(), email: null }
   });
-}
-
-/** Invites addressed to this user (by account or by email). */
-function isAddressedTo(invite: { inviteeUserId: string | null; email: string | null }, user: { id: string; email: string }) {
-  return invite.inviteeUserId === user.id || (invite.email !== null && invite.email === user.email);
 }
 
 /** Public: what the invite link shows before signing in (token in the body, never in the URL log). */
@@ -255,13 +252,14 @@ async function memberRoutes(app: FastifyInstance) {
         return fail(reply, 409, "ALREADY_PARTICIPANT");
       }
       if (open.some((invite) => invite.inviteeUserId === found.id)) return fail(reply, 409, "ALREADY_INVITED");
-      // The age rule is checked now for usernames; for an email it is checked when the invite is accepted,
-      // so an invite never reveals whether an address has an account.
+      // The age rules are checked now for usernames; for an email they are checked when the invite is accepted,
+      // so an invite never reveals whether an address has an account. One answer for both rules, so a username
+      // invite does not tell whether that person is a minor or how old they are.
       const candidate = await loadSharingPerson(found.id);
-      if (!fitsGroup(candidate, await loadMembers(moment.id))) return fail(reply, 422, "INVITE_AGE_RULE");
-      if (!fitsSharedPhoto(moment.period, candidate.age, moment.targetAge, moment.scene)) {
-        return fail(reply, 422, "INVITE_PERIOD_AGE");
-      }
+      const fits =
+        fitsGroup(candidate, await loadMembers(moment.id)) &&
+        fitsSharedPhoto(moment.period, candidate.age, moment.targetAge, moment.scene);
+      if (!fits) return fail(reply, 422, "INVITE_NOT_POSSIBLE");
       invitee = found;
       toEmail = found.email;
     } else {
@@ -269,6 +267,9 @@ async function memberRoutes(app: FastifyInstance) {
       if (toEmail === moment.owner.email) return fail(reply, 422, "INVITE_SELF");
       if (open.some((invite) => invite.email === toEmail)) return fail(reply, 409, "ALREADY_INVITED");
     }
+
+    // Per owner as well: deleting the shared moment and starting a new one must not start the count again.
+    if (!(await takeLimit(limits.invites(userId, INVITES_PER_DAY)))) return fail(reply, 429, "INVITE_LIMIT_REACHED");
 
     const token = generateToken();
     const invite = await prisma.sharedInvite.create({
@@ -312,7 +313,10 @@ async function memberRoutes(app: FastifyInstance) {
     const { action } = request.params;
     if (action !== "accept" && action !== "decline") return fail(reply, 404, "NOT_FOUND");
     const userId = getUserId(request);
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true } });
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, email: true, emailVerifiedAt: true }
+    });
     const invite = await prisma.sharedInvite.findUnique({ where: { id: request.params.id }, include: inviteInclude });
     if (!invite || !isAddressedTo(invite, user)) return fail(reply, 404, "INVITE_NOT_FOUND");
 
@@ -366,7 +370,7 @@ async function memberRoutes(app: FastifyInstance) {
   });
 
   /** The owner asks for a new photo with the same people (daily limit; acceptances regenerate for free). */
-  app.post("/shared/regenerate", async (request, reply) => {
+  app.post("/shared/regenerate", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const userId = getUserId(request);
     if (!(await loadMe(userId)).readiness.canCreate) return fail(reply, 403, "NOT_READY");
     const moment = await prisma.sharedMoment.findUnique({
@@ -388,7 +392,22 @@ async function memberRoutes(app: FastifyInstance) {
     const guard = await aiGuard(userId, { checkCap: true });
     if (guard) return fail(reply, guard.status, guard.code);
 
-    await prisma.$transaction((tx) => enqueueSharedPhoto(tx, moment, { manual: true }));
+    // Checked again under a lock: parallel requests must not queue more group photos than the limit allows.
+    const blocked = await prisma.$transaction(async (tx) => {
+      await lockKey(tx, `shared:${moment.id}`);
+      const current = await tx.generationJob.findFirst({
+        where: { sharedMomentId: moment.id },
+        orderBy: { createdAt: "desc" },
+        select: { status: true }
+      });
+      if (current && (current.status === "QUEUED" || current.status === "IN_PROGRESS")) return "GENERATION_IN_PROGRESS";
+      if ((await countManualSharedJobs(moment.id, new Date(), tx)) >= SHARED_GENERATIONS_PER_DAY) {
+        return "DAILY_LIMIT_REACHED";
+      }
+      await enqueueSharedPhoto(tx, moment, { manual: true });
+      return null;
+    });
+    if (blocked) return fail(reply, blocked === "DAILY_LIMIT_REACHED" ? 429 : 409, blocked);
     return reply.code(202).send({ id: moment.id });
   });
 }

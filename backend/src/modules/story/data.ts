@@ -1,4 +1,5 @@
 import { canSharePublicly, GENERATION_WINDOW_MS } from "@sffl/shared";
+import type { Prisma } from "@prisma/client";
 
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
@@ -6,10 +7,11 @@ import { filmInclude, filmRow, onStoryDeleted, storyPhotos } from "../films/data
 import type { StoryRow } from "./service.js";
 
 type Logger = { error: (obj: object, msg?: string) => void };
+type Db = Prisma.TransactionClient | typeof prisma;
 
 /** Stories the user started in the rolling 24-hour window, deleted ones included (the STORIES_PER_DAY limit). */
-export async function countRecentStories(userId: string, now = new Date()): Promise<number> {
-  return prisma.story.count({
+export async function countRecentStories(userId: string, now = new Date(), db: Db = prisma): Promise<number> {
+  return db.story.count({
     where: { userId, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
   });
 }

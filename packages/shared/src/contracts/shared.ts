@@ -50,6 +50,8 @@ export const sharedErrorCodes = [
   "INVITE_CLOSED",
   "INVITE_AGE_RULE",
   "INVITE_PERIOD_AGE",
+  /** A username invite that the age rules do not allow (one answer, so it does not reveal a minor's age). */
+  "INVITE_NOT_POSSIBLE",
   "INVITE_NEEDS_PHOTO",
   "INVITE_NEEDS_READY"
 ] as const;

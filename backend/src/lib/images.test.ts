@@ -28,6 +28,15 @@ test("rejects images that are too small", async () => {
   });
 });
 
+test("rejects images with more pixels than allowed before decoding them", async () => {
+  const input = await solid(1200, 1000).png().toBuffer();
+  await assert.rejects(prepareSourcePhoto(input, { minDimension: 512, maxInputPixels: 1_000_000 }), {
+    code: "PHOTO_DIMENSIONS_TOO_LARGE"
+  });
+  const prepared = await prepareSourcePhoto(input, { minDimension: 512, maxInputPixels: 1_200_000 });
+  assert.equal(prepared.width, 1200);
+});
+
 test("rejects unsupported formats and unreadable data", async () => {
   const gif = await solid(800, 800).gif().toBuffer();
   await assert.rejects(prepareSourcePhoto(gif, { minDimension: 512 }), { code: "PHOTO_UNSUPPORTED_FORMAT" });

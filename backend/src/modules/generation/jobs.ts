@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { findAnyScene, getAge, GENERATION_WINDOW_MS } from "@sffl/shared";
+import type { Prisma } from "@prisma/client";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
@@ -22,8 +23,12 @@ import { onMomentPhotoReady, onSharedMomentDeleted } from "../films/data.js";
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
 
 /** Photo jobs started for a moment in the rolling 24-hour window (the daily limit). */
-export async function countRecentPhotoJobs(momentId: string, now = new Date()): Promise<number> {
-  return prisma.generationJob.count({
+export async function countRecentPhotoJobs(
+  momentId: string,
+  now = new Date(),
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<number> {
+  return db.generationJob.count({
     where: { momentId, type: "PHOTO", createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
   });
 }
