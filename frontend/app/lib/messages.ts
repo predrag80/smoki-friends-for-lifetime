@@ -571,7 +571,7 @@ const sr = {
     GUARDIAN_ALREADY_CONFIRMED: "Roditelj je već dao saglasnost.",
     MARKETING_NOT_ALLOWED: "Vesti i ponude dostupne su od 18 godina.",
     GOOGLE_NOT_CONFIGURED: "Prijava preko Google naloga trenutno nije dostupna.",
-    RATE_LIMITED: "Previše pokušaja za kratko vreme. Sačekaj nekoliko minuta pa pokušaj ponovo.",
+    RATE_LIMITED: "Previše pokušaja za kratko vreme. Sačekaj malo pa pokušaj ponovo.",
     NETWORK: "Server trenutno nije dostupan. Pokušaj ponovo.",
     UNKNOWN: "Nešto nije u redu. Pokušaj ponovo.",
     NOT_READY: "Pre prvog trenutka završi korake na svom nalogu.",
