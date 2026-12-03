@@ -84,7 +84,31 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Legal texts and their versions will be added later by the client; `LEGAL_*_VERSION` env values are
   placeholders until then.
 - Single-use tokens (email verification, login ticket, OAuth sign-up, password reset) live in `AuthToken`, hashed.
-  Request logs never include query strings.
+  Request logs never include query strings or public link tokens (`/share/:token`).
+- Security rules (review of 2026-12-03):
+  - Google sign-in links an existing account only when its email is verified. An unverified account with that
+    address may belong to someone without the mailbox (pre-hijacking): it is closed (`deleteAccount`, sessions end)
+    and the Google user registers afresh (`googleSignInFor`).
+  - Limits per address/account on top of the per-IP route limits (`lib/throttle.ts`, Valkey, addresses hashed,
+    fail open without Valkey): 10 failed sign-ins per email / 15 min (then 429 also with the right password),
+    5 "email taken" registration answers per IP / hour, 3 reset emails per address / hour (still 202), 5 verification
+    and 5 guardian/parent emails per address / 24 h, `INVITES_PER_DAY` invites per owner / 24 h. A sign-in with an
+    unknown email runs a decoy scrypt check (same response time).
+  - Daily limits that start paid AI jobs or films (stories, "Napravi ponovo", shared photo, master film) are checked
+    again inside a transaction under a Postgres advisory lock (`lib/locks.ts`), so parallel requests cannot exceed
+    them; these routes also have their own per-IP limit.
+  - CSRF: POST/PUT/DELETE with an `Origin` header outside `CORS_ORIGINS` get 403 `FORBIDDEN_ORIGIN` (SameSite=Lax
+    does not cover other subdomains of the same site); requests without Origin (mail clients, servers) pass.
+  - Uploads larger than 40 MP are rejected before decoding (`PHOTO_DIMENSIONS_TOO_LARGE`).
+  - Invites by email are shown to and answered by an account only once its email is verified. A username invite that
+    the age rules do not allow answers `INVITE_NOT_POSSIBLE` (it no longer says which rule failed; that an invite is
+    refused still hints at the age, which only a check on acceptance, as for email invites, would hide).
+  - Post-login redirects accept only paths that stay on the app (`safeRedirect`, no `/\host`).
+  - Caddy adds HSTS, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy` and a
+    `Permissions-Policy` to the app and API (not Mailpit); Next.js sends no `x-powered-by`.
+  - Open for production: the backend container still runs as root (the secrets in `/opt/sffl/secrets` are readable
+    only by root and must be made readable for the `node` user first); a real SMTP account instead of Mailpit;
+    `AI_DAILY_CAP` set on the server.
 - A user can create moments only when `readiness.canCreate` is true: email verified, guardian
   confirmed when required, photo-processing consent given.
 - Account deletion anonymises the email, removes sessions/tokens/OAuth links/guardian data, revokes
