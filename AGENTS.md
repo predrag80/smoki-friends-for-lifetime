@@ -79,16 +79,25 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   (`frontend/app/lib/profile.ts`, `frontend/app/lib/validation.ts`) and zod + `evaluateRegistration`
   on the API. Emails are trimmed and lowercased before validation.
 - Password reset: `/auth/password/forgot` always answers 202 (no account enumeration) and emails a
-  60-minute single-use link; `/auth/password/reset` sets the new password, marks the email verified,
-  ends all other sessions, emails a "password changed" notice and signs the user in.
+  60-minute single-use link; `/auth/password/reset` sets the new password, ends all other sessions, emails a
+  "password changed" notice and signs the user in. For an account that was never verified it does not keep the account
+  (see the security rules): it answers `completeSignupToken` and the owner finishes a fresh registration.
 - Legal texts and their versions will be added later by the client; `LEGAL_*_VERSION` env values are
   placeholders until then.
 - Single-use tokens (email verification, login ticket, OAuth sign-up, password reset) live in `AuthToken`, hashed.
-  Request logs never include query strings or public link tokens (`/share/:token`).
+  The worker deletes tokens a week after they expire (`deleteOldAuthTokens`). Request logs never include query strings
+  or public link tokens (`/share/:token`).
 - Security rules (review of 2026-12-03):
   - Google sign-in links an existing account only when its email is verified. An unverified account with that
     address may belong to someone without the mailbox (pre-hijacking): it is closed (`deleteAccount`, sessions end)
-    and the Google user registers afresh (`googleSignInFor`).
+    and the Google user registers afresh (`googleSignInFor`). A password reset link does the same for an unverified
+    account (added 2026-12-03): the account is closed and the owner finishes the registration on `/register/complete`
+    with the new password and the address verified (`OAUTH_SIGNUP` token with provider `EMAIL`, `signupPayloadSchema`).
+    Finishing that form also closes an unverified account opened with the address in the meantime
+    (`closeUnverifiedAccount`).
+  - Accounts not verified within `UNVERIFIED_ACCOUNT_DAYS` (default 7, 0 = never) of registration are closed by the
+    worker before the account purge (`closeExpiredUnverifiedAccounts`), so an address cannot be held forever; the
+    verification email says so. They cannot have photos (uploads need a verified email).
   - Limits per address/account on top of the per-IP route limits (`lib/throttle.ts`, Valkey, addresses hashed,
     fail open without Valkey): 10 failed sign-ins per email / 15 min (then 429 also with the right password),
     5 "email taken" registration answers per IP / hour, 3 reset emails per address / hour (still 202), 5 verification
