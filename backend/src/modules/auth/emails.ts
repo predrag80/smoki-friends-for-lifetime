@@ -23,6 +23,11 @@ const verifyEmailCopy: LocalizedCopy = {
   }
 };
 
+/** Added to the verification email while unverified accounts are closed (UNVERIFIED_ACCOUNT_DAYS). */
+const unverifiedDeadlineCopy: { [K in AppLocale]?: string } & { sr: string } = {
+  sr: "Nalog koji ne potvrdiš u roku od {days} dana biće obrisan."
+};
+
 const guardianCopy: LocalizedCopy = {
   sr: {
     subject: "Potrebna je vaša saglasnost",
@@ -183,9 +188,11 @@ export function renderEmail(
   return { text, html };
 }
 
-export function verifyEmailMessage(locale: AppLocale, to: string, link: string): MailMessage {
+export function verifyEmailMessage(locale: AppLocale, to: string, link: string, deleteAfterDays: number): MailMessage {
   const copy = pickCopy(verifyEmailCopy, locale);
-  return { to, subject: copy.subject, ...renderEmail(copy, link, copy.body) };
+  const deadline = (unverifiedDeadlineCopy[locale] ?? unverifiedDeadlineCopy.sr).replace("{days}", String(deleteAfterDays));
+  const body = deleteAfterDays > 0 ? `${copy.body} ${deadline}` : copy.body;
+  return { to, subject: copy.subject, ...renderEmail(copy, link, body) };
 }
 
 export function guardianConsentMessage(

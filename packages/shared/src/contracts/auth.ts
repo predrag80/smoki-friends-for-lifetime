@@ -13,6 +13,13 @@ export const userManagedConsentTypes = ["PHOTO_PROCESSING", "MARKETING"] as cons
 export const authProviders = ["GOOGLE"] as const;
 export type AuthProvider = (typeof authProviders)[number];
 
+/**
+ * How a registration that is finished on /register/complete started: a Google sign-in, or a password reset link for
+ * an address whose account was never verified (that account is closed and the mailbox owner registers afresh).
+ */
+export const signupMethods = ["GOOGLE", "EMAIL"] as const;
+export type SignupMethod = (typeof signupMethods)[number];
+
 /** Trims and lowercases before validating, so " Ana@Mail.com " is accepted as "ana@mail.com". */
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -119,12 +126,15 @@ export const meResponseSchema = z.object({
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
+/** Signed in with the new password, or (never-verified account) a token to finish the registration afresh. */
+export type ResetPasswordResponse = MeResponse | { completeSignupToken: string };
+
 export const authConfigResponseSchema = z.object({
   google: z.object({ enabled: z.boolean(), startUrl: z.string().nullable() })
 });
 export type AuthConfigResponse = z.infer<typeof authConfigResponseSchema>;
 
-export const oauthSignupInfoResponseSchema = z.object({ email: z.string(), provider: z.enum(authProviders) });
+export const oauthSignupInfoResponseSchema = z.object({ email: z.string(), provider: z.enum(signupMethods) });
 export type OAuthSignupInfoResponse = z.infer<typeof oauthSignupInfoResponseSchema>;
 
 export const guardianLookupResponseSchema = z.object({

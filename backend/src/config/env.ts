@@ -56,6 +56,8 @@ const envSchema = z.object({
   GUARDIAN_CONSENT_TTL_DAYS: z.coerce.number().int().positive().default(14),
   OAUTH_SIGNUP_TTL_MINUTES: z.coerce.number().int().positive().default(30),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
+  /** Accounts whose email is not verified this many days after registration are closed by the worker; 0 = never. */
+  UNVERIFIED_ACCOUNT_DAYS: z.coerce.number().int().nonnegative().default(7),
   /** How long a "Zajednički trenutak" invite link stays valid. */
   INVITE_TTL_HOURS: z.coerce.number().int().positive().default(48),
 

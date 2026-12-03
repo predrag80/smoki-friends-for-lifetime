@@ -13,6 +13,7 @@ import {
   passwordResetMessage,
   verifyEmailMessage
 } from "./emails.js";
+import { unverifiedCutoff } from "./registration.js";
 import type { RequestMeta } from "./session.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -135,6 +136,40 @@ export async function deleteAccount(userId: string, now = new Date()): Promise<v
   ]);
 }
 
+/**
+ * Closes the never-verified account with this address, if there is one. Called once someone proves they own the
+ * mailbox (Google sign-in, password reset link): whoever opened that account may not have the mailbox, so its
+ * profile, consents and sessions are not kept.
+ */
+export async function closeUnverifiedAccount(email: string): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: { email, deletedAt: null, emailVerifiedAt: null },
+    select: { id: true }
+  });
+  if (!user) return false;
+  await deleteAccount(user.id);
+  return true;
+}
+
+/** Worker: closes accounts not verified within UNVERIFIED_ACCOUNT_DAYS of registration; the purge removes them. */
+export async function closeExpiredUnverifiedAccounts(now = new Date(), batchSize = 100): Promise<number> {
+  const cutoff = unverifiedCutoff(now, getEnv().UNVERIFIED_ACCOUNT_DAYS);
+  if (!cutoff) return 0;
+  const users = await prisma.user.findMany({
+    where: { emailVerifiedAt: null, deletedAt: null, createdAt: { lt: cutoff } },
+    select: { id: true },
+    take: batchSize
+  });
+  for (const user of users) await deleteAccount(user.id, now);
+  return users.length;
+}
+
+/** Worker: spent and expired single-use tokens (and what they carry) are kept a week for clear messages, then removed. */
+export async function deleteOldAuthTokens(now = new Date()): Promise<number> {
+  const result = await prisma.authToken.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 7 * DAY_MS) } } });
+  return result.count;
+}
+
 export async function issueAuthToken(
   purpose: AuthTokenPurpose,
   options: { userId?: string; payload?: Prisma.InputJsonValue; ttlMs: number }
@@ -185,7 +220,7 @@ export async function sendVerificationEmail(
     ttlMs: env.EMAIL_VERIFICATION_TTL_HOURS * 60 * 60 * 1000
   });
   const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
-  await sendMail(verifyEmailMessage(user.locale, user.email, link), logger);
+  await sendMail(verifyEmailMessage(user.locale, user.email, link, env.UNVERIFIED_ACCOUNT_DAYS), logger);
 }
 
 /** Invalidates earlier reset links and emails a new one. */

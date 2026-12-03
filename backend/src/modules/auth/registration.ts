@@ -7,6 +7,7 @@ import {
   requiresGuardianConsent,
   type MarketCode
 } from "@sffl/shared";
+import { z } from "zod";
 
 export type RegistrationInput = {
   email: string;
@@ -73,4 +74,21 @@ export function evaluateRegistration(input: RegistrationInput, now: Date = new D
 export function googleSignInFor(existing: { emailVerifiedAt: Date | null } | null): "LINK" | "REPLACE" | "NEW" {
   if (!existing) return "NEW";
   return existing.emailVerifiedAt ? "LINK" : "REPLACE";
+}
+
+/**
+ * What an OAUTH_SIGNUP token carries until the registration form is sent: the Google account, or (password reset of a
+ * never-verified account) the hash of the password the mailbox owner has just chosen.
+ */
+export const signupPayloadSchema = z.discriminatedUnion("provider", [
+  z.object({ provider: z.literal("GOOGLE"), providerAccountId: z.string(), email: z.string() }),
+  z.object({ provider: z.literal("EMAIL"), passwordHash: z.string(), email: z.string() })
+]);
+export type SignupPayload = z.infer<typeof signupPayloadSchema>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Accounts created before this moment and still unverified are closed (UNVERIFIED_ACCOUNT_DAYS; 0 turns it off). */
+export function unverifiedCutoff(now: Date, days: number): Date | null {
+  return days > 0 ? new Date(now.getTime() - days * DAY_MS) : null;
 }

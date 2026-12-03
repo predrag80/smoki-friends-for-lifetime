@@ -8,7 +8,6 @@ import {
   tokenRequestSchema
 } from "@sffl/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { z } from "zod";
 
 import { getEnv, getOAuthBaseUrl, isGoogleConfigured } from "../../config/env.js";
 import { generateToken, hashPassword, pkceChallenge, verifyDecoyPassword, verifyPassword } from "../../lib/crypto.js";
@@ -16,6 +15,7 @@ import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
 import { isLimitReached, limits, resetLimit, takeLimit } from "../../lib/throttle.js";
 import {
+  closeUnverifiedAccount,
   consumeAuthToken,
   createAccount,
   deleteAccount,
@@ -31,7 +31,7 @@ import {
 } from "./accounts.js";
 import { buildGoogleAuthUrl, exchangeGoogleCode } from "./google.js";
 import { loadMe } from "./load-me.js";
-import { evaluateRegistration, googleSignInFor } from "./registration.js";
+import { evaluateRegistration, googleSignInFor, signupPayloadSchema, type SignupPayload } from "./registration.js";
 import { getUserId, requireUser } from "./require-user.js";
 import {
   clearSessionCookie,
@@ -48,8 +48,6 @@ const strictRateLimit = { rateLimit: { max: 10, timeWindow: "1 minute" } };
 const OAUTH_COOKIE = "sffl_oauth";
 const OAUTH_COOKIE_PATH = "/auth/google";
 const LOGIN_TICKET_TTL_MS = 60 * 1000;
-
-const oauthSignupPayloadSchema = z.object({ provider: z.literal("GOOGLE"), providerAccountId: z.string(), email: z.string() });
 
 function invalidBody(reply: FastifyReply, issues: unknown) {
   return reply.code(400).send({ error: "INVALID_BODY", issues });
@@ -210,15 +208,28 @@ export async function authRoutes(app: FastifyInstance) {
     if (checkPasswordStrength(parsed.data.password, user.email)) return reply.code(422).send({ error: "WEAK_PASSWORD" });
     if (!(await consumeAuthToken(lookup.token.id))) return reply.code(400).send({ error: "INVALID_TOKEN" });
 
-    // The link proved access to the mailbox, so the address counts as verified.
+    if (!user.emailVerifiedAt) {
+      // The link proved access to the mailbox, but the account was never verified, so whoever opened it may not have
+      // the mailbox: it is closed (with its profile, consents and sessions) and the owner registers afresh, keeping
+      // the new password and an address that counts as verified.
+      await deleteAccount(user.id);
+      const payload: SignupPayload = {
+        provider: "EMAIL",
+        email: user.email,
+        passwordHash: await hashPassword(parsed.data.password)
+      };
+      const completeSignupToken = await issueAuthToken("OAUTH_SIGNUP", {
+        payload,
+        ttlMs: getEnv().OAUTH_SIGNUP_TTL_MINUTES * 60 * 1000
+      });
+      request.log.info("Unverified account closed for a password reset");
+      return reply.send({ completeSignupToken });
+    }
+
     await prisma.user.update({
       where: { id: user.id },
-      data: {
-        passwordHash: await hashPassword(parsed.data.password),
-        ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() })
-      }
+      data: { passwordHash: await hashPassword(parsed.data.password) }
     });
-    if (!user.emailVerifiedAt) void recordStat("user.verified");
     await revokeAllSessions(user.id);
     await sendPasswordChangedEmail(user, request.log);
 
@@ -385,6 +396,8 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.redirect(`${env.APP_URL}/story`);
   });
 
+  // The registration form on /register/complete; besides Google it also finishes the registration after a password
+  // reset of a never-verified account (signup token with provider EMAIL).
   app.post("/auth/google/signup-info", { config: strictRateLimit }, async (request, reply) => {
     const parsed = tokenRequestSchema.safeParse(request.body);
     if (!parsed.success) return invalidBody(reply, parsed.error.issues);
@@ -393,7 +406,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (lookup.status === "expired") return reply.code(410).send({ error: "TOKEN_EXPIRED" });
     if (lookup.status !== "valid") return reply.code(400).send({ error: "INVALID_TOKEN" });
 
-    const payload = oauthSignupPayloadSchema.parse(lookup.token.payload);
+    const payload = signupPayloadSchema.parse(lookup.token.payload);
     return reply.send({ email: payload.email, provider: payload.provider });
   });
 
@@ -406,7 +419,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (lookup.status === "expired") return reply.code(410).send({ error: "TOKEN_EXPIRED" });
     if (lookup.status !== "valid") return reply.code(400).send({ error: "INVALID_TOKEN" });
 
-    const payload = oauthSignupPayloadSchema.parse(lookup.token.payload);
+    const payload = signupPayloadSchema.parse(lookup.token.payload);
     const decision = evaluateRegistration({ ...body, email: payload.email });
     if (!decision.ok) return reply.code(422).send({ error: decision.error });
     // Check before the one-time token is spent, so the user can pick another name.
@@ -414,13 +427,17 @@ export async function authRoutes(app: FastifyInstance) {
 
     if (!(await consumeAuthToken(lookup.token.id))) return reply.code(400).send({ error: "INVALID_TOKEN" });
 
+    // Google or the reset link proved the mailbox, so an unverified account opened with this address in the meantime
+    // does not block the registration.
+    await closeUnverifiedAccount(payload.email);
+
     const meta = getRequestMeta(request);
     let account: Awaited<ReturnType<typeof createAccount>>;
     try {
       account = await createAccount({
         email: payload.email,
         username: body.username,
-        passwordHash: null,
+        passwordHash: payload.provider === "EMAIL" ? payload.passwordHash : null,
         emailVerified: true,
         birthMonth: body.birthMonth,
         birthYear: body.birthYear,
@@ -428,7 +445,7 @@ export async function authRoutes(app: FastifyInstance) {
         locale: body.locale,
         marketing: decision.marketing,
         guardianEmail: decision.guardianEmail,
-        oauth: { provider: "GOOGLE", providerAccountId: payload.providerAccountId },
+        oauth: payload.provider === "GOOGLE" ? { provider: "GOOGLE", providerAccountId: payload.providerAccountId } : undefined,
         meta
       });
     } catch (error) {

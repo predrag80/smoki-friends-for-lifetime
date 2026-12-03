@@ -57,7 +57,8 @@ enum AuthTokenPurpose {
   EMAIL_VERIFICATION
   /// One-time hop that turns a completed OAuth login into a session cookie on the API domain.
   LOGIN_TICKET
-  /// New OAuth user who still has to complete the registration form.
+  /// New user who still has to complete the registration form: Google sign-in, or a password reset of an account
+  /// that was never verified (payload provider EMAIL).
   OAUTH_SIGNUP
   PASSWORD_RESET
   /// One-click unsubscribe from reminder emails (revokes the marketing consent).

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { evaluateRegistration, googleSignInFor } from "./registration.js";
+import { evaluateRegistration, googleSignInFor, signupPayloadSchema, unverifiedCutoff } from "./registration.js";
 
 const now = new Date("2026-10-08T10:00:00Z");
 const base = { email: "dete@example.com", username: "dete_13", market: "SRB" as const, marketingOptIn: true };
@@ -69,4 +69,18 @@ test("Google sign-in links only accounts that verified the address, and replaces
   assert.equal(googleSignInFor({ emailVerifiedAt: now }), "LINK");
   // Possibly registered by someone without the mailbox: their session must not stay on the account.
   assert.equal(googleSignInFor({ emailVerifiedAt: null }), "REPLACE");
+});
+
+test("unverified accounts are closed after the configured number of days, never with 0", () => {
+  assert.equal(unverifiedCutoff(now, 7)?.toISOString(), "2026-10-01T10:00:00.000Z");
+  assert.equal(unverifiedCutoff(now, 0), null);
+});
+
+test("a signup token carries a Google account or the new password of a mailbox owner, nothing else", () => {
+  const google = { provider: "GOOGLE", providerAccountId: "123", email: "a@example.com" };
+  const email = { provider: "EMAIL", passwordHash: "scrypt$x", email: "a@example.com" };
+  assert.deepEqual(signupPayloadSchema.parse(google), google);
+  assert.deepEqual(signupPayloadSchema.parse(email), email);
+  assert.equal(signupPayloadSchema.safeParse({ provider: "EMAIL", email: "a@example.com" }).success, false);
+  assert.equal(signupPayloadSchema.safeParse({ provider: "FACEBOOK", email: "a@example.com" }).success, false);
 });

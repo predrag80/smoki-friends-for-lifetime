@@ -11,7 +11,7 @@ import {
 } from "./emails.js";
 
 test("untranslated locales fall back to Serbian", () => {
-  const message = verifyEmailMessage("de", "a@example.com", "http://app/verify?token=x");
+  const message = verifyEmailMessage("de", "a@example.com", "http://app/verify?token=x", 7);
   assert.equal(message.subject, "Potvrdi svoju email adresu");
   assert.ok(message.text.includes("http://app/verify?token=x"));
 });
@@ -33,7 +33,7 @@ test("password reset email states how long the link is valid", () => {
 });
 
 test("every email carries the Smoki logo, the title and a plain-link fallback", () => {
-  const message = verifyEmailMessage("sr", "a@example.com", "http://app/verify?token=x");
+  const message = verifyEmailMessage("sr", "a@example.com", "http://app/verify?token=x", 7);
   assert.ok(/<img src="[^"]*\/email\/smoki-logo\.png"/.test(message.html));
   assert.ok(message.html.includes("Friend for a Lifetime"));
   assert.ok(message.html.includes("Ako dugme ne radi"));
@@ -63,4 +63,9 @@ test("without a logo URL the header falls back to the text wordmark", () => {
     appUrl: "https://app.example"
   });
   assert.ok(html.includes(">Smoki</span>"));
+});
+
+test("the verification email says when an unverified account is deleted, only while that is on", () => {
+  assert.ok(verifyEmailMessage("sr", "a@example.com", "http://app/v", 7).text.includes("u roku od 7 dana biće obrisan"));
+  assert.ok(!verifyEmailMessage("sr", "a@example.com", "http://app/v", 0).text.includes("obrisan"));
 });

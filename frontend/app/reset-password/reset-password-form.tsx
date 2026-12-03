@@ -1,8 +1,9 @@
 "use client";
 
-import type { MeResponse, ResetPasswordRequest } from "@sffl/shared";
+import type { ResetPasswordRequest, ResetPasswordResponse } from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { useMessages } from "../components/messages-provider";
@@ -17,6 +18,7 @@ type Errors = Partial<Record<"password" | "passwordConfirm", string>>;
 export function ResetPasswordForm({ token }: { token: string }) {
   const { messages } = useMessages();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -24,8 +26,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   const reset = useMutation({
     mutationFn: (body: ResetPasswordRequest) =>
-      apiFetch<MeResponse>("/auth/password/reset", { method: "POST", body }),
-    onSuccess: (me) => queryClient.setQueryData(["me"], me),
+      apiFetch<ResetPasswordResponse>("/auth/password/reset", { method: "POST", body }),
+    onSuccess: (result) => {
+      // A never-verified account was closed: the owner of the address finishes a fresh registration.
+      if ("completeSignupToken" in result) {
+        router.push(`/register/complete?t=${encodeURIComponent(result.completeSignupToken)}`);
+        return;
+      }
+      queryClient.setQueryData(["me"], result);
+    },
     onError: (failure) => {
       const code = errorCode(failure);
       if (code === "WEAK_PASSWORD") setErrors({ password: code });
@@ -42,6 +51,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
         </Link>
       </div>
     );
+  }
+
+  if (reset.isSuccess && "completeSignupToken" in reset.data) {
+    return <p className={ui.hint}>{messages.complete.loading}</p>;
   }
 
   if (reset.isSuccess) {

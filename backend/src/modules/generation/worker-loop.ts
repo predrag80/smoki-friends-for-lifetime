@@ -5,6 +5,7 @@ import { withCostMeter } from "../../lib/cost-meter.js";
 import { prisma } from "../../lib/prisma.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
 import { recordStat } from "../../lib/stats.js";
+import { closeExpiredUnverifiedAccounts, deleteOldAuthTokens } from "../auth/accounts.js";
 import { sendReminders } from "../reminders/data.js";
 import { claimNextJob, processJob, purgeDeletedAccounts, requeueStaleJobs } from "./jobs.js";
 import { getAiProvider } from "./providers/index.js";
@@ -58,8 +59,13 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
       .catch((error: unknown) => logger.error({ err: error }, "Stale job check failed"));
   }, 60 * 1000);
 
+  // Accounts never verified are closed first (UNVERIFIED_ACCOUNT_DAYS), so the same run purges them.
   const purge = () =>
-    purgeDeletedAccounts(logger).catch((error: unknown) => logger.error({ err: error }, "Account purge failed"));
+    closeExpiredUnverifiedAccounts()
+      .then((count) => count && logger.info({ count }, "Unverified accounts closed"))
+      .then(() => deleteOldAuthTokens())
+      .then(() => purgeDeletedAccounts(logger))
+      .catch((error: unknown) => logger.error({ err: error }, "Account purge failed"));
   void purge();
   const purgeTimer = setInterval(purge, env.ACCOUNT_PURGE_INTERVAL_MINUTES * 60 * 1000);
 

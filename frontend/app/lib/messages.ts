@@ -226,6 +226,9 @@ const sr = {
   complete: {
     title: "Završi registraciju",
     subtitle: "Prijavljuješ se kao {email}. Treba nam još samo nekoliko podataka.",
+    subtitleEmail:
+      "Adresa {email} je sada potvrđena. Registracija sa njom nije bila završena, pa podatke unesi ponovo. " +
+      "Nova lozinka važi čim završiš.",
     submit: "Završi registraciju",
     submitting: "Čuvamo…",
     loading: "Učitavamo…",

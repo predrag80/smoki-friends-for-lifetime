@@ -77,7 +77,11 @@ export function CompleteSignupForm({ token }: { token: string }) {
 
   return (
     <form className={ui.form} onSubmit={onSubmit} noValidate>
-      <p className={ui.hint}>{format(messages.complete.subtitle, { email: info.data.email })}</p>
+      <p className={ui.hint}>
+        {format(info.data.provider === "EMAIL" ? messages.complete.subtitleEmail : messages.complete.subtitle, {
+          email: info.data.email
+        })}
+      </p>
       <ProfileFields value={profile} onChange={setProfile} errors={profileErrors} />
       {error ? (
         <p className={ui.error} role="alert">
