@@ -13,7 +13,13 @@ $COMPOSE up -d postgres valkey storage-perms storage storage-init mailpit
 $COMPOSE run --rm -T migrate </dev/null
 # Always recreate the app containers so they run the images built above.
 $COMPOSE up -d --remove-orphans --force-recreate backend worker frontend
-$COMPOSE up -d caddy
+# The Caddyfile is mounted as a single file and rsync replaces it, so a running Caddy keeps the old one: recreate it
+# when the file changed (certificates stay in the caddy_data volume).
+if $COMPOSE exec -T caddy cat /etc/caddy/Caddyfile </dev/null 2>/dev/null | cmp -s - deploy/Caddyfile; then
+  $COMPOSE up -d caddy
+else
+  $COMPOSE up -d --force-recreate caddy
+fi
 $COMPOSE ps
 
 # Every page in frontend/app must be in the running frontend build (guards against a stale image).

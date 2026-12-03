@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // No "x-powered-by: Next.js" header.
+  poweredByHeader: false,
   output: "standalone",
   // Monorepo: trace dependencies from the repository root so the standalone build includes them.
   outputFileTracingRoot: path.resolve(process.cwd(), ".."),

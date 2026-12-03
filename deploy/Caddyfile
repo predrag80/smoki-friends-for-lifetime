@@ -1,11 +1,27 @@
 # HTTPS certificates are issued and renewed automatically (Let's Encrypt / ZeroSSL).
 
+# Security headers for the app and the API: HTTPS only, no framing by other sites (clickjacking), no MIME sniffing,
+# only the origin in the Referer of links to other sites. The camera stays allowed (photo upload uses it).
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), payment=(), usb=()"
+		-X-Powered-By
+	}
+}
+
 {$APP_DOMAIN} {
+	import security_headers
 	encode zstd gzip
 	reverse_proxy frontend:3100
 }
 
 {$API_DOMAIN} {
+	import security_headers
 	encode zstd gzip
 	request_body {
 		max_size 20MB
@@ -13,6 +29,7 @@
 	reverse_proxy backend:4100
 }
 
+# Mailpit shows each email in a frame of its own page, so it keeps its own headers.
 {$MAIL_DOMAIN} {
 	reverse_proxy mailpit:8025
 }
