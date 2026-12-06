@@ -109,7 +109,7 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
 
   const friend = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { username: true, email: true } });
   await sendMail(
-    inviteAcceptedMessage(moment.owner.locale, moment.owner.email, `${getEnv().APP_URL}/story`, displayName(friend)),
+    inviteAcceptedMessage(moment.owner.locale, moment.owner.email, `${getEnv().APP_URL}/people`, displayName(friend)),
     log
   );
   void recordStat("invite.accepted");

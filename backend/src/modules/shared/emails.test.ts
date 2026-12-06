@@ -19,13 +19,13 @@ test("the invite names the sender, the scene and how long the link is valid", ()
 });
 
 test("names are escaped in the HTML part", () => {
-  const message = inviteAcceptedMessage("sr", "owner@example.com", "http://app/story", "<b>x</b>");
+  const message = inviteAcceptedMessage("sr", "owner@example.com", "http://app/people", "<b>x</b>");
   assert.ok(message.html.includes("&lt;b&gt;x&lt;/b&gt;"));
   assert.ok(!message.html.includes("<b>x</b>"));
 });
 
 test("photo ready falls back to Serbian", () => {
-  const message = sharedPhotoReadyMessage("de", "a@example.com", "http://app/story", "Utakmica");
+  const message = sharedPhotoReadyMessage("de", "a@example.com", "http://app/people", "Utakmica");
   assert.equal(message.subject, "Zajednička fotografija je gotova");
   assert.ok(message.text.includes("„Utakmica”"));
 });

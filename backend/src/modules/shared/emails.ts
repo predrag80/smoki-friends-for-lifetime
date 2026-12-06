@@ -21,7 +21,7 @@ const acceptedCopy: LocalizedCopy = {
     subject: "{friend} je prihvatio tvoj poziv",
     heading: "Prijatelj je u igri",
     body: "{friend} je prihvatio poziv za tvoj Zajednički trenutak. Pravimo novu fotografiju sa svima koji su prihvatili poziv.",
-    cta: "Otvori moju priču",
+    cta: "Otvori Zajednički trenutak",
     footer: "Javićemo ti kad fotografija bude gotova."
   }
 };
@@ -30,7 +30,7 @@ const photoReadyCopy: LocalizedCopy = {
   sr: {
     subject: "Zajednička fotografija je gotova",
     heading: "Vaš Zajednički trenutak je spreman",
-    body: "Fotografija „{scene}” sa prijateljima je gotova. Pogledaj je u svojoj Smoki priči.",
+    body: "Fotografija „{scene}” sa prijateljima je gotova. Pogledaj je u delu „Moji ljudi”.",
     cta: "Pogledaj fotografiju",
     footer: "Fotografiju vide samo osobe koje su na njoj."
   }

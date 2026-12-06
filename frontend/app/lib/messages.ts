@@ -530,7 +530,7 @@ const sr = {
     decline: "Odbij",
     accepted: "Poziv je prihvaćen. Pravimo zajedničku fotografiju, javićemo ti emailom kad bude gotova.",
     declined: "Poziv je odbijen.",
-    toStory: "Idi na moju priču",
+    toPeople: "Otvori „Moji ljudi”",
     closed: "Ovaj poziv više nije aktivan."
   },
   months: [

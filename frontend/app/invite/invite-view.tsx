@@ -38,16 +38,17 @@ export function InviteView({ token }: { token: string }) {
   }
   if (!preview.data || me.isPending) return <p className={ui.hint}>{t.loading}</p>;
 
-  const storyLink = (
-    <Link className={ui.primary} href="/story">
-      {t.toStory}
+  // Shared photos and group films are on "Moji ljudi".
+  const peopleLink = (
+    <Link className={ui.primary} href="/people">
+      {t.toPeople}
     </Link>
   );
   if (respond.data === "accept") {
     return (
       <div className={ui.stack}>
         <p className={ui.notice}>{t.accepted}</p>
-        {storyLink}
+        {peopleLink}
       </div>
     );
   }
@@ -59,7 +60,7 @@ export function InviteView({ token }: { token: string }) {
     return (
       <div className={ui.stack}>
         <p className={ui.notice}>{t.closed}</p>
-        {signedOut ? null : storyLink}
+        {signedOut ? null : peopleLink}
       </div>
     );
   }

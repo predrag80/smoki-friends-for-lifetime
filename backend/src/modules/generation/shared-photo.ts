@@ -239,7 +239,8 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
     // Tell everyone on the photo, unless a newer photo with more friends is already queued.
     const newer = await prisma.generationJob.count({ where: { sharedMomentId: moment.id, status: "QUEUED" } });
     if (newer === 0) {
-      const link = `${getEnv().APP_URL}/story`;
+      // Shared photos and group films live on "Moji ljudi", for the owner and for the friends on them.
+      const link = `${getEnv().APP_URL}/people`;
       for (const person of [moment.owner, ...friends].filter((user) => people.some((p) => p.id === user.id))) {
         await sendMail(sharedPhotoReadyMessage(person.locale, person.email, link, sceneTitle(moment.scene, person.locale)), logger);
       }

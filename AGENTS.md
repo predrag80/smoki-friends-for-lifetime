@@ -200,7 +200,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   when the adult's email is the minor's confirmed guardian email; the scene must fit every age. Email invites check
   the age rule only on acceptance (never reveal whether an address has an account). The photo belongs to the owner
   and is visible to everyone on it; when someone leaves or deletes the account it is deleted and made again
-  without them. Emails: invite, accepted, photo ready. Inclusion in the final film is still open.
+  without them. Emails: invite, accepted, photo ready; the last two, and the invite page after accepting, lead to
+  `/people`, where shared photos and group films are shown. Inclusion in the final film is still open.
   The group prompt asks for real interaction (not separate portraits), one gag and states the shared age. The AI
   group photo stays and gets a group film (phase 5, see Films).
 - Films (phase 5, agreed 2026-12-01; `modules/films`, model `Film` + `FilmFrame`, job type `FILM`): montages of the
