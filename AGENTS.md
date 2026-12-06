@@ -78,10 +78,13 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Registration is validated twice with the same shared rules: inline per-field errors in the forms
   (`frontend/app/lib/profile.ts`, `frontend/app/lib/validation.ts`) and zod + `evaluateRegistration`
   on the API. Emails are trimmed and lowercased before validation.
-- Password reset: `/auth/password/forgot` always answers 202 (no account enumeration) and emails a
-  60-minute single-use link; `/auth/password/reset` sets the new password, ends all other sessions, emails a
-  "password changed" notice and signs the user in. For an account that was never verified it does not keep the account
-  (see the security rules): it answers `completeSignupToken` and the owner finishes a fresh registration.
+- Password reset: `/auth/password/forgot` says whether the address has an account (decided 2026-12-06; registration
+  already reveals it): 404 `EMAIL_NOT_FOUND` (the form offers registration), 429 `RESET_EMAIL_LIMIT` after 3 links per
+  address / hour, 503 `EMAIL_NOT_SENT` when sending failed, otherwise 202 and a 60-minute single-use link; at most
+  10 lookups per IP / hour. Sign-in still never says whether an address exists. `/auth/password/reset` sets the new
+  password, ends all other sessions, emails a "password changed" notice and signs the user in. For an account that was
+  never verified it does not keep the account (see the security rules): it answers `completeSignupToken` and the owner
+  finishes a fresh registration.
 - Legal texts and their versions will be added later by the client; `LEGAL_*_VERSION` env values are
   placeholders until then.
 - Single-use tokens (email verification, login ticket, OAuth sign-up, password reset) live in `AuthToken`, hashed.
@@ -100,9 +103,9 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     verification email says so. They cannot have photos (uploads need a verified email).
   - Limits per address/account on top of the per-IP route limits (`lib/throttle.ts`, Valkey, addresses hashed,
     fail open without Valkey): 10 failed sign-ins per email / 15 min (then 429 also with the right password),
-    5 "email taken" registration answers per IP / hour, 3 reset emails per address / hour (still 202), 5 verification
-    and 5 guardian/parent emails per address / 24 h, `INVITES_PER_DAY` invites per owner / 24 h. A sign-in with an
-    unknown email runs a decoy scrypt check (same response time).
+    5 "email taken" registration answers per IP / hour, 10 "forgot password" lookups per IP / hour, 3 reset emails per
+    address / hour, 5 verification and 5 guardian/parent emails per address / 24 h, `INVITES_PER_DAY` invites per
+    owner / 24 h. A sign-in with an unknown email runs a decoy scrypt check (same response time).
   - Daily limits that start paid AI jobs or films (stories, "Napravi ponovo", shared photo, master film) are checked
     again inside a transaction under a Postgres advisory lock (`lib/locks.ts`), so parallel requests cannot exceed
     them; these routes also have their own per-IP limit.

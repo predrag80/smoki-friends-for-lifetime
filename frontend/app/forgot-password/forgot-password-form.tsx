@@ -9,7 +9,7 @@ import { useMessages } from "../components/messages-provider";
 import { TextField } from "../components/text-field";
 import ui from "../components/ui.module.css";
 import { apiFetch, errorCode } from "../lib/api";
-import { errorMessage } from "../lib/messages";
+import { errorMessage, format } from "../lib/messages";
 import { validateEmailField } from "../lib/validation";
 
 export function ForgotPasswordForm() {
@@ -20,7 +20,12 @@ export function ForgotPasswordForm() {
 
   const forgot = useMutation({
     mutationFn: (body: ForgotPasswordRequest) => apiFetch("/auth/password/forgot", { method: "POST", body }),
-    onError: (failure) => setError(errorCode(failure))
+    onError: (failure) => {
+      const code = errorCode(failure);
+      // No account with this address: shown at the field, with the way to register below.
+      if (code === "EMAIL_NOT_FOUND") setEmailError(code);
+      else setError(code);
+    }
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +39,7 @@ export function ForgotPasswordForm() {
   if (forgot.isSuccess) {
     return (
       <div className={ui.stack}>
-        <p className={ui.notice}>{messages.forgot.sent}</p>
+        <p className={ui.notice}>{format(messages.forgot.sent, { email: email.trim().toLowerCase() })}</p>
         <p className={ui.footnote}>
           <Link href="/login">{messages.forgot.back}</Link>
         </p>
@@ -54,6 +59,11 @@ export function ForgotPasswordForm() {
           onChange={setEmail}
           error={emailError}
         />
+        {emailError === "EMAIL_NOT_FOUND" ? (
+          <Link className={ui.secondary} href="/register">
+            {messages.forgot.register}
+          </Link>
+        ) : null}
         {error ? (
           <p className={ui.error} role="alert">
             {errorMessage(messages, error)}

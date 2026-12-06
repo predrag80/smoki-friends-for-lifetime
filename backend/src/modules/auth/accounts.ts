@@ -223,11 +223,11 @@ export async function sendVerificationEmail(
   await sendMail(verifyEmailMessage(user.locale, user.email, link, env.UNVERIFIED_ACCOUNT_DAYS), logger);
 }
 
-/** Invalidates earlier reset links and emails a new one. */
+/** Invalidates earlier reset links and emails a new one; false when the email could not be sent. */
 export async function sendPasswordResetEmail(
   user: { id: string; email: string; locale: AppLocale },
   logger: Logger
-): Promise<void> {
+): Promise<boolean> {
   const env = getEnv();
   await prisma.authToken.updateMany({
     where: { userId: user.id, purpose: "PASSWORD_RESET", usedAt: null },
@@ -238,7 +238,7 @@ export async function sendPasswordResetEmail(
     ttlMs: env.PASSWORD_RESET_TTL_MINUTES * 60 * 1000
   });
   const link = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
-  await sendMail(passwordResetMessage(user.locale, user.email, link, env.PASSWORD_RESET_TTL_MINUTES), logger);
+  return sendMail(passwordResetMessage(user.locale, user.email, link, env.PASSWORD_RESET_TTL_MINUTES), logger);
 }
 
 export async function sendPasswordChangedEmail(

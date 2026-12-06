@@ -248,7 +248,8 @@ const sr = {
     subtitle: "Unesi email adresu naloga i poslaćemo ti link za novu lozinku.",
     submit: "Pošalji link",
     submitting: "Šaljemo…",
-    sent: "Ako nalog sa ovom adresom postoji, poslali smo link za novu lozinku. Link važi 60 minuta.",
+    sent: "Poslali smo link za novu lozinku na {email}. Link važi 60 minuta. Ako ga ne vidiš, proveri i spam.",
+    register: "Napravi nalog",
     back: "Nazad na prijavu"
   },
   reset: {
@@ -566,6 +567,9 @@ const sr = {
     USERNAME_INVALID: "Korisničko ime može da ima 3–20 znakova: mala slova a–z, brojeve, tačku i donju crtu, bez razmaka.",
     USERNAME_TAKEN: "To korisničko ime je zauzeto. Izaberi drugo.",
     INVALID_CREDENTIALS: "Email ili lozinka nisu ispravni.",
+    EMAIL_NOT_FOUND: "Ne postoji nalog sa ovom email adresom. Proveri adresu ili napravi nalog.",
+    RESET_EMAIL_LIMIT: "Već smo ti poslali link za novu lozinku. Proveri inbox i spam ili pokušaj ponovo za sat vremena.",
+    EMAIL_NOT_SENT: "Slanje emaila trenutno ne radi. Pokušaj ponovo za nekoliko minuta.",
     UNAUTHENTICATED: "Prijavi se da nastaviš.",
     INVALID_TOKEN: "Link nije ispravan ili je već iskorišćen.",
     TOKEN_EXPIRED: "Link je istekao. Zatraži novi iz svog naloga.",

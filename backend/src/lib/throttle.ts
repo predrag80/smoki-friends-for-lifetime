@@ -27,6 +27,8 @@ export const limits = {
   loginFailures: (email: string): Limit => ({ key: `login-fail:${hashToken(email)}`, max: 10, windowSeconds: HOUR / 4 }),
   /** "Email already registered" answers per IP: stops checking a list of addresses through the registration. */
   registrationTaken: (ip: string): Limit => ({ key: `register-taken:${hashToken(ip)}`, max: 5, windowSeconds: HOUR }),
+  /** "Forgot password" lookups per IP: the form says whether an address has an account, so a list cannot be checked. */
+  resetLookups: (ip: string): Limit => ({ key: `reset-lookup:${hashToken(ip)}`, max: 10, windowSeconds: HOUR }),
   /** Password reset emails per address. */
   passwordResetEmails: (email: string): Limit => ({ key: `mail-reset:${hashToken(email)}`, max: 3, windowSeconds: HOUR }),
   /** Verification emails per address (registration and "send again"). */

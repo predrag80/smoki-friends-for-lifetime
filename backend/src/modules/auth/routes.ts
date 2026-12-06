@@ -167,7 +167,10 @@ export async function authRoutes(app: FastifyInstance) {
   // Password reset
   // ---------------------------------------------------------------------------
 
-  /** Always answers 202 so the response never reveals whether an account exists. */
+  /**
+   * Says whether the address has an account (registration already does), so the person knows at once whether to
+   * look in the inbox or register; lookups are limited per IP so a list of addresses cannot be checked.
+   */
   app.post(
     "/auth/password/forgot",
     { config: { rateLimit: { max: 5, timeWindow: "10 minutes" } } },
@@ -175,18 +178,16 @@ export async function authRoutes(app: FastifyInstance) {
       const parsed = forgotPasswordRequestSchema.safeParse(request.body);
       if (!parsed.success) return invalidBody(reply, parsed.error.issues);
 
-      // Counted for every address (same work whether or not it has an account); over the limit nothing is sent.
-      const allowed = await takeLimit(limits.passwordResetEmails(parsed.data.email));
+      if (!(await takeLimit(limits.resetLookups(request.ip)))) return reply.code(429).send({ error: "RATE_LIMITED" });
       const user = await prisma.user.findFirst({
         where: { email: parsed.data.email, deletedAt: null },
         select: { id: true, email: true, locale: true }
       });
-      if (user && allowed) {
-        // Not awaited, so the response time does not reveal whether the account exists.
-        void sendPasswordResetEmail(user, request.log).catch((error: unknown) =>
-          request.log.error({ err: error }, "Password reset email failed")
-        );
+      if (!user) return reply.code(404).send({ error: "EMAIL_NOT_FOUND" });
+      if (!(await takeLimit(limits.passwordResetEmails(user.email)))) {
+        return reply.code(429).send({ error: "RESET_EMAIL_LIMIT" });
       }
+      if (!(await sendPasswordResetEmail(user, request.log))) return reply.code(503).send({ error: "EMAIL_NOT_SENT" });
 
       return reply.code(202).send({ sent: true });
     }
