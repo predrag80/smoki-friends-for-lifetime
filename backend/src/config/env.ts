@@ -47,6 +47,13 @@ const envSchema = z.object({
   SMTP_SECURE: booleanFromEnv(false),
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
+  /**
+   * Dev servers: only these recipients get real email (comma-separated addresses, plus tags included, or "@domain");
+   * everyone else's email goes to SMTP_CATCH_HOST (Mailpit). Empty = every email through SMTP_HOST.
+   */
+  SMTP_ALLOWED_RECIPIENTS: optionalString,
+  SMTP_CATCH_HOST: optionalString,
+  SMTP_CATCH_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_FROM: z.string().default("Smoki Friend for a Lifetime <no-reply@smoki.local>"),
   /** Public URL of the Smoki logo for email headers; default APP_URL/email/smoki-logo.png. Read by auth/emails.ts. */
   EMAIL_LOGO_URL: optionalString,

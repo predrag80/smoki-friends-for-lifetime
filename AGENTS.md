@@ -297,6 +297,9 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 ## Deployment
 - Dev server: Hetzner, domains `smoki-dev.prowebsystems.rs` (app), `api.smoki-dev.prowebsystems.rs` (API),
   `mail.smoki-dev.prowebsystems.rs` (Mailpit); DNS A records at Unlimited (cPanel zone editor).
+- Email on the dev server (2026-12-06): with a real `SMTP_HOST`, only recipients on `SMTP_ALLOWED_RECIPIENTS`
+  (addresses with their plus tags, or `@domain`) get real email; everyone else's goes to Mailpit (`SMTP_CATCH_HOST`,
+  `lib/mail-routing.ts`), so the public dev server never mails strangers. An empty list sends everything (production).
 - Push to `main` → CI → `deploy.yml` (rsync + docker compose on the server). Details in `deploy/README.md`.
 - Server secrets live only in `/opt/sffl/.env.production`, generated on the server; GitHub holds only the
   deploy SSH key (`HETZNER_SSH_KEY`) and the server address (`HETZNER_HOST` variable).

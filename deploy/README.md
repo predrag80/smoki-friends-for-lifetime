@@ -89,6 +89,22 @@ grep MAILPIT_UI_AUTH /opt/sffl/.env.production   # Mailpit login (user:password)
 
 To add SMTP, Google or Gemini keys, edit `/opt/sffl/.env.production` on the server and redeploy.
 
+Real email on the dev server: add the SMTP account and the recipients that may get real email; everyone else's email
+stays in Mailpit, so the public dev server never mails strangers. Use port 587 (Hetzner blocks outgoing 25 and 465)
+and a `MAIL_FROM` on the domain the SMTP account is allowed to send for (SPF/DKIM), or the email lands in spam.
+```
+SMTP_HOST=<provider host>
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<user>
+SMTP_PASS=<password>
+MAIL_FROM="Smoki Friend for a Lifetime <no-reply@<sending domain>>"
+SMTP_ALLOWED_RECIPIENTS=tester@gmail.com,@prowebsystems.rs
+```
+Entries are addresses (plus tags such as `tester+qa1@gmail.com` included) or `@domain`. An empty list sends every
+email for real, which is meant for production only. Apply with
+`docker compose -f deploy/docker-compose.prod.yml --env-file /opt/sffl/.env.production up -d backend worker`.
+
 Admin statistics (`/admin`, Excel and PDF reports) open only for verified accounts listed in `ADMIN_EMAILS`
 (comma-separated) in `/opt/sffl/.env.production`; without it nobody can open them. After editing the file, recreate
 the backend: `docker compose -f deploy/docker-compose.prod.yml --env-file /opt/sffl/.env.production up -d backend`.
