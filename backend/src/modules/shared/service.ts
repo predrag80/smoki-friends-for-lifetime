@@ -28,6 +28,24 @@ export function isAddressedTo(invite: { inviteeUserId: string | null; email: str
   return viewer.emailVerifiedAt !== null && invite.email !== null && invite.email === viewer.email;
 }
 
+export type InviteLinkAnswer = "OK" | "INVITE_NOT_FOUND" | "INVITE_OTHER_ADDRESS" | "INVITE_NEEDS_READY";
+
+/**
+ * Who may answer an invite with its link (decided 2026-12-07): a username invite only that account; an email invite
+ * only the account with that address, once verified (a forwarded email or copied link must not bring someone else onto
+ * the photo); a link invite (Viber, WhatsApp, SMS…) anyone, the first who accepts. Closed invites are left to the
+ * acceptance, which says closed or expired.
+ */
+export function inviteLinkAnswer(
+  invite: { channel: "EMAIL" | "USERNAME" | "LINK"; status: string; email: string | null; inviteeUserId: string | null },
+  viewer: Viewer
+): InviteLinkAnswer {
+  if (invite.inviteeUserId) return invite.inviteeUserId === viewer.id ? "OK" : "INVITE_NOT_FOUND";
+  if (invite.status !== "PENDING" || invite.channel !== "EMAIL") return "OK";
+  if (invite.email === null || invite.email !== viewer.email.trim().toLowerCase()) return "INVITE_OTHER_ADDRESS";
+  return viewer.emailVerifiedAt ? "OK" : "INVITE_NEEDS_READY";
+}
+
 /** The same rule as a database filter. */
 export function addressedToFilter(viewer: Viewer) {
   return { OR: [{ inviteeUserId: viewer.id }, ...(viewer.emailVerifiedAt ? [{ email: viewer.email }] : [])] };
@@ -42,7 +60,7 @@ export type SharedRow = {
   photoAssetId: string | null;
   scene: { id: string; territory: Territory; translations: { locale: AppLocale; title: string }[] };
   owner: Person;
-  participants: { user: Person }[];
+  participants: { id: string; user: Person }[];
   invites: {
     id: string;
     channel: "EMAIL" | "USERNAME" | "LINK";
@@ -133,8 +151,9 @@ export function toSharedMomentDto(
     photoUrl: row.photoAssetId ? mediaUrl(options.apiUrl, row.photoAssetId) : null,
     error: sharedError(row, pending),
     participants: [
-      { name: displayName(row.owner), role: "OWNER" as const, isMe: isOwner },
-      ...row.participants.map(({ user }) => ({
+      { id: null, name: displayName(row.owner), role: "OWNER" as const, isMe: isOwner },
+      ...row.participants.map(({ id, user }) => ({
+        id: isOwner ? id : null,
         name: displayName(user),
         role: "FRIEND" as const,
         isMe: user.id === options.viewerId

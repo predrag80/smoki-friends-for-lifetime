@@ -81,6 +81,7 @@ export function InviteView({ token }: { token: string }) {
       <p>{format(t.text, { from, scene: sceneTitle, when: sharedWhen(messages, period, targetAge) })}</p>
       <p className={ui.hint}>{t.explain}</p>
       <p className={ui.hint}>{format(t.validUntil, { date: formatShortDateTime(expiresAt) })}</p>
+      {preview.data.sentTo ? <p className={ui.hint}>{format(t.sentTo, { email: preview.data.sentTo })}</p> : null}
 
       {signedOut ? (
         <>

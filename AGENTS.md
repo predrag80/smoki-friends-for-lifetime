@@ -213,7 +213,12 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `INVITE_TTL_HOURS`, default 48; token in the request body, page `/invite?token=`). The link invite (`LINK`, decided
   2026-12-07) is shared by the owner through the phone's share sheet, WhatsApp, Viber, SMS or a copied link; it is
   shown once, the first account that accepts it joins, and the age rules are checked then, as for an email invite;
-  the invite page has a branded link preview without names or faces. Someone without an account is led back to the
+  the invite page has a branded link preview without names or faces. An email invite is answered (accept or
+  decline) only from the account with the invited, verified address (`inviteLinkAnswer`, `INVITE_OTHER_ADDRESS`;
+  decided 2026-12-07, before anyone with the link could join), and the invite page says which address it was sent to
+  (masked); a username invite only by that account. The owner can remove a friend (`DELETE /shared/participants/:id`,
+  participant ids only in the owner's view); the photo is made again without them, as when a friend leaves. Someone
+  without an account is led back to the
   invite (decided 2026-12-07): the browser keeps the open invite (`lib/pending-invite.ts`, "Imaš poziv" notice in the
   app shell, also after Google sign-in), registration returns to it, the invite page lists the account steps still
   missing, and the verification link carries the invite (`&invite=`, only an open invite) for "Nazad na poziv". The

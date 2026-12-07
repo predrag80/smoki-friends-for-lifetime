@@ -529,6 +529,10 @@ const sr = {
     linkInviteCopied: "Link je kopiran.",
     linkInviteDone: "Gotovo",
     linkInviteLabel: "Poziv preko linka",
+    removeFriend: "Ukloni",
+    removeFriendConfirm: "Ukloniti {name} sa fotografije? Fotografija se pravi ponovo bez te osobe.",
+    removeFriendYes: "Da, ukloni",
+    removeFriendCancel: "Odustani",
     slotsLeft: "Još {count} mesta za prijatelje.",
     full: "Sva mesta za prijatelje su popunjena.",
     regenerate: "Napravi ponovo",
@@ -561,6 +565,7 @@ const sr = {
     explain:
       "Kada prihvatiš, tvoja profilna fotografija se koristi da te AI smesti na zajedničku sliku. Fotografiju vide samo osobe koje su na njoj, a ti možeš da je napustiš kad god želiš.",
     validUntil: "Poziv važi do {date}.",
+    sentTo: "Poziv je poslat na {email}. Prihvatiti ga može samo nalog sa tom adresom.",
     needAccount: "Da prihvatiš poziv, prijavi se ili napravi nalog. Posle registracije i potvrde emaila vraćamo te na ovaj poziv.",
     notReady: "Da prihvatiš poziv, završi još ove korake na svom nalogu:",
     notReadyHint: "Poziv te čeka. Kad završiš korake, aplikacija te vraća na njega.",
@@ -681,6 +686,8 @@ const sr = {
     INVITE_NOT_POSSIBLE:
       "Ovu osobu ne možeš da pozoveš na ovu fotografiju. Na istoj fotografiji mogu biti samo osobe kojima izabrani uzrast i scena odgovaraju.",
     INVITE_NEEDS_PHOTO: "Da prihvatiš poziv, prvo postavi svoju fotografiju u Mojoj priči.",
+    INVITE_OTHER_ADDRESS:
+      "Ovaj poziv je poslat na drugu email adresu. Prijavi se nalogom sa adresom na koju je poziv stigao.",
     INVITE_NEEDS_READY: "Da prihvatiš poziv, prvo završi korake na svom nalogu: potvrda email adrese i saglasnosti.",
     inviteTargetInvalid: "Unesi email adresu ili korisničko ime.",
     invalidEmail: "Unesi ispravnu email adresu.",

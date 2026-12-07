@@ -6,6 +6,7 @@ import {
   INVITES_PER_DAY,
   inviteFriendRequestSchema,
   isSharedMomentUnlocked,
+  maskEmail,
   MAX_SHARED_FRIENDS,
   SHARED_GENERATIONS_PER_DAY,
   tokenRequestSchema,
@@ -38,7 +39,16 @@ import {
   loadSharingPerson
 } from "./data.js";
 import { inviteAcceptedMessage, sharedInviteMessage } from "./emails.js";
-import { checkSharedChoice, displayName, fitsGroup, isAddressedTo, isOpenInvite, sceneTitle, slotsLeft } from "./service.js";
+import {
+  checkSharedChoice,
+  displayName,
+  fitsGroup,
+  inviteLinkAnswer,
+  isAddressedTo,
+  isOpenInvite,
+  sceneTitle,
+  slotsLeft
+} from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
   reply.log.info({ status, code: error }, "Shared moment request rejected");
@@ -143,7 +153,9 @@ async function publicInviteRoutes(app: FastifyInstance) {
       period: invite.sharedMoment.period,
       targetAge: invite.sharedMoment.targetAge,
       status: expired ? "EXPIRED" : invite.status,
-      expiresAt: invite.expiresAt.toISOString()
+      expiresAt: invite.expiresAt.toISOString(),
+      channel: invite.channel,
+      sentTo: invite.channel === "EMAIL" && invite.email ? maskEmail(invite.email) : null
     };
     return reply.send(preview);
   });
@@ -351,7 +363,16 @@ async function memberRoutes(app: FastifyInstance) {
       where: { tokenHash: hashToken(parsed.data.token) },
       include: inviteInclude
     });
-    if (!invite || (invite.inviteeUserId && invite.inviteeUserId !== userId)) return fail(reply, 404, "INVITE_NOT_FOUND");
+    if (!invite) return fail(reply, 404, "INVITE_NOT_FOUND");
+    if (action === "accept" && invite.sharedMoment.ownerId === userId) return fail(reply, 422, "INVITE_SELF");
+    const viewer = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, email: true, emailVerifiedAt: true }
+    });
+    // An email invite belongs to that address: a forwarded email or copied link must not bring someone else in.
+    const answer = inviteLinkAnswer(invite, viewer);
+    if (answer === "INVITE_NOT_FOUND") return fail(reply, 404, answer);
+    if (answer !== "OK") return fail(reply, 403, answer);
 
     if (action === "decline") {
       await closeInvite(invite.id, "DECLINED");
@@ -360,6 +381,26 @@ async function memberRoutes(app: FastifyInstance) {
     const result = await acceptInvite(invite, userId, request.log);
     if ("error" in result) return fail(reply, result.status, result.error);
     return reply.send({ sharedMomentId: result.sharedMomentId });
+  });
+
+  /**
+   * The owner removes a friend from the photo (decided 2026-12-07), e.g. when someone else accepted a link invite. The
+   * photo with their face is removed and made again without them, as when a friend leaves.
+   */
+  app.delete<{ Params: { id: string } }>("/shared/participants/:id", async (request, reply) => {
+    const participant = await prisma.sharedParticipant.findFirst({
+      where: { id: request.params.id, sharedMoment: { ownerId: getUserId(request) } },
+      select: { id: true, userId: true, sharedMomentId: true }
+    });
+    if (!participant) return fail(reply, 404, "SHARED_NOT_FOUND");
+
+    const keys = await prisma.$transaction(async (tx) => {
+      await tx.sharedParticipant.delete({ where: { id: participant.id } });
+      return afterMemberLeft(tx, participant.sharedMomentId, participant.userId);
+    });
+    await deleteObjects(keys).catch(() => undefined);
+    request.log.info("Friend removed from a shared photo by the owner");
+    return reply.code(204).send();
   });
 
   /** A friend leaves someone's shared photo; the photo with their face is removed and made again without them. */

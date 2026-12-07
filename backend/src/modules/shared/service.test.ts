@@ -6,6 +6,7 @@ import {
   displayName,
   addressedToFilter,
   fitsGroup,
+  inviteLinkAnswer,
   isAddressedTo,
   isOpenInvite,
   slotsLeft,
@@ -26,7 +27,7 @@ const row: SharedRow = {
   photoAssetId: "a1",
   scene: { id: "movie-night", territory: "RELAXING", translations: [{ locale: "sr", title: "Filmsko veče" }] },
   owner: { id: "u1", username: "marko", email: "marko@example.com" },
-  participants: [{ user: { id: "u2", username: null, email: "ana@example.com" } }],
+  participants: [{ id: "p2", user: { id: "u2", username: null, email: "ana@example.com" } }],
   invites: [
     { id: "i1", channel: "USERNAME", email: null, status: "PENDING", expiresAt: later, problem: null, invitee: { username: "jovan" } },
     { id: "i2", channel: "EMAIL", email: "petar@example.com", status: "PENDING", expiresAt: earlier, problem: "INVITE_PERIOD_AGE", invitee: null },
@@ -57,10 +58,10 @@ test("the owner sees invites, slots and generations left", () => {
   assert.equal(dto.isOwner, true);
   assert.equal(dto.photoUrl, "http://api/media/a1");
   assert.deepEqual(
-    dto.participants.map((p) => [p.name, p.role, p.isMe]),
+    dto.participants.map((p) => [p.id, p.name, p.role, p.isMe]),
     [
-      ["@marko", "OWNER", true],
-      ["a***@example.com", "FRIEND", false]
+      [null, "@marko", "OWNER", true],
+      ["p2", "a***@example.com", "FRIEND", false]
     ]
   );
   assert.deepEqual(
@@ -88,6 +89,7 @@ test("a friend sees the photo and people but no invites", () => {
   const dto = toSharedMomentDto(row, { viewerId: "u2", apiUrl: "http://api", locale: "sr", now });
   assert.equal(dto.isOwner, false);
   assert.equal(dto.participants[1]?.isMe, true);
+  assert.equal(dto.participants[1]?.id, null, "only the owner gets the ids to remove friends");
   assert.deepEqual(dto.invites, []);
   assert.equal(dto.slotsLeft, 0);
 });
@@ -155,4 +157,21 @@ test("invites by email reach an account only once its address is verified", () =
 
   assert.deepEqual(addressedToFilter(viewer), { OR: [{ inviteeUserId: "u2" }, { email: "ana@example.com" }] });
   assert.deepEqual(addressedToFilter(unverified), { OR: [{ inviteeUserId: "u2" }] });
+});
+
+test("an email invite link is answered only from the invited, verified address; a link invite by anyone", () => {
+  const verified = { id: "u5", email: "petar@example.com", emailVerifiedAt: now };
+  const other = { id: "u6", email: "neko@example.com", emailVerifiedAt: now };
+  const email = { channel: "EMAIL" as const, status: "PENDING", email: "petar@example.com", inviteeUserId: null };
+  assert.equal(inviteLinkAnswer(email, verified), "OK");
+  assert.equal(inviteLinkAnswer(email, { ...verified, email: "Petar@Example.com" }), "OK");
+  assert.equal(inviteLinkAnswer(email, other), "INVITE_OTHER_ADDRESS");
+  assert.equal(inviteLinkAnswer(email, { ...verified, emailVerifiedAt: null }), "INVITE_NEEDS_READY");
+  const link = { channel: "LINK" as const, status: "PENDING", email: null, inviteeUserId: null };
+  assert.equal(inviteLinkAnswer(link, other), "OK");
+  const username = { channel: "USERNAME" as const, status: "PENDING", email: null, inviteeUserId: "u5" };
+  assert.equal(inviteLinkAnswer(username, verified), "OK");
+  assert.equal(inviteLinkAnswer(username, other), "INVITE_NOT_FOUND");
+  // Closed or expired: the acceptance itself answers that.
+  assert.equal(inviteLinkAnswer({ ...email, status: "EXPIRED", email: null }, other), "OK");
 });

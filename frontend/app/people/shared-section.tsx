@@ -116,6 +116,10 @@ function SceneHeading({ moment }: { moment: SharedMomentDto }) {
 function People({ moment }: { moment: SharedMomentDto }) {
   const { messages } = useMessages();
   const sh = messages.shared;
+  // The owner may remove a friend (e.g. someone else accepted a link invite); asked once more on the page itself.
+  const [asking, setAsking] = useState<string | null>(null);
+  const remove = useStoryAction((id: string) => apiFetch(`/shared/participants/${id}`, { method: "DELETE" }));
+
   return (
     <div>
       <p className={styles.label}>{sh.people}</p>
@@ -125,12 +129,46 @@ function People({ moment }: { moment: SharedMomentDto }) {
             <span className={person.isMe ? `${styles.avatar} ${styles.avatarSelf}` : styles.avatar} aria-hidden="true">
               {initial(person.name)}
             </span>
-            {person.name}
-            {person.role === "OWNER" ? ` · ${sh.owner}` : ""}
-            {person.isMe ? ` (${sh.me})` : ""}
+            <span className={styles.personName}>
+              {person.name}
+              {person.role === "OWNER" ? ` · ${sh.owner}` : ""}
+              {person.isMe ? ` (${sh.me})` : ""}
+            </span>
+            {person.id && asking !== person.id ? (
+              <button className={styles.linkButton} type="button" onClick={() => setAsking(person.id)}>
+                {sh.removeFriend}
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
+      {asking ? (
+        <div className={styles.removeBox} role="alertdialog" aria-label={sh.removeFriend}>
+          <p>
+            {format(sh.removeFriendConfirm, {
+              name: moment.participants.find((person) => person.id === asking)?.name ?? ""
+            })}
+          </p>
+          <div className={screen.two}>
+            <button
+              className={screen.primary}
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(asking, { onSuccess: () => setAsking(null) })}
+            >
+              {sh.removeFriendYes}
+            </button>
+            <button className={screen.secondary} type="button" disabled={remove.isPending} onClick={() => setAsking(null)}>
+              {sh.removeFriendCancel}
+            </button>
+          </div>
+          {remove.error ? (
+            <p className={screen.error} role="alert">
+              {errorMessage(messages, remove.error)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

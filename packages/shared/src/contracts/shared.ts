@@ -62,13 +62,17 @@ export const sharedErrorCodes = [
   /** A username invite that the age rules do not allow (one answer, so it does not reveal a minor's age). */
   "INVITE_NOT_POSSIBLE",
   "INVITE_NEEDS_PHOTO",
-  "INVITE_NEEDS_READY"
+  "INVITE_NEEDS_READY",
+  /** An email invite answered from an account with another address (decided 2026-12-07). */
+  "INVITE_OTHER_ADDRESS"
 ] as const;
 export type SharedErrorCode = (typeof sharedErrorCodes)[number];
 
 const sceneSchema = z.object({ id: z.string(), title: z.string(), territory: z.enum(territories) });
 
 export const sharedParticipantSchema = z.object({
+  /** For the owner: the friend's place on the photo, to remove them (decided 2026-12-07); null otherwise. */
+  id: z.string().nullable(),
   /** Username, or null for accounts that have not chosen one. */
   name: z.string().nullable(),
   role: z.enum(["OWNER", "FRIEND"]),
@@ -134,6 +138,9 @@ export const invitePreviewSchema = z.object({
   period: z.enum(lifePeriods),
   targetAge: z.number().nullable(),
   status: z.enum(inviteStatuses),
-  expiresAt: z.string()
+  expiresAt: z.string(),
+  channel: z.enum(inviteChannels),
+  /** Masked address of an email invite ("m*****@gmail.com"), so the person knows which account to use. */
+  sentTo: z.string().nullable()
 });
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;

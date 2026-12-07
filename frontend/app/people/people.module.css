@@ -404,3 +404,24 @@
   text-align: center;
   text-decoration: none;
 }
+
+/* The owner removes a friend from the shared photo */
+
+.personName {
+  flex: 1;
+  min-width: 0;
+}
+
+.removeBox {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  background: #fffdf8;
+  border: 1px solid #ead8c6;
+  border-radius: 20px;
+}
+
+.removeBox p {
+  margin: 0;
+}
