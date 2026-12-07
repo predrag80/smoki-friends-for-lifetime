@@ -44,7 +44,7 @@ test("guardian email must differ from the user's email", () => {
 test("a 13-year-old with a guardian email is accepted without marketing", () => {
   assert.deepEqual(
     evaluateRegistration({ ...base, birthMonth: 1, birthYear: 2013, guardianEmail: "roditelj@example.com" }, now),
-    { ok: true, age: 13, guardianEmail: "roditelj@example.com", marketing: false }
+    { ok: true, age: 13, guardianEmail: "roditelj@example.com", marketing: false, photoConsent: false }
   );
 });
 
@@ -57,10 +57,18 @@ test("the same age can need a guardian in one market and not in another", () => 
   });
 });
 
+test("the photo consent at registration counts only when no guardian has to consent first", () => {
+  const thirteen = { ...base, birthMonth: 1, birthYear: 2013, guardianEmail: "roditelj@example.com", photoConsent: true };
+  const sixteen = { ...base, birthMonth: 1, birthYear: 2010, photoConsent: true };
+  assert.equal(evaluateRegistration(thirteen, now).ok && evaluateRegistration(thirteen, now).photoConsent, false);
+  const decision = evaluateRegistration(sixteen, now);
+  assert.equal(decision.ok && decision.photoConsent, true);
+});
+
 test("adults keep their marketing choice and never get a guardian", () => {
   assert.deepEqual(
     evaluateRegistration({ ...base, birthMonth: 5, birthYear: 1990, guardianEmail: "x@example.com" }, now),
-    { ok: true, age: 36, guardianEmail: null, marketing: true }
+    { ok: true, age: 36, guardianEmail: null, marketing: true, photoConsent: false }
   );
 });
 

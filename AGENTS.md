@@ -122,7 +122,12 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     only by root and must be made readable for the `node` user first); a real SMTP account instead of Mailpit;
     `AI_DAILY_CAP` set on the server.
 - A user can create moments only when `readiness.canCreate` is true: email verified, guardian
-  confirmed when required, photo-processing consent given.
+  confirmed when required, photo-processing consent given. The photo may come earlier (`readiness.canUploadPhoto`:
+  photo consent and the guardian's consent when required, no verified email).
+- Photo at registration (decided 2026-12-07): the email and Google sign-up forms ask for the face photo and the photo
+  consent (`photoConsent`, recorded with the account), required unless a guardian has to consent first; then the form
+  says the photo comes after the parent confirms. The photo is sent right after the account is made; when the face
+  check refuses it, the account stays and the form offers another photo or "Nastavi bez fotografije".
 - Account deletion anonymises the email, removes sessions/tokens/OAuth links/guardian data, revokes
   consents and sets `deletedAt`; the worker then purges storage objects and deletes the user row
   with all stories, moments, jobs and media (`ACCOUNT_PURGE_INTERVAL_MINUTES`).

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { useMessages } from "../../components/messages-provider";
+import { RegistrationPhotoField, RegistrationPhotoRetry, useRegistrationPhoto } from "../../components/registration-photo";
 import {
   deriveProfile,
   emptyProfile,
@@ -19,6 +20,7 @@ import {
 import ui from "../../components/ui.module.css";
 import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
+import { validateRegistrationPhoto } from "../../lib/profile";
 import { hasErrors } from "../../lib/validation";
 
 export function CompleteSignupForm({ token }: { token: string }) {
@@ -28,6 +30,11 @@ export function CompleteSignupForm({ token }: { token: string }) {
   const [profile, setProfile] = useState(emptyProfile);
   const [error, setError] = useState<string | null>(null);
   const [profileErrors, setProfileErrors] = useState<ProfileErrors>({});
+  const toAccount = () => {
+    router.push("/account");
+    router.refresh();
+  };
+  const photo = useRegistrationPhoto(toAccount);
 
   const info = useQuery({
     queryKey: ["oauth-signup", token],
@@ -41,8 +48,7 @@ export function CompleteSignupForm({ token }: { token: string }) {
       apiFetch<MeResponse>("/auth/google/complete", { method: "POST", body }),
     onSuccess: (me) => {
       queryClient.setQueryData(["me"], me);
-      router.push("/account");
-      router.refresh();
+      photo.afterSignup(me);
     },
     onError: (failure) => {
       const code = errorCode(failure);
@@ -63,15 +69,21 @@ export function CompleteSignupForm({ token }: { token: string }) {
     );
   }
 
+  if (photo.retrying) return <RegistrationPhotoRetry state={photo} onSkip={toAccount} />;
   if (!info.data) return <p className={ui.hint}>{messages.complete.loading}</p>;
+
+  const derivedNow = deriveProfile(profile);
+  const busy = complete.isPending || photo.pending;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     const derived = deriveProfile(profile);
     const nextErrors = validateProfile(profile, derived, info.data?.email);
+    const nextPhotoError = validateRegistrationPhoto(derived, photo.photo, profile.photoConsent);
     setProfileErrors(nextErrors);
-    if (hasErrors(nextErrors)) return setError("formHasErrors");
+    photo.setError(nextPhotoError);
+    if (hasErrors(nextErrors) || nextPhotoError) return setError("formHasErrors");
     complete.mutate({ token, ...toProfilePayload(profile, derived, locale) });
   }
 
@@ -82,14 +94,32 @@ export function CompleteSignupForm({ token }: { token: string }) {
           email: info.data.email
         })}
       </p>
-      <ProfileFields value={profile} onChange={setProfile} errors={profileErrors} />
+      <ProfileFields
+        value={profile}
+        onChange={setProfile}
+        errors={profileErrors}
+        beforeConsents={
+          <RegistrationPhotoField
+            derived={derivedNow}
+            photo={photo.photo}
+            onPhoto={photo.setPhoto}
+            consent={{ checked: profile.photoConsent, onChange: (checked) => setProfile({ ...profile, photoConsent: checked }) }}
+            error={photo.error}
+            disabled={busy}
+          />
+        }
+      />
       {error ? (
         <p className={ui.error} role="alert">
           {errorMessage(messages, error)}
         </p>
       ) : null}
-      <button className={ui.primary} type="submit" disabled={complete.isPending}>
-        {complete.isPending ? messages.complete.submitting : messages.complete.submit}
+      <button className={ui.primary} type="submit" disabled={busy}>
+        {photo.pending
+          ? messages.register.uploadingPhoto
+          : complete.isPending
+            ? messages.complete.submitting
+            : messages.complete.submit}
       </button>
     </form>
   );

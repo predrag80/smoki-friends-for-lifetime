@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { deriveProfile, emptyProfile, validateProfile, type ProfileState } from "./profile";
+import { deriveProfile, emptyProfile, validateProfile, validateRegistrationPhoto, type ProfileState } from "./profile";
 
 const now = new Date("2026-10-08T10:00:00Z");
 const adult: ProfileState = { ...emptyProfile, username: "ana_88", birthMonth: "5", birthYear: "1990", market: "SRB", acceptTerms: true, acceptPrivacy: true };
@@ -46,4 +46,15 @@ test("a minor needs a valid guardian email that differs from their own", () => {
 test("marketing is only offered to adults", () => {
   assert.equal(deriveProfile(adult, now).marketingAllowed, true);
   assert.equal(deriveProfile({ ...adult, birthYear: "2010" }, now).marketingAllowed, false);
+});
+
+test("the photo and its consent are required at registration unless a guardian has to consent first", () => {
+  const photo = new File(["x"], "me.jpg", { type: "image/jpeg" });
+  const adultDerived = deriveProfile(adult, now);
+  assert.equal(validateRegistrationPhoto(adultDerived, null, false), "photoRequired");
+  assert.equal(validateRegistrationPhoto(adultDerived, photo, false), "photoConsentRequired");
+  assert.equal(validateRegistrationPhoto(adultDerived, photo, true), undefined);
+  const child = deriveProfile({ ...adult, birthMonth: "1", birthYear: "2013" }, now);
+  assert.equal(child.photoAllowed, false);
+  assert.equal(validateRegistrationPhoto(child, null, false), undefined);
 });

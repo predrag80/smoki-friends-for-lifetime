@@ -37,16 +37,26 @@ async function shrinkForUpload(file: File): Promise<Blob> {
   }
 }
 
+/** Size and type checked before anything is sent; the value is a key of messages.errors. */
+export function checkPhotoFile(file: File): string | null {
+  if (file.size > MAX_BYTES) return "PHOTO_TOO_LARGE";
+  if (!ACCEPTED_TYPES.includes(file.type)) return "PHOTO_UNSUPPORTED_FORMAT";
+  return null;
+}
+
+/** Uploads the face photo to POST /photos; the server normalises it and checks the face. */
+export async function uploadSourcePhoto(file: File): Promise<PhotoUploadResponse> {
+  const form = new FormData();
+  form.append("photo", await shrinkForUpload(file), "photo.jpg");
+  return apiFetch<PhotoUploadResponse>("/photos", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
+}
+
 /** Checks the file locally, then uploads it to POST /photos (face check on the server) and refreshes the story. */
 export function usePhotoUpload(onUploaded?: () => void) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const form = new FormData();
-      form.append("photo", await shrinkForUpload(file), "photo.jpg");
-      return apiFetch<PhotoUploadResponse>("/photos", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
-    },
+    mutationFn: uploadSourcePhoto,
     onMutate: () => setError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["story"] });
@@ -58,8 +68,8 @@ export function usePhotoUpload(onUploaded?: () => void) {
   function pick(file: File | undefined) {
     setError(null);
     if (!file) return;
-    if (file.size > MAX_BYTES) return setError("PHOTO_TOO_LARGE");
-    if (!ACCEPTED_TYPES.includes(file.type)) return setError("PHOTO_UNSUPPORTED_FORMAT");
+    const problem = checkPhotoFile(file);
+    if (problem) return setError(problem);
     upload.mutate(file);
   }
 

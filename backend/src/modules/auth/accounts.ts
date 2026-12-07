@@ -54,6 +54,8 @@ export type NewAccountInput = {
   market: MarketCode;
   locale: AppLocale;
   marketing: boolean;
+  /** Photo processing consent given with the photo at registration. */
+  photoConsent: boolean;
   guardianEmail: string | null;
   oauth?: { provider: AuthProvider; providerAccountId: string };
   meta: RequestMeta;
@@ -82,6 +84,9 @@ export async function createAccount(input: NewAccountInput): Promise<{ userId: s
             { type: "PRIVACY", version: env.LEGAL_PRIVACY_VERSION, ...consentMeta },
             ...(input.marketing
               ? [{ type: "MARKETING" as const, version: env.LEGAL_MARKETING_VERSION, ...consentMeta }]
+              : []),
+            ...(input.photoConsent
+              ? [{ type: "PHOTO_PROCESSING" as const, version: env.LEGAL_PHOTO_PROCESSING_VERSION, ...consentMeta }]
               : [])
           ]
         },

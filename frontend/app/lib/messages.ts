@@ -212,6 +212,10 @@ const sr = {
     acceptPrivacy: "Pročitao/la sam politiku privatnosti",
     marketing: "Želim da dobijam vesti i ponude Smokija (opciono)",
     legalPending: "Pravni tekstovi biće objavljeni pre početka kampanje.",
+    photo: "Tvoja fotografija",
+    photoHint: "Samo ti, lice okrenuto ka kameri, dobro osvetljenje, bez naočara za sunce. Od nje pravimo sve tvoje AI fotografije.",
+    photoConsent: "Dajem saglasnost za obradu moje fotografije.",
+    photoLater: "Fotografiju dodaješ kad roditelj ili staratelj potvrdi saglasnost.",
     or: "ili",
     google: "Nastavi sa Google nalogom"
   },
@@ -220,6 +224,10 @@ const sr = {
     subtitle: "Treba nam samo nekoliko podataka da bismo ti prikazali scene za tvoje godine.",
     submit: "Napravi nalog",
     submitting: "Pravimo nalog…",
+    uploadingPhoto: "Proveravamo fotografiju…",
+    photoFailed: "Nalog je napravljen, ali fotografija nije prošla proveru. Izaberi drugu fotografiju ili nastavi bez nje i dodaj je kasnije u Mojoj priči.",
+    photoRetry: "Pošalji fotografiju",
+    photoSkip: "Nastavi bez fotografije",
     haveAccount: "Već imaš nalog?",
     login: "Prijavi se"
   },
@@ -650,6 +658,8 @@ const sr = {
     guardianEmailInvalid: "Unesi ispravan email roditelja ili staratelja.",
     formHasErrors: "Ispravi označena polja.",
     acceptRequired: "Potrebno je da prihvatiš uslove i politiku privatnosti.",
+    photoRequired: "Dodaj svoju fotografiju.",
+    photoConsentRequired: "Potrebna je saglasnost za obradu fotografije.",
     required: "Popuni sva obavezna polja."
   } satisfies Record<AuthErrorCode | "RATE_LIMITED" | "NETWORK" | "UNKNOWN", string> & Record<string, string>
 };

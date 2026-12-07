@@ -103,6 +103,7 @@ export async function authRoutes(app: FastifyInstance) {
         market: body.market,
         locale: body.locale,
         marketing: decision.marketing,
+        photoConsent: decision.photoConsent,
         guardianEmail: decision.guardianEmail,
         meta
       });
@@ -445,6 +446,7 @@ export async function authRoutes(app: FastifyInstance) {
         market: body.market,
         locale: body.locale,
         marketing: decision.marketing,
+        photoConsent: decision.photoConsent,
         guardianEmail: decision.guardianEmail,
         oauth: payload.provider === "GOOGLE" ? { provider: "GOOGLE", providerAccountId: payload.providerAccountId } : undefined,
         meta

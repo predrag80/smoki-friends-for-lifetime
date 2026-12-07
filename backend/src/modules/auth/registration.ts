@@ -16,6 +16,7 @@ export type RegistrationInput = {
   birthYear: number;
   market: MarketCode;
   marketingOptIn: boolean;
+  photoConsent?: boolean | undefined;
   guardianEmail?: string | undefined;
 };
 
@@ -27,7 +28,7 @@ export type RegistrationError =
   | "USERNAME_INVALID";
 
 export type RegistrationDecision =
-  | { ok: true; age: number; guardianEmail: string | null; marketing: boolean }
+  | { ok: true; age: number; guardianEmail: string | null; marketing: boolean; photoConsent: boolean }
   | { ok: false; error: RegistrationError };
 
 /** Age gate, guardian requirement and marketing eligibility for a new account. */
@@ -62,7 +63,9 @@ export function evaluateRegistration(input: RegistrationInput, now: Date = new D
     ok: true,
     age,
     guardianEmail: guardianRequired ? (input.guardianEmail ?? null) : null,
-    marketing: canOfferMarketing(age) && input.marketingOptIn
+    marketing: canOfferMarketing(age) && input.marketingOptIn,
+    // Below the consent age the photo waits for the guardian; the user gives this consent later on the account page.
+    photoConsent: !guardianRequired && Boolean(input.photoConsent)
   };
 }
 

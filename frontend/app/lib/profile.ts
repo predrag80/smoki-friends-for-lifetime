@@ -23,6 +23,8 @@ export type ProfileState = {
   acceptTerms: boolean;
   acceptPrivacy: boolean;
   marketingOptIn: boolean;
+  /** Photo processing consent, given with the photo at registration. */
+  photoConsent: boolean;
 };
 
 export const emptyProfile: ProfileState = {
@@ -33,7 +35,8 @@ export const emptyProfile: ProfileState = {
   guardianEmail: "",
   acceptTerms: false,
   acceptPrivacy: false,
-  marketingOptIn: false
+  marketingOptIn: false,
+  photoConsent: false
 };
 
 export type DerivedProfile = {
@@ -42,6 +45,8 @@ export type DerivedProfile = {
   guardianRequired: boolean;
   consentAge: number | null;
   marketingAllowed: boolean;
+  /** The photo is part of registration unless a guardian has to consent first (or the user is too young). */
+  photoAllowed: boolean;
 };
 
 /** Same rules as the backend (shared package), so the form reacts while the user types. */
@@ -49,14 +54,24 @@ export function deriveProfile(state: ProfileState, now: Date = new Date()): Deri
   const birth = { month: Number(state.birthMonth), year: Number(state.birthYear) };
   const age = state.birthMonth && state.birthYear && isValidBirth(birth, now) ? getAge(birth, now) : null;
   const market = state.market || null;
+  const underAge = age !== null && age < MIN_USER_AGE;
+  const guardianRequired = age !== null && market !== null && !underAge && requiresGuardianConsent(age, market);
 
   return {
     age,
-    underAge: age !== null && age < MIN_USER_AGE,
-    guardianRequired: age !== null && market !== null && age >= MIN_USER_AGE && requiresGuardianConsent(age, market),
+    underAge,
+    guardianRequired,
     consentAge: market ? digitalConsentAgeByMarket[market] : null,
-    marketingAllowed: age !== null && canOfferMarketing(age)
+    marketingAllowed: age !== null && canOfferMarketing(age),
+    photoAllowed: !underAge && !guardianRequired
   };
+}
+
+/** The photo is required at registration (with its consent) whenever it is allowed; values are keys of messages.errors. */
+export function validateRegistrationPhoto(derived: DerivedProfile, photo: File | null, consent: boolean): string | undefined {
+  if (!derived.photoAllowed) return undefined;
+  if (!photo) return "photoRequired";
+  return consent ? undefined : "photoConsentRequired";
 }
 
 /** Inline errors per field; values are keys of messages.errors. */
@@ -115,6 +130,7 @@ export function toProfilePayload(state: ProfileState, derived: DerivedProfile, l
     acceptTerms: true as const,
     acceptPrivacy: true as const,
     marketingOptIn: derived.marketingAllowed && state.marketingOptIn,
+    photoConsent: derived.photoAllowed && state.photoConsent,
     guardianEmail: derived.guardianRequired ? state.guardianEmail.trim() : undefined
   };
 }

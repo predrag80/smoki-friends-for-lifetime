@@ -41,6 +41,8 @@ export const profileFieldsSchema = z.object({
   acceptTerms: z.literal(true),
   acceptPrivacy: z.literal(true),
   marketingOptIn: z.boolean().default(false),
+  /** Photo processing consent given with the photo at registration; ignored when a guardian has to consent first. */
+  photoConsent: z.boolean().default(false),
   guardianEmail: emailSchema.optional()
 });
 
@@ -121,6 +123,7 @@ export const meResponseSchema = z.object({
   }),
   readiness: z.object({
     canCreate: z.boolean(),
+    canUploadPhoto: z.boolean(),
     missing: z.array(z.enum(readinessSteps))
   })
 });

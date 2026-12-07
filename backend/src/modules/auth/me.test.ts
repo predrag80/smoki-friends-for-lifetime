@@ -29,7 +29,7 @@ test("a minor waiting for a guardian cannot create yet", () => {
   assert.equal(me.user.age, 13);
   assert.deepEqual(me.guardian, { status: "PENDING", email: "r*******@example.com" });
   assert.equal(me.consents.PHOTO_PROCESSING, false, "revoked consent is not active");
-  assert.deepEqual(me.readiness, { canCreate: false, missing: ["GUARDIAN_CONSENT", "PHOTO_CONSENT"] });
+  assert.deepEqual(me.readiness, { canCreate: false, canUploadPhoto: false, missing: ["GUARDIAN_CONSENT", "PHOTO_CONSENT"] });
 });
 
 test("guardian consent stops being required once the user is old enough", () => {
@@ -51,7 +51,7 @@ test("a ready adult Google user", () => {
   );
   assert.equal(me.user.hasPassword, false);
   assert.deepEqual(me.user.providers, ["GOOGLE"]);
-  assert.deepEqual(me.readiness, { canCreate: true, missing: [] });
+  assert.deepEqual(me.readiness, { canCreate: true, canUploadPhoto: true, missing: [] });
 });
 
 test("a teenager above the consent age may name a parent; others may not", () => {

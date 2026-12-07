@@ -1,6 +1,7 @@
 "use client";
 
 import { marketCodes, type MarketCode } from "@sffl/shared";
+import type { ReactNode } from "react";
 
 import { errorMessage, format } from "../lib/messages";
 import { deriveProfile, type ProfileErrors, type ProfileState } from "../lib/profile";
@@ -22,9 +23,11 @@ type ProfileFieldsProps = {
   value: ProfileState;
   onChange: (value: ProfileState) => void;
   errors?: ProfileErrors;
+  /** Rendered after the guardian email and before the consents (the photo at registration). */
+  beforeConsents?: ReactNode;
 };
 
-export function ProfileFields({ value, onChange, errors = {} }: ProfileFieldsProps) {
+export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: ProfileFieldsProps) {
   const { messages } = useMessages();
   const f = messages.form;
   const derived = deriveProfile(value);
@@ -127,6 +130,8 @@ export function ProfileFields({ value, onChange, errors = {} }: ProfileFieldsPro
           error={errors.guardianEmail}
         />
       ) : null}
+
+      {beforeConsents}
 
       <div className={ui.stack}>
         <label className={ui.check}>

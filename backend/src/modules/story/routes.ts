@@ -114,7 +114,8 @@ export async function storyRoutes(app: FastifyInstance) {
   app.post("/photos", { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (request, reply) => {
     const env = getEnv();
     const userId = getUserId(request);
-    if (!(await loadMe(userId)).readiness.canCreate) return fail(reply, 403, "NOT_READY");
+    // Already at registration: photo consent (and the guardian's, below the consent age), no verified email needed.
+    if (!(await loadMe(userId)).readiness.canUploadPhoto) return fail(reply, 403, "NOT_READY");
     const guard = await aiGuard(userId, { checkCap: false });
     if (guard) return fail(reply, guard.status, guard.code);
 

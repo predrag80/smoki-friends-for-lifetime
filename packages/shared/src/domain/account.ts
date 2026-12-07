@@ -8,16 +8,25 @@ export type ReadinessInput = {
   photoConsent: boolean;
 };
 
-/** What the user still has to do before they can upload a photo and create moments. */
+/**
+ * What the user still has to do before they can create moments. The photo can come earlier, already at registration
+ * (decided 2026-12-07): it needs the photo consent and, for minors below the consent age, the guardian's consent, but
+ * not a verified email.
+ */
 export function getAccountReadiness(input: ReadinessInput): {
   canCreate: boolean;
+  canUploadPhoto: boolean;
   missing: ReadinessStep[];
 } {
   const missing: ReadinessStep[] = [];
   if (!input.emailVerified) missing.push("EMAIL_VERIFICATION");
   if (input.guardianRequired && !input.guardianConfirmed) missing.push("GUARDIAN_CONSENT");
   if (!input.photoConsent) missing.push("PHOTO_CONSENT");
-  return { canCreate: missing.length === 0, missing };
+  return {
+    canCreate: missing.length === 0,
+    canUploadPhoto: input.photoConsent && (!input.guardianRequired || input.guardianConfirmed),
+    missing
+  };
 }
 
 /** "predrag@gmail.com" -> "p*****@gmail.com"; used when showing an email to someone else. */

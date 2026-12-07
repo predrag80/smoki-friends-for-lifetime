@@ -56,12 +56,21 @@ test("marketing is offered to adults only", () => {
 test("readiness lists every missing step", () => {
   assert.deepEqual(
     getAccountReadiness({ emailVerified: false, guardianRequired: true, guardianConfirmed: false, photoConsent: false }),
-    { canCreate: false, missing: ["EMAIL_VERIFICATION", "GUARDIAN_CONSENT", "PHOTO_CONSENT"] }
+    { canCreate: false, canUploadPhoto: false, missing: ["EMAIL_VERIFICATION", "GUARDIAN_CONSENT", "PHOTO_CONSENT"] }
   );
   assert.deepEqual(
     getAccountReadiness({ emailVerified: true, guardianRequired: false, guardianConfirmed: false, photoConsent: true }),
-    { canCreate: true, missing: [] }
+    { canCreate: true, canUploadPhoto: true, missing: [] }
   );
+});
+
+test("the photo may come before the email is verified, but never before the guardian's consent", () => {
+  const base = { emailVerified: false, guardianRequired: false, guardianConfirmed: false, photoConsent: true };
+  assert.equal(getAccountReadiness(base).canUploadPhoto, true);
+  assert.equal(getAccountReadiness(base).canCreate, false);
+  assert.equal(getAccountReadiness({ ...base, photoConsent: false }).canUploadPhoto, false);
+  assert.equal(getAccountReadiness({ ...base, guardianRequired: true }).canUploadPhoto, false);
+  assert.equal(getAccountReadiness({ ...base, guardianRequired: true, guardianConfirmed: true }).canUploadPhoto, true);
 });
 
 test("emails shown to a guardian are masked", () => {

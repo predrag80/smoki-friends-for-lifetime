@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 
 import { GoogleButton } from "../components/google-button";
 import { useMessages } from "../components/messages-provider";
+import { RegistrationPhotoField, RegistrationPhotoRetry, useRegistrationPhoto } from "../components/registration-photo";
 import {
   deriveProfile,
   emptyProfile,
@@ -21,6 +22,7 @@ import { TextField } from "../components/text-field";
 import ui from "../components/ui.module.css";
 import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage } from "../lib/messages";
+import { validateRegistrationPhoto } from "../lib/profile";
 import { hasErrors, validateEmailField, validateNewPassword, validatePasswordConfirm } from "../lib/validation";
 
 type AccountErrors = Partial<Record<"email" | "password" | "passwordConfirm", string>>;
@@ -41,13 +43,17 @@ export function RegisterForm() {
   const [accountErrors, setAccountErrors] = useState<AccountErrors>({});
   const [profileErrors, setProfileErrors] = useState<ProfileErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const toAccount = () => {
+    router.push("/account");
+    router.refresh();
+  };
+  const photo = useRegistrationPhoto(toAccount);
 
   const register = useMutation({
     mutationFn: (body: RegisterRequest) => apiFetch<MeResponse>("/auth/register", { method: "POST", body }),
     onSuccess: (me) => {
       queryClient.setQueryData(["me"], me);
-      router.push("/account");
-      router.refresh();
+      photo.afterSignup(me);
     },
     onError: (failure) => {
       const code = errorCode(failure);
@@ -70,16 +76,23 @@ export function RegisterForm() {
       passwordConfirm: validatePasswordConfirm(password, passwordConfirm)
     };
     const nextProfileErrors = validateProfile(profile, derived, email);
+    const nextPhotoError = validateRegistrationPhoto(derived, photo.photo, profile.photoConsent);
     setAccountErrors(nextAccountErrors);
     setProfileErrors(nextProfileErrors);
+    photo.setError(nextPhotoError);
 
-    if (hasErrors(nextAccountErrors) || hasErrors(nextProfileErrors)) {
+    if (hasErrors(nextAccountErrors) || hasErrors(nextProfileErrors) || nextPhotoError) {
       setFormError("formHasErrors");
       return;
     }
 
     register.mutate({ email: email.trim(), password, ...toProfilePayload(profile, derived, locale) });
   }
+
+  if (photo.retrying) return <RegistrationPhotoRetry state={photo} onSkip={toAccount} />;
+
+  const derivedNow = deriveProfile(profile);
+  const busy = register.isPending || photo.pending;
 
   return (
     <div className={ui.stack}>
@@ -113,7 +126,21 @@ export function RegisterForm() {
           error={accountErrors.passwordConfirm}
         />
 
-        <ProfileFields value={profile} onChange={setProfile} errors={profileErrors} />
+        <ProfileFields
+          value={profile}
+          onChange={setProfile}
+          errors={profileErrors}
+          beforeConsents={
+            <RegistrationPhotoField
+              derived={derivedNow}
+              photo={photo.photo}
+              onPhoto={photo.setPhoto}
+              consent={{ checked: profile.photoConsent, onChange: (checked) => setProfile({ ...profile, photoConsent: checked }) }}
+              error={photo.error}
+              disabled={busy}
+            />
+          }
+        />
 
         {formError ? (
           <p className={ui.error} role="alert">
@@ -121,8 +148,12 @@ export function RegisterForm() {
           </p>
         ) : null}
 
-        <button className={ui.primary} type="submit" disabled={register.isPending}>
-          {register.isPending ? messages.register.submitting : messages.register.submit}
+        <button className={ui.primary} type="submit" disabled={busy}>
+          {photo.pending
+            ? messages.register.uploadingPhoto
+            : register.isPending
+              ? messages.register.submitting
+              : messages.register.submit}
         </button>
       </form>
 
