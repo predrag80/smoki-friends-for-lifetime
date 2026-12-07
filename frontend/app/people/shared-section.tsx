@@ -1,8 +1,13 @@
 "use client";
 
-import type { IncomingInvite, SharedMomentDto, SharedSection as SharedSectionData } from "@sffl/shared";
+import type {
+  IncomingInvite,
+  InviteFriendResponse,
+  SharedMomentDto,
+  SharedSection as SharedSectionData
+} from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, UserPlus } from "lucide-react";
+import { Link2, Mail, Share2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -176,6 +181,90 @@ function InviteForm() {
   );
 }
 
+/**
+ * Invite through Viber, WhatsApp, SMS… (decided 2026-12-07): a one-time link, accepted by the first account that opens
+ * it; the age rules are checked then, as for an email invite. The link is shown only once.
+ */
+function LinkInvite({ canCreate }: { canCreate: boolean }) {
+  const { messages } = useMessages();
+  const sh = messages.shared;
+  const [url, setUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const create = useStoryAction(() =>
+    apiFetch<InviteFriendResponse>("/shared/invites", { method: "POST", body: { link: true } })
+  );
+
+  function onCreate() {
+    setCopied(false);
+    create.mutate(undefined, { onSuccess: (answer) => setUrl((answer as InviteFriendResponse).url) });
+  }
+
+  if (!url) {
+    if (!canCreate) return null;
+    return (
+      <div className={screen.stack}>
+        <p className={screen.mini}>{sh.linkInviteHint}</p>
+        <button className={screen.secondary} type="button" disabled={create.isPending} onClick={onCreate}>
+          <Link2 aria-hidden="true" />
+          {create.isPending ? sh.linkInviteCreating : sh.linkInviteButton}
+        </button>
+        {create.error ? (
+          <p className={screen.error} role="alert">
+            {errorMessage(messages, create.error)}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  const message = `${sh.linkInviteText} ${url}`;
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url ?? "");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div className={styles.linkPanel} role="status">
+      <p className={styles.label}>{sh.linkInviteTitle}</p>
+      <input className={styles.linkField} readOnly value={url} aria-label={sh.linkInviteTitle} onFocus={(event) => event.target.select()} />
+      <p className={screen.mini}>{sh.linkInviteNote}</p>
+      {canShare ? (
+        <button
+          className={screen.primary}
+          type="button"
+          onClick={() => void navigator.share({ title: sh.linkInviteTitle, text: sh.linkInviteText, url }).catch(() => undefined)}
+        >
+          <Share2 aria-hidden="true" />
+          {sh.linkInviteShare}
+        </button>
+      ) : null}
+      <div className={styles.linkApps}>
+        <a className={screen.secondary} href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+          WhatsApp
+        </a>
+        <a className={screen.secondary} href={`viber://forward?text=${encodeURIComponent(message)}`}>
+          Viber
+        </a>
+        <a className={screen.secondary} href={`sms:?&body=${encodeURIComponent(message)}`}>
+          SMS
+        </a>
+      </div>
+      <button className={screen.secondary} type="button" onClick={() => void copy()}>
+        {copied ? sh.linkInviteCopied : sh.linkInviteCopy}
+      </button>
+      <button className={styles.linkButton} type="button" onClick={() => setUrl(null)}>
+        {sh.linkInviteDone}
+      </button>
+    </div>
+  );
+}
+
 function MyMoment({ moment }: { moment: SharedMomentDto }) {
   const { messages } = useMessages();
   const sh = messages.shared;
@@ -209,10 +298,10 @@ function MyMoment({ moment }: { moment: SharedMomentDto }) {
               {moment.invites.map((invite) => (
                 <li key={invite.id}>
                   <span className={styles.avatar} aria-hidden="true">
-                    <Mail />
+                    {invite.channel === "LINK" ? <Link2 /> : <Mail />}
                   </span>
                   <span className={styles.inviteText}>
-                    <strong>{invite.label}</strong>
+                    <strong>{invite.channel === "LINK" ? sh.linkInviteLabel : invite.label}</strong>
                     <span className={screen.mini}>
                       {invite.status === "EXPIRED"
                         ? sh.inviteExpired
@@ -241,6 +330,8 @@ function MyMoment({ moment }: { moment: SharedMomentDto }) {
         ) : (
           <p className={screen.mini}>{sh.full}</p>
         )}
+        {/* Outside the condition: a link that takes the last place stays visible until the owner has shared it. */}
+        <LinkInvite canCreate={moment.slotsLeft > 0} />
 
         {error ? (
           <p className={screen.error} role="alert">

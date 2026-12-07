@@ -124,6 +124,8 @@ enum SharedMomentStatus {
 enum InviteChannel {
   EMAIL
   USERNAME
+  /// A one-time link the owner shares through Viber, WhatsApp, SMS…; the first account that accepts it joins.
+  LINK
 }
 
 enum InviteStatus {

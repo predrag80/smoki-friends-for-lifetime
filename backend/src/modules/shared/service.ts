@@ -45,7 +45,7 @@ export type SharedRow = {
   participants: { user: Person }[];
   invites: {
     id: string;
-    channel: "EMAIL" | "USERNAME";
+    channel: "EMAIL" | "USERNAME" | "LINK";
     email: string | null;
     status: SharedMomentDto["invites"][number]["status"];
     expiresAt: Date;
@@ -145,12 +145,15 @@ export function toSharedMomentDto(
           .filter((invite) => invite.status === "PENDING")
           .map((invite) => ({
             id: invite.id,
+            channel: invite.channel,
             label:
               invite.channel === "USERNAME" && invite.invitee?.username
                 ? `@${invite.invitee.username}`
                 : invite.email
                   ? maskEmail(invite.email)
-                  : "—",
+                  : invite.channel === "LINK"
+                    ? ""
+                    : "—",
             status: invite.expiresAt > now ? ("PENDING" as const) : ("EXPIRED" as const),
             expiresAt: invite.expiresAt.toISOString(),
             problem: invite.problem

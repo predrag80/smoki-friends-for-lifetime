@@ -75,6 +75,15 @@ test("the owner sees invites, slots and generations left", () => {
   assert.equal(dto.generationsLeft, 2);
 });
 
+test("a link invite shows no address; the app labels it by its channel", () => {
+  const link = { id: "i4", channel: "LINK" as const, email: null, status: "PENDING" as const, expiresAt: later, problem: null, invitee: null };
+  const dto = toSharedMomentDto({ ...row, invites: [link] }, { viewerId: "u1", apiUrl: "http://api", locale: "sr", now });
+  assert.deepEqual(
+    dto.invites.map((invite) => [invite.channel, invite.label, invite.status]),
+    [["LINK", "", "PENDING"]]
+  );
+});
+
 test("a friend sees the photo and people but no invites", () => {
   const dto = toSharedMomentDto(row, { viewerId: "u2", apiUrl: "http://api", locale: "sr", now });
   assert.equal(dto.isOwner, false);

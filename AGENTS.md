@@ -197,8 +197,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   person's aged portrait at that age is the reference. A friend for whom the age is impossible (Juče: at least 5 years
   younger than today; Jednog dana: at least 10 years older, up to 90) or outside the scene cannot join
   (`fitsSharedPhoto`, `INVITE_PERIOD_AGE`; the owner sees the reason next to the invite, `SharedInvite.problem`). Up to
-  4 friends (5 people on the photo) invited by email or username (10 invites/day, link valid
-  `INVITE_TTL_HOURS`, default 48; token in the request body, page `/invite?token=`). Each acceptance queues a
+  4 friends (5 people on the photo) invited by email, username or a one-time link (10 invites/day, link valid
+  `INVITE_TTL_HOURS`, default 48; token in the request body, page `/invite?token=`). The link invite (`LINK`, decided
+  2026-12-07) is shared by the owner through the phone's share sheet, WhatsApp, Viber, SMS or a copied link; it is
+  shown once, the first account that accepts it joins, and the age rules are checked then, as for an email invite;
+  the invite page has a branded link preview without names or faces. Each acceptance queues a
   `SHARED_PHOTO` job with everyone (owner reference first, per-person likeness check, group quality check with
   `PHOTO_QA_CHECK`: number of people, distinct faces, ages, hands, packaging; one extra candidate); the owner may
   regenerate 3×/24 h (`GenerationJob.manual`). Age rule: adults with adults, minors with minors; adult + minor only

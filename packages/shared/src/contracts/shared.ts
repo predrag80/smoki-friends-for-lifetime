@@ -21,11 +21,20 @@ export const createSharedMomentRequestSchema = z.object({
 export type CreateSharedMomentRequest = z.input<typeof createSharedMomentRequestSchema>;
 
 /** Invite by email or by username (exactly one). */
+export const inviteChannels = ["EMAIL", "USERNAME", "LINK"] as const;
+export type InviteChannelName = (typeof inviteChannels)[number];
+
 export const inviteFriendRequestSchema = z.union([
   z.object({ email: emailSchema }).strict(),
-  z.object({ username: usernameSchema }).strict()
+  z.object({ username: usernameSchema }).strict(),
+  /** A one-time link the owner shares through Viber, WhatsApp, SMS… (decided 2026-12-07). */
+  z.object({ link: z.literal(true) }).strict()
 ]);
 export type InviteFriendRequest = z.input<typeof inviteFriendRequestSchema>;
+
+/** `url` only for a link invite, shown once: the token is stored hashed and cannot be shown again. */
+export const inviteFriendResponseSchema = z.object({ id: z.string(), url: z.string().nullable() });
+export type InviteFriendResponse = z.infer<typeof inviteFriendResponseSchema>;
 
 export const sharedMomentStatuses = ["WAITING", "PHOTO_PENDING", "PHOTO_READY", "FAILED"] as const;
 export const inviteStatuses = ["PENDING", "ACCEPTED", "DECLINED", "CANCELED", "EXPIRED"] as const;
@@ -68,7 +77,8 @@ export const sharedParticipantSchema = z.object({
 
 export const sharedInviteSchema = z.object({
   id: z.string(),
-  /** "@username" or a masked email such as "m*****@gmail.com". */
+  channel: z.enum(inviteChannels),
+  /** "@username", a masked email such as "m*****@gmail.com", or "" for a link invite. */
   label: z.string(),
   status: z.enum(inviteStatuses),
   expiresAt: z.string(),

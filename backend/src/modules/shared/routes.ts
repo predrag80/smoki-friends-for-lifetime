@@ -10,6 +10,7 @@ import {
   SHARED_GENERATIONS_PER_DAY,
   tokenRequestSchema,
   type AppLocale,
+  type InviteFriendResponse,
   type InvitePreview
 } from "@sffl/shared";
 import { Prisma } from "@prisma/client";
@@ -240,7 +241,8 @@ async function memberRoutes(app: FastifyInstance) {
     if (slotsLeft(moment.participants.length, open.length) === 0) return fail(reply, 409, "FRIEND_LIMIT_REACHED");
 
     let invitee: { id: string; email: string; locale: AppLocale } | null = null;
-    let toEmail: string;
+    // Null for a link invite: the owner shares the link through Viber, WhatsApp, SMS…, nothing is emailed.
+    let toEmail: string | null = null;
     if ("username" in parsed.data) {
       const found = await prisma.user.findFirst({
         where: { username: parsed.data.username, deletedAt: null },
@@ -262,11 +264,14 @@ async function memberRoutes(app: FastifyInstance) {
       if (!fits) return fail(reply, 422, "INVITE_NOT_POSSIBLE");
       invitee = found;
       toEmail = found.email;
-    } else {
-      toEmail = parsed.data.email;
-      if (toEmail === moment.owner.email) return fail(reply, 422, "INVITE_SELF");
-      if (open.some((invite) => invite.email === toEmail)) return fail(reply, 409, "ALREADY_INVITED");
+    } else if ("email" in parsed.data) {
+      const email = parsed.data.email;
+      if (email === moment.owner.email) return fail(reply, 422, "INVITE_SELF");
+      if (open.some((invite) => invite.email === email)) return fail(reply, 409, "ALREADY_INVITED");
+      toEmail = email;
     }
+    // A link invite is checked like an email invite: the age rules when someone accepts it.
+    const channel = invitee ? "USERNAME" : toEmail ? "EMAIL" : "LINK";
 
     // Per owner as well: deleting the shared moment and starting a new one must not start the count again.
     if (!(await takeLimit(limits.invites(userId, INVITES_PER_DAY)))) return fail(reply, 429, "INVITE_LIMIT_REACHED");
@@ -275,27 +280,32 @@ async function memberRoutes(app: FastifyInstance) {
     const invite = await prisma.sharedInvite.create({
       data: {
         sharedMomentId: moment.id,
-        channel: invitee ? "USERNAME" : "EMAIL",
-        email: invitee ? null : toEmail,
+        channel,
+        email: channel === "EMAIL" ? toEmail : null,
         inviteeUserId: invitee?.id ?? null,
         tokenHash: hashToken(token),
         expiresAt: new Date(now.getTime() + env.INVITE_TTL_HOURS * 60 * 60 * 1000)
       }
     });
 
-    const locale = invitee?.locale ?? "sr";
-    await sendMail(
-      sharedInviteMessage(locale, toEmail, `${env.APP_URL}/invite?token=${encodeURIComponent(token)}`, {
-        from: displayName(moment.owner),
-        scene: sceneTitle(moment.scene, locale),
-        hours: env.INVITE_TTL_HOURS,
-        period: moment.period,
-        targetAge: moment.targetAge
-      }),
-      request.log
-    );
+    const url = `${env.APP_URL}/invite?token=${encodeURIComponent(token)}`;
+    if (toEmail) {
+      const locale = invitee?.locale ?? "sr";
+      await sendMail(
+        sharedInviteMessage(locale, toEmail, url, {
+          from: displayName(moment.owner),
+          scene: sceneTitle(moment.scene, locale),
+          hours: env.INVITE_TTL_HOURS,
+          period: moment.period,
+          targetAge: moment.targetAge
+        }),
+        request.log
+      );
+    }
     void recordStat("invite.sent", { dimension: invite.channel });
-    return reply.code(201).send({ id: invite.id });
+    // The link is shown once (the token is stored hashed); a lost link is replaced by a new invite.
+    const answer: InviteFriendResponse = { id: invite.id, url: channel === "LINK" ? url : null };
+    return reply.code(201).send(answer);
   });
 
   /** The owner withdraws an invite that was not answered yet. */

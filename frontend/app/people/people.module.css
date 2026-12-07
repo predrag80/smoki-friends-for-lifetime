@@ -366,3 +366,41 @@
     border-color: var(--red);
   }
 }
+
+/* Invite through Viber, WhatsApp, SMS… */
+
+.linkPanel {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  background: #fffdf8;
+  border: 1px solid #ead8c6;
+  border-radius: 20px;
+}
+
+.linkPanel .label {
+  margin: 0;
+}
+
+.linkField {
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #d8bda8;
+  border-radius: 14px;
+}
+
+.linkApps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.linkApps a {
+  text-align: center;
+  text-decoration: none;
+}

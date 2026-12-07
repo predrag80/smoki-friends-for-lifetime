@@ -260,7 +260,8 @@ export const adminLabels = {
     FRIEND_LIMIT_REACHED: "Najviše 4 prijatelja",
     AI_DAILY_CAP_REACHED: "Dnevni limit servera",
     EMAIL: "Email",
-    USERNAME: "Korisničko ime"
+    USERNAME: "Korisničko ime",
+    LINK: "Link (Viber, WhatsApp, SMS…)"
   } as Record<string, string>,
   notes: {
     aggregate: "Brojevi su zbirni; podaci pojedinačnih korisnika nisu u izveštaju.",
