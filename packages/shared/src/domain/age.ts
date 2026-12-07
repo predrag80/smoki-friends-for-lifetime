@@ -6,6 +6,13 @@ export const MIN_USER_AGE = 12;
 export const ADULT_AGE = 18;
 
 /**
+ * Checks against a fake parent (decided 2026-12-07): one parent address confirms at most this many children's
+ * accounts (siblings), and a control email ("Nisam ja") follows the confirmation after this many hours.
+ */
+export const GUARDIAN_MAX_CHILDREN = 5;
+export const GUARDIAN_CONTROL_EMAIL_HOURS = 48;
+
+/**
  * Age below which a parent or guardian must approve the processing of the user's data.
  * TEMPORARY placeholder values (2026-10-08) — must be confirmed by the client's legal team
  * for every market before launch.

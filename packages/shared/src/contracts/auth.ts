@@ -71,7 +71,15 @@ export type ForgotPasswordRequest = z.input<typeof forgotPasswordRequestSchema>;
 export const resetPasswordRequestSchema = tokenRequestSchema.extend({ password: passwordSchema });
 export type ResetPasswordRequest = z.input<typeof resetPasswordRequestSchema>;
 
-export const guardianConfirmRequestSchema = tokenRequestSchema.extend({ accept: z.literal(true) });
+/** The guardian declares being the parent or legal guardian and gives their birth year (must be an adult). */
+export const guardianConfirmRequestSchema = tokenRequestSchema.extend({
+  accept: z.literal(true),
+  guardianBirthYear: z.number().int().min(1900).max(2100)
+});
+export type GuardianConfirmRequest = z.input<typeof guardianConfirmRequestSchema>;
+
+/** "Nisam ja": a young child's account is closed; a teenager's parent link is removed. */
+export type GuardianRevokeResponse = { status: "REVOKED"; purpose: "CONSENT" | "PARENT_LINK" };
 
 export const guardianResendRequestSchema = z.object({ guardianEmail: emailSchema.optional() });
 
@@ -160,6 +168,9 @@ export const authErrorCodes = [
   "PARENT_LINK_NOT_AVAILABLE",
   "EMAIL_TAKEN",
   "INVALID_CREDENTIALS",
+  "GUARDIAN_NOT_ADULT",
+  "GUARDIAN_EMAIL_NOT_ALLOWED",
+  "GUARDIAN_LIMIT_REACHED",
   "EMAIL_NOT_FOUND",
   "RESET_EMAIL_LIMIT",
   "EMAIL_NOT_SENT",

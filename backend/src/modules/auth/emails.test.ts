@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  accountClosedMessage,
   escapeHtml,
   guardianConsentMessage,
+  guardianControlMessage,
   parentLinkMessage,
   passwordResetMessage,
   renderEmail,
@@ -68,4 +70,19 @@ test("without a logo URL the header falls back to the text wordmark", () => {
 test("the verification email says when an unverified account is deleted, only while that is on", () => {
   assert.ok(verifyEmailMessage("sr", "a@example.com", "http://app/v", 7).text.includes("u roku od 7 dana biće obrisan"));
   assert.ok(!verifyEmailMessage("sr", "a@example.com", "http://app/v", 0).text.includes("obrisan"));
+});
+
+test("the control email names the child and offers \"Nisam ja\" for both kinds of guardian", () => {
+  const consent = guardianControlMessage("sr", "mama@example.com", "http://app/guardian-consent?token=1", "@mladi", "CONSENT");
+  assert.equal(consent.subject, "Potvrdili ste saglasnost za nalog @mladi");
+  assert.ok(consent.text.includes("Nisam ja, zatvori nalog"));
+  const parent = guardianControlMessage("sr", "tata@example.com", "http://app/guardian-consent?token=2", "@tinejdzer", "PARENT_LINK");
+  assert.equal(parent.subject, "Potvrdili ste da ste roditelj korisnika @tinejdzer");
+  assert.ok(parent.text.includes("Nisam ja, ukloni vezu"));
+});
+
+test("the child learns why the account was closed", () => {
+  const message = accountClosedMessage("sr", "dete@example.com", "http://app/register");
+  assert.equal(message.subject, "Tvoj nalog je zatvoren");
+  assert.ok(message.text.includes("http://app/register"));
 });

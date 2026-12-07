@@ -39,7 +39,8 @@ const guardianCopy: LocalizedCopy = {
       "podatke i fotografiju. Na stranici ispod možete da pročitate šta to znači i da date saglasnost.",
     cta: "Pregledaj i potvrdi",
     footer:
-      "Ako ne prepoznajete ovaj nalog, ignorišite poruku. Bez vaše saglasnosti nalog ne može da postavlja fotografije."
+      "Ako niste roditelj ovog korisnika, otvorite link i izaberite „Nisam roditelj ovog korisnika”. " +
+      "Bez vaše saglasnosti nalog ne može da postavlja fotografije."
   }
 };
 
@@ -53,6 +54,47 @@ const parentLinkCopy: LocalizedCopy = {
       "Bez potvrde, maloletni korisnici mogu na zajedničke fotografije samo sa vršnjacima.",
     cta: "Pregledaj i potvrdi",
     footer: "Ako ne prepoznajete ovaj nalog, ignorišite poruku. Ništa se ne menja bez vaše potvrde."
+  }
+};
+
+/** Control email after a guardian's consent for a young child (GUARDIAN_CONTROL_EMAIL_HOURS later). */
+const guardianControlCopy: LocalizedCopy = {
+  sr: {
+    subject: "Potvrdili ste saglasnost za nalog {child}",
+    heading: "Da li ste to bili vi?",
+    body:
+      "Sa ove adrese je potvrđeno da ste roditelj ili staratelj korisnika {child} u aplikaciji Smoki Friend for a Lifetime " +
+      "i da se slažete sa obradom njegovih podataka i fotografije. Ako to niste bili vi, kliknite na dugme: nalog ćemo " +
+      "odmah zatvoriti, a njegove fotografije i filmove obrisati.",
+    cta: "Nisam ja, zatvori nalog",
+    footer: "Ako je sve u redu, ne morate ništa da radite. Isti link možete da otvorite i kasnije."
+  }
+};
+
+/** Control email after a parent confirmed a teenager's parent link. */
+const parentControlCopy: LocalizedCopy = {
+  sr: {
+    subject: "Potvrdili ste da ste roditelj korisnika {child}",
+    heading: "Da li ste to bili vi?",
+    body:
+      "Sa ove adrese je potvrđeno da ste roditelj ili staratelj korisnika {child}, pa možete biti zajedno na Smoki " +
+      "fotografijama. Ako to niste bili vi, kliknite na dugme: veza se uklanja, a zajedničke fotografije na kojima ste " +
+      "zajedno prave se ponovo bez jednog od vas.",
+    cta: "Nisam ja, ukloni vezu",
+    footer: "Ako je sve u redu, ne morate ništa da radite. Isti link možete da otvorite i kasnije."
+  }
+};
+
+/** To the child when the guardian said "Nisam ja": the account is closed. */
+const accountClosedCopy: LocalizedCopy = {
+  sr: {
+    subject: "Tvoj nalog je zatvoren",
+    heading: "Saglasnost roditelja je povučena",
+    body:
+      "Osoba sa adrese roditelja ili staratelja koju si upisao/la javila je da nije dala saglasnost. Zato smo tvoj nalog " +
+      "zatvorili i brišemo tvoje fotografije i filmove. Ako je to greška, napravi novi nalog i upiši tačan email roditelja.",
+    cta: "Napravi nalog",
+    footer: "Ovo je automatska poruka."
   }
 };
 
@@ -204,6 +246,26 @@ export function guardianConsentMessage(
   const copy = pickCopy(guardianCopy, locale);
   const body = copy.body.replace("{child}", maskedChildEmail);
   return { to, subject: copy.subject, ...renderEmail(copy, link, body) };
+}
+
+export function guardianControlMessage(
+  locale: AppLocale,
+  to: string,
+  link: string,
+  child: string,
+  purpose: "CONSENT" | "PARENT_LINK"
+): MailMessage {
+  const copy = pickCopy(purpose === "CONSENT" ? guardianControlCopy : parentControlCopy, locale);
+  return {
+    to,
+    subject: copy.subject.replace("{child}", child),
+    ...renderEmail(copy, link, copy.body.replace("{child}", child))
+  };
+}
+
+export function accountClosedMessage(locale: AppLocale, to: string, link: string): MailMessage {
+  const copy = pickCopy(accountClosedCopy, locale);
+  return { to, subject: copy.subject, ...renderEmail(copy, link, copy.body) };
 }
 
 export function parentLinkMessage(locale: AppLocale, to: string, link: string, child: string): MailMessage {

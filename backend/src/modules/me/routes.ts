@@ -28,7 +28,7 @@ import {
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { clearSessionCookie, getRequestMeta } from "../auth/session.js";
-import { leaveAllSharedMoments } from "../shared/data.js";
+import { leaveAllSharedMoments, separateFromParent } from "../shared/data.js";
 
 export async function meRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -131,7 +131,13 @@ export async function meRoutes(app: FastifyInstance) {
     // Checked before a new link replaces the one already sent.
     if (!(await takeLimit(limits.guardianEmails(parentEmail)))) return reply.code(429).send({ error: "RATE_LIMITED" });
 
+    const previous = await prisma.guardianConsent.findUnique({
+      where: { userId: user.id },
+      select: { guardianEmail: true, confirmedAt: true }
+    });
     const token = await linkParent(user.id, parentEmail);
+    // The new link waits for the parent again, so a confirmed parent no longer stays on photos with the teenager.
+    if (previous?.confirmedAt) await separateFromParent(user.id, previous.guardianEmail, request.log);
     await sendParentLinkEmail(
       { parentEmail, child: user.username ? `@${user.username}` : maskEmail(user.email), locale: user.locale, token },
       request.log
@@ -148,7 +154,9 @@ export async function meRoutes(app: FastifyInstance) {
     if (!canLinkParent(getAge({ month: user.birthMonth, year: user.birthYear }), user.market)) {
       return reply.code(409).send({ error: "PARENT_LINK_NOT_AVAILABLE" });
     }
+    const previous = await prisma.guardianConsent.findUnique({ where: { userId: user.id }, select: { guardianEmail: true } });
     await prisma.guardianConsent.deleteMany({ where: { userId: user.id } });
+    if (previous) await separateFromParent(user.id, previous.guardianEmail, request.log);
     return reply.send(await loadMe(user.id));
   });
 

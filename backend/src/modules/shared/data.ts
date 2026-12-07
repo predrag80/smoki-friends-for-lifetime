@@ -219,3 +219,34 @@ export async function leaveAllSharedMoments(userId: string, logger: Logger): Pro
   await deleteObjects(keys).catch((error: unknown) => logger.error({ err: error }, "Shared photo files not deleted"));
   return memberships.length;
 }
+
+/**
+ * A parent link ended (the teenager removed or replaced it, or the parent said "Nisam ja"): wherever the teenager and
+ * that parent are on a shared photo together, one of them leaves (the one who joined; the parent when both joined),
+ * so no adult stays on a photo with a minor without a confirmed link.
+ */
+export async function separateFromParent(childId: string, parentEmail: string, logger: Logger): Promise<number> {
+  const parent = await prisma.user.findFirst({ where: { email: parentEmail, deletedAt: null }, select: { id: true } });
+  if (!parent) return 0;
+  const together = await prisma.sharedMoment.findMany({
+    where: {
+      AND: [
+        { OR: [{ ownerId: childId }, { participants: { some: { userId: childId } } }] },
+        { OR: [{ ownerId: parent.id }, { participants: { some: { userId: parent.id } } }] }
+      ]
+    },
+    select: { id: true, ownerId: true }
+  });
+  const keys: string[] = [];
+  for (const moment of together) {
+    const leaving = moment.ownerId === parent.id ? childId : parent.id;
+    keys.push(
+      ...(await prisma.$transaction(async (tx) => {
+        await tx.sharedParticipant.deleteMany({ where: { sharedMomentId: moment.id, userId: leaving } });
+        return afterMemberLeft(tx, moment.id, leaving);
+      }))
+    );
+  }
+  await deleteObjects(keys).catch((error: unknown) => logger.error({ err: error }, "Shared photo files not deleted"));
+  return together.length;
+}

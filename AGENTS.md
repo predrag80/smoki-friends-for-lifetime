@@ -68,6 +68,16 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   confirmation (email link) before they can upload photos. `digitalConsentAgeByMarket` in
   `packages/shared/src/domain/age.ts` holds TEMPORARY values (SRB 15, BIH 16, HRV 16, MKD 14, AUT 14)
   that the client's legal team must confirm. Marketing consent is offered from 18.
+- Checks against a fake parent (decided 2026-12-07; an email link cannot prove parenthood, the law asks for reasonable
+  efforts). On `/guardian-consent` the guardian gives their birth year (adult, `GUARDIAN_NOT_ADULT`) and declares to be
+  the parent or legal guardian. Refused on confirmation, never when the child types the address (so the child never
+  learns anything about an address): an address of a minor's account (`GUARDIAN_EMAIL_NOT_ALLOWED`) and more than
+  `GUARDIAN_MAX_CHILDREN` (5) confirmed children per address (`GUARDIAN_LIMIT_REACHED`; `checkGuardianConfirmation`).
+  `GUARDIAN_CONTROL_EMAIL_HOURS` (48) after a confirmation the worker sends a control email with a new link
+  (`sendGuardianControlEmails`, `GuardianConsent.controlSentAt`). The page and that email offer "Nisam roditelj ovog
+  korisnika" (`POST /guardian-consent/revoke`): a young child's account is closed (the child is told by email) and its
+  photos purged; a teenager's parent link is removed. Open for the client and legal team: the parent's own verified
+  account, SMS/card/ID checks, or a minimum age equal to the consent age.
 - Auth: email + password (scrypt) and Google (OAuth code flow with PKCE). Sessions are DB rows with a
   hashed token in an HttpOnly cookie shared by `app.` and `api.` (`SESSION_COOKIE_DOMAIN`).
   Google only accepts http redirect URIs on localhost, so OAuth start/callback run on
@@ -173,6 +183,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Parent link (option b, 2026-10-14): minors above the consent age (e.g. 15–17 in Serbia) may name a parent on
   "Moj nalog" (`POST/DELETE /me/parent-link`); it reuses `GuardianConsent` (no migration) and the parent confirms on
   `/guardian-consent` (copy depends on `purpose`). A confirmed parent with that email may share photos with them.
+  When the link ends (removed, replaced or "Nisam ja"), the teenager and that parent are separated on shared photos
+  (`separateFromParent`: the one who joined leaves, the photo is made again).
 - Emails share one branded layout (`renderEmail`): the official Smoki logo (`frontend/public/email/smoki-logo.png`,
   default `APP_URL/email/smoki-logo.png`, override with `EMAIL_LOGO_URL`),
   "Friend for a Lifetime", button plus plain-link fallback, campaign and "automatic message" footer.

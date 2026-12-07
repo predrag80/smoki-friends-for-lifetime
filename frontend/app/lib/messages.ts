@@ -298,7 +298,19 @@ const sr = {
     ],
     parentAccept: "Ja sam roditelj ili staratelj ovog korisnika.",
     parentSubmit: "Potvrđujem",
-    parentConfirmedText: "Hvala. Sada možete zajedno na zajedničke Smoki fotografije."
+    parentConfirmedText: "Hvala. Sada možete zajedno na zajedničke Smoki fotografije.",
+    birthYear: "Vaša godina rođenja",
+    declarationWarning:
+      "Potvrdu sme da da samo roditelj ili zakonski staratelj. Ako ova adresa nije adresa roditelja korisnika, izaberite „Nisam roditelj ovog korisnika”.",
+    notMe: "Nisam roditelj ovog korisnika",
+    revokeConfirm: "Nalog {child} biće zatvoren, a njegove fotografije i filmovi obrisani. Ovo ne može da se poništi.",
+    parentRevokeConfirm:
+      "Veza sa korisnikom {child} biće uklonjena, i više ne možete biti zajedno na Smoki fotografijama.",
+    revokeSubmit: "Da, zatvori nalog",
+    parentRevokeSubmit: "Da, ukloni vezu",
+    revokeCancel: "Odustani",
+    revoked: "Hvala. Nalog je zatvoren, a fotografije i filmovi se brišu.",
+    parentRevoked: "Hvala. Veza je uklonjena."
   },
   account: {
     title: "Moj nalog",
@@ -589,6 +601,10 @@ const sr = {
     USERNAME_TAKEN: "To korisničko ime je zauzeto. Izaberi drugo.",
     INVALID_CREDENTIALS: "Email ili lozinka nisu ispravni.",
     EMAIL_NOT_FOUND: "Ne postoji nalog sa ovom email adresom. Proveri adresu ili napravi nalog.",
+    GUARDIAN_NOT_ADULT: "Saglasnost može da da samo punoletna osoba.",
+    GUARDIAN_EMAIL_NOT_ALLOWED: "Ova adresa pripada nalogu maloletnog korisnika i ne može da potvrdi saglasnost.",
+    GUARDIAN_LIMIT_REACHED: "Sa jedne adrese roditelja može se potvrditi najviše 5 naloga dece.",
+    guardianBirthYearRequired: "Izaberite svoju godinu rođenja.",
     RESET_EMAIL_LIMIT: "Već smo ti poslali link za novu lozinku. Proveri inbox i spam ili pokušaj ponovo za sat vremena.",
     EMAIL_NOT_SENT: "Slanje emaila trenutno ne radi. Pokušaj ponovo za nekoliko minuta.",
     UNAUTHENTICATED: "Prijavi se da nastaviš.",

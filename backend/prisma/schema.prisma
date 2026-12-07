@@ -260,10 +260,17 @@ model GuardianConsent {
   confirmedAt        DateTime?
   confirmedIp        String?
   confirmedUserAgent String?
+  /// Birth year the guardian declared when confirming (must be an adult).
+  guardianBirthYear  Int?
+  /// When the control email ("Nisam ja", GUARDIAN_CONTROL_EMAIL_HOURS after the confirmation) was sent.
+  controlSentAt      DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([guardianEmail])
+  @@index([controlSentAt, confirmedAt])
 }
 
 model Consent {

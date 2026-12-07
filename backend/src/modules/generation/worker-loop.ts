@@ -6,6 +6,7 @@ import { prisma } from "../../lib/prisma.js";
 import { acquireProviderSlot } from "../../lib/provider-gate.js";
 import { recordStat } from "../../lib/stats.js";
 import { closeExpiredUnverifiedAccounts, deleteOldAuthTokens } from "../auth/accounts.js";
+import { sendGuardianControlEmails } from "../guardian/control.js";
 import { sendReminders } from "../reminders/data.js";
 import { claimNextJob, processJob, purgeDeletedAccounts, requeueStaleJobs } from "./jobs.js";
 import { getAiProvider } from "./providers/index.js";
@@ -64,6 +65,7 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
     closeExpiredUnverifiedAccounts()
       .then((count) => count && logger.info({ count }, "Unverified accounts closed"))
       .then(() => deleteOldAuthTokens())
+      .then(() => sendGuardianControlEmails(logger))
       .then(() => purgeDeletedAccounts(logger))
       .catch((error: unknown) => logger.error({ err: error }, "Account purge failed"));
   void purge();
