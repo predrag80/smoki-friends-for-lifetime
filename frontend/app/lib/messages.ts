@@ -273,7 +273,8 @@ const sr = {
     title: "Potvrda email adrese",
     working: "Potvrđujemo tvoju email adresu…",
     success: "Email adresa je potvrđena.",
-    continue: "Idi na moj nalog"
+    continue: "Idi na moj nalog",
+    backToInvite: "Nazad na poziv"
   },
   guardian: {
     title: "Saglasnost roditelja ili staratelja",
@@ -546,6 +547,11 @@ const sr = {
     accept: "Prihvati",
     decline: "Odbij"
   },
+  pendingInvite: {
+    text: "Imaš poziv na zajedničku Smoki fotografiju.",
+    open: "Otvori poziv",
+    dismiss: "Zatvori obaveštenje"
+  },
   invite: {
     title: "Poziv na Zajednički trenutak",
     metaTitle: "Poziv na zajedničku Smoki fotografiju",
@@ -555,7 +561,10 @@ const sr = {
     explain:
       "Kada prihvatiš, tvoja profilna fotografija se koristi da te AI smesti na zajedničku sliku. Fotografiju vide samo osobe koje su na njoj, a ti možeš da je napustiš kad god želiš.",
     validUntil: "Poziv važi do {date}.",
-    needAccount: "Da prihvatiš poziv, prijavi se ili napravi nalog. Posle registracije otvori ovaj link ponovo.",
+    needAccount: "Da prihvatiš poziv, prijavi se ili napravi nalog. Posle registracije i potvrde emaila vraćamo te na ovaj poziv.",
+    notReady: "Da prihvatiš poziv, završi još ove korake na svom nalogu:",
+    notReadyHint: "Poziv te čeka. Kad završiš korake, aplikacija te vraća na njega.",
+    toAccount: "Idi na moj nalog",
     login: "Prijavi se",
     register: "Napravi nalog",
     accept: "Prihvati poziv",

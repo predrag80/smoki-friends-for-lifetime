@@ -211,9 +211,26 @@ export async function consumeAuthToken(tokenId: string): Promise<boolean> {
   return result.count === 1;
 }
 
+/** The verification link; with an open invite it leads back to that invite once the address is verified. */
+export function verificationLink(appUrl: string, token: string, inviteToken?: string | null): string {
+  const invite = inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : "";
+  return `${appUrl}/verify-email?token=${encodeURIComponent(token)}${invite}`;
+}
+
+/** An invite token that may go into the verification link: only an open invite, never arbitrary text. */
+export async function openInviteToken(inviteToken: string | undefined): Promise<string | null> {
+  if (!inviteToken) return null;
+  const invite = await prisma.sharedInvite.findUnique({
+    where: { tokenHash: hashToken(inviteToken) },
+    select: { status: true, expiresAt: true }
+  });
+  return invite?.status === "PENDING" && invite.expiresAt > new Date() ? inviteToken : null;
+}
+
 export async function sendVerificationEmail(
   user: { id: string; email: string; locale: AppLocale },
-  logger: Logger
+  logger: Logger,
+  inviteToken?: string | null
 ): Promise<void> {
   const env = getEnv();
   await prisma.authToken.updateMany({
@@ -224,7 +241,7 @@ export async function sendVerificationEmail(
     userId: user.id,
     ttlMs: env.EMAIL_VERIFICATION_TTL_HOURS * 60 * 60 * 1000
   });
-  const link = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
+  const link = verificationLink(env.APP_URL, token, inviteToken);
   await sendMail(verifyEmailMessage(user.locale, user.email, link, env.UNVERIFIED_ACCOUNT_DAYS), logger);
 }
 

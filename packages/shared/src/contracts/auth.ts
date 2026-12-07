@@ -46,9 +46,14 @@ export const profileFieldsSchema = z.object({
   guardianEmail: emailSchema.optional()
 });
 
+/** Single-use link tokens (invites, emails): URL-safe base64. */
+export const linkTokenPattern = /^[A-Za-z0-9_-]{20,200}$/;
+
 export const registerRequestSchema = profileFieldsSchema.extend({
   email: emailSchema,
-  password: passwordSchema
+  password: passwordSchema,
+  /** The invite the person came from; the verification link leads back to it (decided 2026-12-07). */
+  inviteToken: z.string().regex(linkTokenPattern).optional()
 });
 export type RegisterRequest = z.input<typeof registerRequestSchema>;
 

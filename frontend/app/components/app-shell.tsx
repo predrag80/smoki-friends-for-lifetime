@@ -11,6 +11,7 @@ import { format } from "../lib/messages";
 import { newsQueryKey } from "../lib/story";
 import styles from "./app-shell.module.css";
 import { useMessages } from "./messages-provider";
+import { PendingInviteNotice } from "./pending-invite-notice";
 
 type Tab = { href: string; label: string; icon: LucideIcon; prefixes: string[] };
 
@@ -113,6 +114,7 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
         </div>
       </header>
 
+      {guest ? null : <PendingInviteNotice />}
       <main className={styles.main}>{children}</main>
 
       <footer className={styles.footer}>

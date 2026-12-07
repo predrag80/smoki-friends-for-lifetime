@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { verificationLink } from "./accounts.js";
 import { evaluateRegistration, googleSignInFor, signupPayloadSchema, unverifiedCutoff } from "./registration.js";
 
 const now = new Date("2026-10-08T10:00:00Z");
@@ -91,4 +92,10 @@ test("a signup token carries a Google account or the new password of a mailbox o
   assert.deepEqual(signupPayloadSchema.parse(email), email);
   assert.equal(signupPayloadSchema.safeParse({ provider: "EMAIL", email: "a@example.com" }).success, false);
   assert.equal(signupPayloadSchema.safeParse({ provider: "FACEBOOK", email: "a@example.com" }).success, false);
+});
+
+test("the verification link leads back to the invite the person came from", () => {
+  assert.equal(verificationLink("https://app", "abc"), "https://app/verify-email?token=abc");
+  assert.equal(verificationLink("https://app", "abc", "inv-1_X"), "https://app/verify-email?token=abc&invite=inv-1_X");
+  assert.equal(verificationLink("https://app", "abc", null), "https://app/verify-email?token=abc");
 });

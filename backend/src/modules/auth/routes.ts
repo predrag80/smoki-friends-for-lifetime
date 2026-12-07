@@ -17,6 +17,7 @@ import { isLimitReached, limits, resetLimit, takeLimit } from "../../lib/throttl
 import {
   closeUnverifiedAccount,
   consumeAuthToken,
+  openInviteToken,
   createAccount,
   deleteAccount,
   EmailTakenError,
@@ -116,7 +117,11 @@ export async function authRoutes(app: FastifyInstance) {
     // Per-address limits: registering, deleting and registering again must not flood someone's inbox. Over the limit
     // the account is still made; the user can ask for the email again later.
     if (await takeLimit(limits.verificationEmails(body.email))) {
-      await sendVerificationEmail({ id: account.userId, email: body.email, locale: body.locale }, request.log);
+      await sendVerificationEmail(
+        { id: account.userId, email: body.email, locale: body.locale },
+        request.log,
+        await openInviteToken(body.inviteToken)
+      );
     }
     if (decision.guardianEmail && account.guardianToken && (await takeLimit(limits.guardianEmails(decision.guardianEmail)))) {
       await sendGuardianEmail(

@@ -4,7 +4,7 @@ import type { MeResponse, RegisterRequest } from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { GoogleButton } from "../components/google-button";
 import { useMessages } from "../components/messages-provider";
@@ -22,6 +22,7 @@ import { TextField } from "../components/text-field";
 import ui from "../components/ui.module.css";
 import { apiFetch, errorCode } from "../lib/api";
 import { errorMessage } from "../lib/messages";
+import { inviteHref, isInviteToken, pendingInvite, rememberInvite } from "../lib/pending-invite";
 import { validateRegistrationPhoto } from "../lib/profile";
 import { hasErrors, validateEmailField, validateNewPassword, validatePasswordConfirm } from "../lib/validation";
 
@@ -32,7 +33,8 @@ const accountFieldByServerError: Record<string, keyof AccountErrors> = {
   WEAK_PASSWORD: "password"
 };
 
-export function RegisterForm() {
+/** `invite`: the invite the person came from; after registration the app leads back to it. */
+export function RegisterForm({ invite }: { invite: string | null }) {
   const { locale, messages } = useMessages();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -43,8 +45,14 @@ export function RegisterForm() {
   const [accountErrors, setAccountErrors] = useState<AccountErrors>({});
   const [profileErrors, setProfileErrors] = useState<ProfileErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const inviteToken = isInviteToken(invite) ? invite : null;
+  // Kept for the Google button too: that sign-up comes back through another page.
+  useEffect(() => {
+    if (inviteToken) rememberInvite(inviteToken);
+  }, [inviteToken]);
   const toAccount = () => {
-    router.push("/account");
+    const back = inviteToken ?? pendingInvite();
+    router.push(back ? inviteHref(back) : "/account");
     router.refresh();
   };
   const photo = useRegistrationPhoto(toAccount);
@@ -86,7 +94,12 @@ export function RegisterForm() {
       return;
     }
 
-    register.mutate({ email: email.trim(), password, ...toProfilePayload(profile, derived, locale) });
+    register.mutate({
+      email: email.trim(),
+      password,
+      ...toProfilePayload(profile, derived, locale),
+      ...(inviteToken ? { inviteToken } : {})
+    });
   }
 
   if (photo.retrying) return <RegistrationPhotoRetry state={photo} onSkip={toAccount} />;

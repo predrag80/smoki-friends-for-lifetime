@@ -20,6 +20,7 @@ import {
 import ui from "../../components/ui.module.css";
 import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
+import { inviteHref, pendingInvite } from "../../lib/pending-invite";
 import { validateRegistrationPhoto } from "../../lib/profile";
 import { hasErrors } from "../../lib/validation";
 
@@ -31,7 +32,9 @@ export function CompleteSignupForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [profileErrors, setProfileErrors] = useState<ProfileErrors>({});
   const toAccount = () => {
-    router.push("/account");
+    // Google verified the address already, so an invite the person came from can be accepted right away.
+    const back = pendingInvite();
+    router.push(back ? inviteHref(back) : "/account");
     router.refresh();
   };
   const photo = useRegistrationPhoto(toAccount);

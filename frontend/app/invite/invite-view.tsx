@@ -3,12 +3,13 @@
 import type { InvitePreview, MeResponse } from "@sffl/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMessages } from "../components/messages-provider";
 import ui from "../components/ui.module.css";
 import { apiFetch, ApiError, errorCode } from "../lib/api";
 import { errorMessage, format } from "../lib/messages";
+import { forgetInvite, rememberInvite } from "../lib/pending-invite";
 import { formatShortDateTime, sharedWhen } from "../lib/shared";
 
 /** Page opened from the invite email: preview, then accept or decline after signing in. */
@@ -30,8 +31,17 @@ export function InviteView({ token }: { token: string }) {
     mutationFn: (action: "accept" | "decline") =>
       apiFetch(`/shared/invite/${action}`, { method: "POST", body: { token } }).then(() => action),
     onMutate: () => setError(null),
+    onSuccess: () => forgetInvite(),
     onError: (failure) => setError(errorCode(failure))
   });
+
+  // An open invite is kept through registration, Google sign-in and email verification; a closed one is forgotten.
+  const inviteStatus = preview.data?.status;
+  useEffect(() => {
+    if (!inviteStatus) return;
+    if (inviteStatus === "PENDING") rememberInvite(token);
+    else forgetInvite();
+  }, [inviteStatus, token]);
 
   if (!token || preview.isError) {
     return <p className={ui.error}>{errorMessage(messages, token ? errorCode(preview.error) : "INVITE_NOT_FOUND")}</p>;
@@ -78,10 +88,12 @@ export function InviteView({ token }: { token: string }) {
           <Link className={ui.primary} href={`/login?redirect=${encodeURIComponent(here)}`}>
             {t.login}
           </Link>
-          <Link className={ui.secondary} href="/register">
+          <Link className={ui.secondary} href={`/register?invite=${encodeURIComponent(token)}`}>
             {t.register}
           </Link>
         </>
+      ) : me.data && !me.data.readiness.canCreate ? (
+        <NotReady missing={me.data.readiness.missing} />
       ) : (
         <>
           {error ? (
@@ -97,6 +109,28 @@ export function InviteView({ token }: { token: string }) {
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+/** Signed in, but the account cannot accept yet: what is missing, and where to finish it. */
+function NotReady({ missing }: { missing: MeResponse["readiness"]["missing"] }) {
+  const { messages } = useMessages();
+  const a = messages.account;
+  const labels = { EMAIL_VERIFICATION: a.emailStep, GUARDIAN_CONSENT: a.guardianStep, PHOTO_CONSENT: a.photoStep };
+
+  return (
+    <div className={ui.stack}>
+      <p>{messages.invite.notReady}</p>
+      <ul>
+        {missing.map((step) => (
+          <li key={step}>{labels[step]}</li>
+        ))}
+      </ul>
+      <p className={ui.hint}>{messages.invite.notReadyHint}</p>
+      <Link className={ui.primary} href="/account">
+        {messages.invite.toAccount}
+      </Link>
     </div>
   );
 }
