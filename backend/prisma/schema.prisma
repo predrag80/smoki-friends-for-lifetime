@@ -199,6 +199,9 @@ model User {
   ownedSharedMoment    SharedMoment?       @relation("SharedOwner")
   sharedParticipations SharedParticipant[]
   receivedInvites      SharedInvite[]      @relation("InviteInvitee")
+
+  /// Admin funnel: users registered in a date range.
+  @@index([createdAt])
 }
 
 model Session {
@@ -432,6 +435,7 @@ model Moment {
 
   @@unique([storyId, period])
   @@index([userId])
+  @@index([sourcePhotoId])
 }
 
 /// Async work item processed by the worker. Also the source for daily limits and cost analytics.
@@ -480,6 +484,10 @@ model GenerationJob {
   @@index([momentId])
   @@index([sharedMomentId])
   @@index([filmId])
+  @@index([inputAssetId])
+  @@index([outputAssetId])
+  /// Server-wide AI_DAILY_CAP count across all users.
+  @@index([type, createdAt])
 }
 
 /// "Zajednički trenutak": one photo of the owner with up to four friends who accepted an invite.
@@ -616,6 +624,7 @@ model ShareLink {
 
   @@index([userId])
   @@index([filmId])
+  @@index([momentId])
 }
 
 /// Reminder emails sent (phase 7), for the limit (at most 3, a week apart) and analytics.

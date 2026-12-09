@@ -2,7 +2,7 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
-import Fastify from "fastify";
+import Fastify, { type FastifyError } from "fastify";
 
 import { getEnv } from "./config/env.js";
 import { isAllowedOrigin } from "./lib/origin.js";
@@ -87,6 +87,16 @@ export async function buildServer() {
       message: `Too many requests, retry in ${context.after}`
     })
   });
+
+  // Unexpected errors never send their message to the client (it can name tables, files or hosts): the app gets
+  // the same shape as for every other error. Client errors (bad JSON, rate limit) keep Fastify's answer.
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    const status = error.statusCode && error.statusCode >= 400 && error.statusCode < 600 ? error.statusCode : 500;
+    if (status < 500) return reply.code(status).send(error);
+    request.log.error({ err: error }, "Request failed");
+    return reply.code(status).send({ error: "INTERNAL_ERROR" });
+  });
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "NOT_FOUND" }));
 
   await app.register(healthRoutes);
   await app.register(sceneRoutes);

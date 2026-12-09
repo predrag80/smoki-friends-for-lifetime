@@ -343,7 +343,9 @@ export async function storyRoutes(app: FastifyInstance) {
         OR: [
           { userId },
           { sharedPhotoFor: { participants: { some: { userId } } } },
-          { filmVideoFor: { sharedMoment: onSharedMoment } }
+          { filmVideoFor: { sharedMoment: onSharedMoment } },
+          // The 9:16 version of a group film belongs to the owner, but everyone on it may ask for it and share it.
+          { filmVerticalFor: { sharedMoment: onSharedMoment } }
         ]
       }
     });

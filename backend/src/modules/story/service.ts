@@ -129,7 +129,9 @@ export function parseRange(header: string | undefined, size: number): { start: n
     return { start: Math.max(0, size - suffix), end: size - 1 };
   }
   const start = Number(match[1]);
+  // A last byte before the first is not a valid range: ignored, the whole file is sent (RFC 9110).
+  if (match[2] !== "" && Number(match[2]) < start) return null;
+  if (start >= size) return "invalid";
   const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
-  if (start >= size || end < start) return "invalid";
   return { start, end };
 }

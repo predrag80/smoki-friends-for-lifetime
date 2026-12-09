@@ -138,7 +138,7 @@ test("byte ranges for video playback", () => {
   assert.deepEqual(parseRange("bytes=-100", 1000), { start: 900, end: 999 });
   assert.deepEqual(parseRange("bytes=0-5000", 1000), { start: 0, end: 999 });
   assert.equal(parseRange("bytes=1000-", 1000), "invalid");
-  assert.equal(parseRange("bytes=5-2", 1000), "invalid");
+  assert.equal(parseRange("bytes=5-2", 1000), null);
   assert.equal(parseRange(undefined, 1000), null);
   assert.equal(parseRange("bytes=0-1,5-9", 1000), null);
   assert.equal(parseRange("items=0-1", 1000), null);

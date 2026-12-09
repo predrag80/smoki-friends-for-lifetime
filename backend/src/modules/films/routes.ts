@@ -32,7 +32,13 @@ async function findSharedFilm(token: string) {
       id: true,
       revokedAt: true,
       user: { select: { deletedAt: true } },
-      film: { select: { kind: true, durationMs: true, videoAsset: { select: { storageKey: true, contentType: true } } } }
+      film: {
+        select: {
+          kind: true,
+          durationMs: true,
+          videoAsset: { select: { storageKey: true, contentType: true, byteSize: true } }
+        }
+      }
     }
   });
   if (!link || link.revokedAt || link.user.deletedAt || !link.film?.videoAsset) return null;
@@ -61,7 +67,7 @@ export async function publicShareRoutes(app: FastifyInstance) {
       reply.header("x-robots-tag", "noindex");
       // Short private caching: the film can change (a frame made again) or the link can be turned off.
       const sent = await sendStoredFile(request, reply, shared.video, "private, max-age=300");
-      if (sent.firstBytes) {
+      if (sent.countsAsView) {
         await prisma.shareLink.update({ where: { id: shared.id }, data: { viewCount: { increment: 1 } } }).catch(() => undefined);
         void recordStat("share_link.view");
       }
