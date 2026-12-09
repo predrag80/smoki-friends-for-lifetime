@@ -424,3 +424,33 @@
     align-items: start;
   }
 }
+
+/* Choosing friends for a film with friends. */
+.friendChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.friendChoice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--red, #d91120);
+}
+
+/* People on a film with friends (the author may remove them). */
+.filmPeople {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.filmPeople li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -61,7 +61,8 @@ export function filmDurationMs(frameCount: number, options: { credits?: boolean 
 export function canSharePublicly(film: { kind: FilmKind; hasSharedFrames: boolean; ownerAge: number }): boolean {
   if (film.ownerAge < ADULT_AGE) return false;
   if (film.kind === "SHARED") return false;
-  return !(film.kind === "MASTER" && film.hasSharedFrames);
+  // Frames with other people (a shared photo, a film with friends) are never public.
+  return !film.hasSharedFrames;
 }
 
 /** How many more master films the user may start in the rolling 24-hour window (deleted ones still count). */

@@ -5,15 +5,16 @@ import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { filmInclude, filmRow, onStoryDeleted, storyPhotos } from "../films/data.js";
 import { FREE_FAILURE_CODES } from "../generation/job-runs.js";
+import { displayName } from "../shared/service.js";
 import type { StoryRow } from "./service.js";
 
 type Logger = { error: (obj: object, msg?: string) => void };
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Stories the user started in the rolling 24-hour window, deleted ones included (the STORIES_PER_DAY limit). */
+/** Solo stories the user started in the rolling 24-hour window, deleted ones included (the STORIES_PER_DAY limit). */
 export async function countRecentStories(userId: string, now = new Date(), db: Db = prisma): Promise<number> {
   return db.story.count({
-    where: { userId, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
+    where: { userId, group: false, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
   });
 }
 
@@ -34,13 +35,20 @@ async function countRecentPhotoJobsByMoment(userId: string, now = new Date()): P
   return new Map(groups.map((group) => [group.momentId ?? "", group._count._all]));
 }
 
-/** The user's stories (not deleted), newest first, with what the story DTO needs (`ownerAge`: public links). */
+const personSelect = { id: true, username: true, email: true, deletedAt: true } as const;
+
+/**
+ * The user's stories and the films with friends the user is on (not deleted), newest first, with what the story DTO
+ * needs (`ownerAge`: public links).
+ */
 export async function loadStories(userId: string, ownerAge: number): Promise<StoryRow[]> {
   const [stories, recentJobs] = await Promise.all([
     prisma.story.findMany({
-      where: { userId, deletedAt: null },
+      where: { deletedAt: null, OR: [{ userId }, { participants: { some: { userId } } }] },
       orderBy: { createdAt: "desc" },
       include: {
+        user: { select: personSelect },
+        participants: { orderBy: { joinedAt: "asc" }, select: { user: { select: personSelect } } },
         moments: {
           include: {
             scene: { include: { translations: true } },
@@ -55,10 +63,28 @@ export async function loadStories(userId: string, ownerAge: number): Promise<Sto
 
   return stories.map((story) => {
     const photos = storyPhotos(story.moments);
+    const isAuthor = story.userId === userId;
+    const people: StoryRow["people"] = story.group
+      ? [
+          { userId: null, name: displayName(story.user), role: "AUTHOR", isMe: isAuthor },
+          ...story.participants
+            .filter((participant) => !participant.user.deletedAt)
+            .map((participant) => ({
+              // Only the author removes friends from the film.
+              userId: isAuthor ? participant.user.id : null,
+              name: displayName(participant.user),
+              role: "FRIEND" as const,
+              isMe: participant.user.id === userId
+            }))
+        ]
+      : [];
     return {
       id: story.id,
       moment: story.moment,
       createdAt: story.createdAt,
+      group: story.group,
+      isAuthor,
+      people,
       moments: story.moments.map((moment) => ({
         ...moment,
         latestJob: moment.jobs[0] ?? null,
@@ -68,8 +94,8 @@ export async function loadStories(userId: string, ownerAge: number): Promise<Sto
         ? filmRow(story.film, {
             count: photos.length,
             posterAssetId: photos[0] ?? null,
-            canShareLink: canSharePublicly({ kind: "STORY", hasSharedFrames: false, ownerAge }),
-            viewerIsOwner: true
+            canShareLink: isAuthor && canSharePublicly({ kind: "STORY", hasSharedFrames: story.group, ownerAge }),
+            viewerIsOwner: isAuthor
           })
         : null
     };
@@ -136,6 +162,8 @@ export async function loadStoryStatus(userId: string): Promise<{ pending: number
     WITH "moments" AS (
       SELECT "id" FROM "SharedMoment" WHERE "ownerId" = ${userId}
       UNION SELECT "sharedMomentId" FROM "SharedParticipant" WHERE "userId" = ${userId}
+    ), "groups" AS (
+      SELECT "storyId" AS "id" FROM "StoryParticipant" WHERE "userId" = ${userId}
     )
     SELECT COUNT(*) FILTER (WHERE j."status"::text IN ('QUEUED', 'IN_PROGRESS')) AS "pending",
            COUNT(*) AS "total",
@@ -144,7 +172,9 @@ export async function loadStoryStatus(userId: string): Promise<{ pending: number
     FROM "GenerationJob" j
     WHERE j."userId" = ${userId}
        OR j."sharedMomentId" IN (SELECT "id" FROM "moments")
-       OR j."filmId" IN (SELECT "id" FROM "Film" WHERE "sharedMomentId" IN (SELECT "id" FROM "moments"))`;
+       OR j."filmId" IN (SELECT "id" FROM "Film" WHERE "sharedMomentId" IN (SELECT "id" FROM "moments"))
+       OR j."momentId" IN (SELECT "id" FROM "Moment" WHERE "storyId" IN (SELECT "id" FROM "groups"))
+       OR j."filmId" IN (SELECT "id" FROM "Film" WHERE "storyId" IN (SELECT "id" FROM "groups"))`;
   const row = rows[0];
   const pending = Number(row?.pending ?? 0);
   return { pending, version: `${pending}:${Number(row?.total ?? 0)}:${row?.latest?.getTime() ?? 0}` };

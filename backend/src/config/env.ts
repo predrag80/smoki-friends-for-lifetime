@@ -94,6 +94,8 @@ const envSchema = z.object({
   GENERATIONS_PER_PERIOD_PER_DAY: z.coerce.number().int().positive().default(3),
   /** New stories per user in a rolling 24 h (each story is up to three AI photos; deleted stories still count). */
   STORIES_PER_DAY: z.coerce.number().int().positive().default(3),
+  /** New films with friends per author in a rolling 24 h (open client question 11; deleted ones count). */
+  GROUP_STORIES_PER_DAY: z.coerce.number().int().positive().default(2),
   GENERATION_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
   GENERATION_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
   AI_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(30),

@@ -13,6 +13,7 @@ import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { filmInclude, filmRow, onSharedPhotoRemoved } from "../films/data.js";
+import { separateOnGroupStories } from "../story/participants.js";
 import { FREE_FAILURE_CODES } from "../generation/job-runs.js";
 import { addressedToFilter, displayName, isOpenInvite, sceneTitle, toSharedMomentDto, type SharedRow } from "./service.js";
 
@@ -242,8 +243,10 @@ export async function leaveAllSharedMoments(userId: string, logger: Logger): Pro
 export async function separateFromParent(childId: string, parentEmail: string, logger: Logger): Promise<number> {
   const parent = await prisma.user.findFirst({ where: { email: parentEmail, deletedAt: null }, select: { id: true } });
   if (!parent) return 0;
-  // Their friendship existed only through the parent link (an adult and a minor): it ends with it.
+  // Their friendship existed only through the parent link (an adult and a minor): it ends with it, and they are
+  // separated on films with friends (the parent leaves a film someone else made with both).
   await prisma.friendship.deleteMany({ where: friendPair(childId, parent.id) });
+  await separateOnGroupStories(childId, parent.id, logger, parent.id);
   const together = await prisma.sharedMoment.findMany({
     where: {
       AND: [

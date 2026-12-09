@@ -60,6 +60,9 @@ function Dashboard({ data }: { data: StoryResponse }) {
           <button className={screen.primary} type="button" disabled={!moment || limitReached} onClick={start}>
             {s.createStory}
           </button>
+          <Link className={screen.secondary} href="/story/together">
+            {s.togetherCta}
+          </Link>
         </div>
       </section>
 
@@ -77,6 +80,13 @@ function Dashboard({ data }: { data: StoryResponse }) {
                     <h3>{messages.moments[story.moment]}</h3>
                     <span>{storyDate(story.createdAt)}</span>
                   </div>
+                  {story.group ? (
+                    <p className={screen.mini}>
+                      {format(s.withFriends, {
+                        names: story.people.filter((person) => !person.isMe).map((person) => person.name).join(", ")
+                      })}
+                    </p>
+                  ) : null}
                   <StoryFrames story={story} />
                   <Link className={screen.secondary} href={storyHref(story.id)}>
                     {s.openStory}

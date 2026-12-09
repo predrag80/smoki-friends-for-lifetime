@@ -234,6 +234,27 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   an evolved design that keeps the red colour, logo and brand elements. Both packshots come from the client's V2
   prototype (agreed 2026-12-02; the retro one is a creative reference, its exact look in a given year is not
   confirmed).
+- "Krug prijatelja" and films with friends (client document "Odnos i uključivanje prijatelja", 2026-12-09; replaces
+  the shared moment below, which stays until its data may be removed): an invite connects two accounts for good
+  (`Friendship`, one row per pair; `FriendInvite` by email, username or a one-time link, with the protections of the
+  shared invites: email bound to the verified address, self check first, one answer for the person accepting
+  `FRIEND_NOT_POSSIBLE`, a declined link stays open, limits and the age rule checked again under a lock). Accepting
+  needs a verified email; at most `MAX_FRIENDS` (20) friends and open invites. Either friend may then start a film with
+  friends: a `Story` with `group` and `StoryParticipant` rows (`POST /stories` with `friends`, up to `MAX_FILM_FRIENDS`
+  = 4, 5 people in all). Who started it is its author (only the author chooses people, moment, ages, makes frames
+  again, removes friends or deletes it); the others view, download, share as a file or 9:16, and may leave. Every
+  frame shows everyone (`processGroupPhotoJob`: PHOTO jobs of group stories, the shared-photo generation and checks);
+  Juče and Jednog dana everyone the same age (`groupAgeRange`), Danas everyone their own (`GET /stories/group-options`
+  gives the ranges and the Danas scenes that fit everyone). Rules (`modules/story/group.ts`, checked on create, on
+  regenerate and again in the job): everyone ready for films (account, photo and the revocable `FRIENDS_AI` consent),
+  friends with the author and, until the client decides, with each other (`MUTUAL_FRIENDS_REQUIRED`), and the age rule
+  for every pair. `GROUP_STORIES_PER_DAY` (2) films with friends per author, apart from `STORIES_PER_DAY`. Someone who
+  leaves, is removed, ends the friendship, loses a parent link or deletes the account disappears at once
+  (`removeFromGroupStory`: photos and the videos showing them go, the frames are made again; without friends left the
+  film is deleted). Films with friends are never public (`canSharePublicly`), their frames may go into everyone's
+  master film, and everyone on one gets the "film ready" email. Open for the client (questions document): link
+  forwarding, invite lifetime, blocking, the parent email when a child adds a friend, adding people after a film is
+  made, 16:9 group frames.
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods
   and the user has a username (chosen at registration or on the account page). One per user: a period (Juče / Danas /
   Jednog dana), a scene of that period and, since V2 step 2c (2026-12-01), one age for everyone (visual direction):
@@ -351,7 +372,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
   one request), `/story/result?story=` (progress, then a slideshow preview until the film exists; delete story),
   `/story/frame/[period]?story=` (make again, "Zameni kadar", another age), `/people`, `/films`, `/gallery`, `/news`,
-  `/account`. Without `?story=` the newest story is shown. `error.tsx`, `global-error.tsx` and `not-found.tsx` show
+  `/account`, `/story/together?with=` (friends and moment of a film with friends; the plan is `/story/plan?moment=&with=`).
+  Without `?story=` the newest story is shown. `error.tsx`, `global-error.tsx` and `not-found.tsx` show
   the app's own messages. A failed background refresh keeps the screen and its data; only a first load that fails
   shows the error with "Pokušaj ponovo". Queries retry only network and server errors (twice). While something is
   made the app polls the small `GET /story/status` (pending jobs and a version, one query; every 3 s, every 10 s after

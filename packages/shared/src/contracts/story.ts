@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_FILM_FRIENDS } from "../domain/friends.js";
 import { lifePeriods } from "../domain/life-periods.js";
 import { smokiMoments } from "../domain/moments.js";
 import { territories } from "../domain/scenes.js";
@@ -38,7 +39,16 @@ export const storyErrorCodes = [
   "RATE_LIMITED",
   "AI_DAILY_CAP_REACHED",
   /** PHOTO_UPLOADS_PER_DAY face photos in 24 h (fewer before the email is verified). */
-  "UPLOAD_LIMIT_REACHED"
+  "UPLOAD_LIMIT_REACHED",
+  /** GROUP_STORIES_PER_DAY films with friends in 24 h. */
+  "GROUP_STORY_LIMIT_REACHED",
+  /** The chosen friends cannot be on one film (not all ready, not all friends, or the age rules); one answer. */
+  "GROUP_NOT_POSSIBLE",
+  /** A chosen age or scene does not fit everyone on the film. */
+  "GROUP_AGE_NOT_POSSIBLE",
+  /** The author has not allowed films with friends (FRIENDS_AI consent). */
+  "FRIENDS_CONSENT_REQUIRED",
+  "NOT_PARTICIPANT"
 ] as const;
 export type StoryErrorCode = (typeof storyErrorCodes)[number];
 
@@ -63,9 +73,31 @@ export const createStoryRequestSchema = z.object({
     .max(lifePeriods.length)
     .refine((frames) => new Set(frames.map((frame) => frame.period)).size === frames.length, {
       message: "Each period may appear only once"
-    })
+    }),
+  /** A film with friends (client document of 2026-12-09): the friends the author chose, besides the author. */
+  friends: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(MAX_FILM_FRIENDS)
+    .refine((ids) => new Set(ids).size === ids.length, { message: "Each friend may appear only once" })
+    .optional()
 });
 export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
+
+/**
+ * GET /stories/group-options?friends=…: what a film with these friends allows. Juče and Jednog dana: the age range
+ * everyone can share; Danas: the scenes that fit everyone's own age (no single age is shared).
+ */
+export const groupOptionsResponseSchema = z.object({
+  friends: z.array(z.object({ userId: z.string(), name: z.string() })),
+  ranges: z.object({
+    YESTERDAY: z.object({ min: z.number(), max: z.number() }).nullable(),
+    SOMEDAY: z.object({ min: z.number(), max: z.number() }).nullable()
+  }),
+  todaySceneIds: z.array(z.string()),
+  groupStoriesLeft: z.number()
+});
+export type GroupOptionsResponse = z.infer<typeof groupOptionsResponseSchema>;
 
 export const createStoryResponseSchema = z.object({ id: z.string() });
 export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>;
@@ -97,10 +129,23 @@ export const momentDtoSchema = z.object({
 export type MomentDto = z.infer<typeof momentDtoSchema>;
 
 /** One story: the Smoki moment the user picked and its frames (Juče, Danas, Jednog dana). */
+/** Someone on a film with friends. `userId` only in the author's view (to remove a friend from the film). */
+export const storyPersonSchema = z.object({
+  userId: z.string().nullable(),
+  name: z.string(),
+  role: z.enum(["AUTHOR", "FRIEND"]),
+  isMe: z.boolean()
+});
+export type StoryPerson = z.infer<typeof storyPersonSchema>;
+
 export const storyDtoSchema = z.object({
   id: z.string(),
   moment: z.enum(smokiMoments),
   createdAt: z.string(),
+  /** A film with friends; `isAuthor` false for a film a friend made with this user (view, share, leave). */
+  group: z.boolean(),
+  isAuthor: z.boolean(),
+  people: z.array(storyPersonSchema),
   /** Ordered Juče, Danas, Jednog dana; a period without a scene has no frame. */
   moments: z.array(momentDtoSchema),
   /** The story's film; made automatically once its frames are done. */
@@ -118,10 +163,17 @@ export const storyResponseSchema = z.object({
   stories: z.array(storyDtoSchema),
   /** New stories the user may still start in the rolling 24-hour window. */
   storiesLeft: z.number(),
+  /** New films with friends the user may still start in the rolling 24-hour window. */
+  groupStoriesLeft: z.number(),
   /** Master films from the Galerija, newest first. */
   masterFilms: z.array(filmDtoSchema),
   masterFilmsLeft: z.number(),
-  limits: z.object({ generationsPerPeriodPerDay: z.number(), storiesPerDay: z.number(), masterFilmsPerDay: z.number() }),
+  limits: z.object({
+    generationsPerPeriodPerDay: z.number(),
+    storiesPerDay: z.number(),
+    groupStoriesPerDay: z.number(),
+    masterFilmsPerDay: z.number()
+  }),
   shared: sharedSectionSchema
 });
 export type StoryResponse = z.infer<typeof storyResponseSchema>;

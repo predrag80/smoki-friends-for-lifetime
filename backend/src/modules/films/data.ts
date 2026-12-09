@@ -164,6 +164,23 @@ export async function onSharedPhotoRemoved(db: Db, sharedMomentId: string, leftU
   return keys;
 }
 
+/**
+ * Someone left a film with friends: every film that shows its frames loses its video now (it shows that person), the
+ * person's own master films lose those frames, and the other master films are made again.
+ */
+export async function onGroupFramesRemoved(db: Db, storyId: string, momentIds: string[], leftUserId: string): Promise<string[]> {
+  const keys = await removeMasterFrames(db, { momentId: { in: momentIds }, film: { userId: leftUserId } });
+  const films = await db.film.findMany({
+    where: { OR: [{ storyId }, { kind: "MASTER", frames: { some: { momentId: { in: momentIds } } } }] },
+    select: { ...filmVideos, userId: true, kind: true }
+  });
+  for (const film of films) {
+    keys.push(...(await dropVideo(db, film)));
+    if (film.kind === "MASTER") await enqueueFilmRender(db, film);
+  }
+  return keys;
+}
+
 /** Before a shared moment is deleted: its group film goes, and every master film loses the photo. */
 export async function onSharedMomentDeleted(db: Db, sharedMomentId: string): Promise<string[]> {
   const keys = await removeMasterFrames(db, { sharedMomentId });
@@ -187,14 +204,22 @@ export async function countRecentMasterFilms(userId: string, now = new Date(), d
   });
 }
 
-/** Frames a master film may use: the user's own frames with a photo and shared photos the user is on. */
+/** Frames a master film may use: the user's own frames, frames of films with friends and shared photos the user is on. */
 export async function loadAvailableFrames(
   userId: string,
   request: { momentIds: string[]; sharedMomentIds: string[] }
 ): Promise<{ moments: Set<string>; sharedMoments: Set<string> }> {
   const [moments, shared] = await Promise.all([
     prisma.moment.findMany({
-      where: { id: { in: request.momentIds }, userId, photoAssetId: { not: null }, story: { deletedAt: null } },
+      where: {
+        id: { in: request.momentIds },
+        photoAssetId: { not: null },
+        // Own frames, and frames of films with friends the user is on.
+        OR: [
+          { userId, story: { deletedAt: null } },
+          { story: { deletedAt: null, participants: { some: { userId } } } }
+        ]
+      },
       select: { id: true }
     }),
     prisma.sharedMoment.findMany({
@@ -261,7 +286,7 @@ export async function loadMasterFilms(userId: string, ownerAge: number): Promise
         orderBy: { position: "asc" },
         select: {
           sharedMomentId: true,
-          moment: { select: { photoAssetId: true } },
+          moment: { select: { photoAssetId: true, story: { select: { group: true } } } },
           sharedMoment: { select: { photoAssetId: true } }
         }
       }
@@ -274,7 +299,7 @@ export async function loadMasterFilms(userId: string, ownerAge: number): Promise
     });
     const canShareLink = canSharePublicly({
       kind: film.kind,
-      hasSharedFrames: film.frames.some((frame) => frame.sharedMomentId !== null),
+      hasSharedFrames: film.frames.some((frame) => frame.sharedMomentId !== null || frame.moment?.story.group === true),
       ownerAge
     });
     return filmRow(film, { count: film.frames.length, posterAssetId: photos[0] ?? null, canShareLink, viewerIsOwner: true });

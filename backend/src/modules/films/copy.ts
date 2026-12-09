@@ -26,8 +26,17 @@ function fill(template: string, values: Record<string, string | number>): string
 export type FrameText = { kicker: string; caption: string };
 
 /** "JUČE" / "Bioskop od ćebadi · 9 godina" for a solo frame. */
-export function soloFrameText(copy: FilmCopy, frame: { period: LifePeriod; sceneTitle: string; age: number }): FrameText {
-  return { kicker: copy.periods[frame.period], caption: `${frame.sceneTitle} · ${fill(copy.age, { age: frame.age })}` };
+/** A frame of a story; `age` null for Danas of a film with friends, where everyone keeps their own age. */
+export function soloFrameText(copy: FilmCopy, frame: { period: LifePeriod; sceneTitle: string; age: number | null }): FrameText {
+  return {
+    kicker: copy.periods[frame.period],
+    caption: frame.age === null ? frame.sceneTitle : `${frame.sceneTitle} · ${fill(copy.age, { age: frame.age })}`
+  };
+}
+
+/** The age shown on a story frame: none for Danas of a film with friends (everyone their own age). */
+export function frameAge(group: boolean, period: LifePeriod, targetAge: number): number | null {
+  return group && period === "TODAY" ? null : targetAge;
 }
 
 /** "ZAJEDNIČKI TRENUTAK" / "Loža budućnosti · svi sa 70 godina" (Danas: only the scene). */

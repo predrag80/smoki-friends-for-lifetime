@@ -6,11 +6,12 @@ import {
   momentSceneOptions,
   nextMomentScene,
   scenesForAge,
+  type GroupOptionsResponse,
   type LifePeriod,
   type RegenerateMomentRequest,
   type StoryResponse
 } from "@sffl/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -44,6 +45,14 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
   const available = useAvailableScenes(data.currentAge);
   const [age, setAge] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A film with friends: its author picks ages and scenes that fit everyone on it.
+  const friendIds = story?.isAuthor ? story.people.flatMap((person) => (person.userId ? [person.userId] : [])) : [];
+  const group = useQuery({
+    queryKey: ["group-options", friendIds.join(",")],
+    queryFn: () => apiFetch<GroupOptionsResponse>(`/stories/group-options?friends=${encodeURIComponent(friendIds.join(","))}`),
+    enabled: Boolean(story?.group && story.isAuthor && friendIds.length > 0),
+    retry: false
+  });
 
   const regenerate = useMutation({
     mutationFn: (body: RegenerateMomentRequest) =>
@@ -74,10 +83,16 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
     );
   }
 
-  const range = getPeriodAgeRange(period, data.currentAge);
+  const groupOptions = story.group ? (group.data ?? null) : null;
+  const range =
+    story.group && period !== "TODAY"
+      ? (groupOptions?.ranges[period] ?? null)
+      : getPeriodAgeRange(period, data.currentAge);
   const chosenAge = age ?? moment.targetAge;
   const ageChanged = chosenAge !== moment.targetAge;
-  const fitting = scenesForAge(available.scenes[period] ?? [], chosenAge);
+  const fitting = scenesForAge(available.scenes[period] ?? [], chosenAge).filter(
+    (id) => !(story.group && period === "TODAY") || (groupOptions?.todaySceneIds.includes(id) ?? false)
+  );
   // "Iznenadi me" swaps within the moment of the frame's scene; the seed keeps the order stable per story.
   const swapMoment = frameMoment(story.moment, moment.scene.id);
   const random = () => seededRandom(seedFromText(story.id));
@@ -97,7 +112,11 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
         {s.periods[period]} · {messages.moments[story.moment]}
       </span>
       <h1 className={screen.title}>{s.frameTitle}</h1>
-      <p className={screen.description}>{format(s.frameCaption, { scene: moment.scene.title, age: moment.targetAge })}</p>
+      <p className={screen.description}>
+        {story.group && period === "TODAY"
+          ? moment.scene.title
+          : format(s.frameCaption, { scene: moment.scene.title, age: moment.targetAge })}
+      </p>
 
       <div className={styles.bigImage}>
         {moment.photoUrl ? (
@@ -137,7 +156,11 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
           </button>
         ) : null}
 
-        {moment.generationsLeft <= 0 ? (
+        {!story.isAuthor ? (
+          <p className={screen.note}>
+            {format(s.onlyAuthor, { name: story.people.find((person) => person.role === "AUTHOR")?.name ?? "" })}
+          </p>
+        ) : moment.generationsLeft <= 0 ? (
           <p className={screen.note}>{s.limitReached}</p>
         ) : (
           <>

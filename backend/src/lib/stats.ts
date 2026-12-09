@@ -15,6 +15,8 @@ export const statMetrics = [
   "photo.rejected", // dimension: reason
   "story.created", // dimension: Smoki moment
   "story.deleted",
+  "story.group_created", // dimension: Smoki moment
+  "story.participant_left",
   "photo.regenerated", // dimension: SAME | SCENE | OTHER_AGE
   "photo.generated", // dimension: period
   "photo.failed", // dimension: error code

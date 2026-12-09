@@ -7,6 +7,7 @@ import {
   type MomentDto,
   type SmokiMoment,
   type StoryDto,
+  type StoryPerson,
   type StoryFrameRequest,
   type Territory
 } from "@sffl/shared";
@@ -69,7 +70,16 @@ export function sortMoments<T extends { period: LifePeriod }>(moments: T[]): T[]
   return [...moments].sort((a, b) => periodOrder[a.period] - periodOrder[b.period]);
 }
 
-export type StoryRow = { id: string; moment: SmokiMoment; createdAt: Date; moments: MomentRow[]; film: FilmRow | null };
+export type StoryRow = {
+  id: string;
+  moment: SmokiMoment;
+  createdAt: Date;
+  group: boolean;
+  isAuthor: boolean;
+  people: StoryPerson[];
+  moments: MomentRow[];
+  film: FilmRow | null;
+};
 
 type DtoOptions = { apiUrl: string; appUrl: string; locale: AppLocale; dailyLimit: number };
 
@@ -79,7 +89,13 @@ export function toStoryDto(row: StoryRow, options: DtoOptions): StoryDto {
     id: row.id,
     moment: row.moment,
     createdAt: row.createdAt.toISOString(),
-    moments: sortMoments(row.moments).map((moment) => toMomentDto(moment, options)),
+    group: row.group,
+    isAuthor: row.isAuthor,
+    people: row.people,
+    // Only the author makes frames again; a friend on the film sees no tries.
+    moments: sortMoments(row.moments).map((moment) =>
+      toMomentDto(moment, row.isAuthor ? options : { ...options, dailyLimit: 0 })
+    ),
     film: row.film ? toFilmDto(row.film, { apiUrl: options.apiUrl, appUrl: options.appUrl }) : null
   };
 }

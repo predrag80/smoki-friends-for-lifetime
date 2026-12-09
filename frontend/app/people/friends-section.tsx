@@ -81,7 +81,7 @@ export function FriendsSection() {
   );
 }
 
-function FilmsConsent() {
+export function FilmsConsent() {
   const { messages } = useMessages();
   const f = messages.friends;
   const queryClient = useQueryClient();

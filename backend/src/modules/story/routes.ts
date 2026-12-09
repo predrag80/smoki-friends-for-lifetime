@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import {
   createStoryRequestSchema,
+  GENERATION_WINDOW_MS,
   getAge,
   masterFilmsLeft,
   regenerateMomentRequestSchema,
   sceneFitsFrame,
   storiesLeft,
   type CreateStoryResponse,
+  type GroupOptionsResponse,
   type StoryResponse,
   type StoryStatusResponse
 } from "@sffl/shared";
@@ -32,6 +34,8 @@ import { loadSharedSection } from "../shared/data.js";
 import { countRecentMasterFilms, loadMasterFilms } from "../films/data.js";
 import { toFilmDto } from "../films/service.js";
 import { countRecentStories, deleteStory, loadStories, loadStoryStatus } from "./data.js";
+import { checkGroup, checkGroupFrames, countRecentGroupStories, groupOptions, storyMembers } from "./group.js";
+import { removeFromGroupStory } from "./participants.js";
 import { sendStoredFile } from "../../lib/send-media.js";
 import { recordRejection, recordStat } from "../../lib/stats.js";
 import { limits, takeLimit } from "../../lib/throttle.js";
@@ -86,11 +90,12 @@ export async function storyRoutes(app: FastifyInstance) {
     const userId = getUserId(request);
     const user = await loadUser(userId);
     const currentAge = getAge({ month: user.birthMonth, year: user.birthYear });
-    const [me, photo, stories, recentStories, masterFilms, recentMasterFilms] = await Promise.all([
+    const [me, photo, stories, recentStories, recentGroupStories, masterFilms, recentMasterFilms] = await Promise.all([
       loadMe(userId),
       latestSourcePhoto(userId),
       loadStories(userId, currentAge),
       countRecentStories(userId),
+      countRecentGroupStories(userId, new Date(Date.now() - GENERATION_WINDOW_MS)),
       loadMasterFilms(userId, currentAge),
       countRecentMasterFilms(userId)
     ]);
@@ -104,11 +109,13 @@ export async function storyRoutes(app: FastifyInstance) {
       sourcePhoto: photo ? { id: photo.id, url: mediaUrl(env.API_URL, photo.id) } : null,
       stories: stories.map((story) => toStoryDto(story, dtoOptions)),
       storiesLeft: storiesLeft(recentStories, env.STORIES_PER_DAY),
+      groupStoriesLeft: Math.max(0, env.GROUP_STORIES_PER_DAY - recentGroupStories),
       masterFilms: masterFilms.map((film) => toFilmDto(film, urls)),
       masterFilmsLeft: masterFilmsLeft(recentMasterFilms, env.MASTER_FILMS_PER_DAY),
       limits: {
         generationsPerPeriodPerDay: env.GENERATIONS_PER_PERIOD_PER_DAY,
         storiesPerDay: env.STORIES_PER_DAY,
+        groupStoriesPerDay: env.GROUP_STORIES_PER_DAY,
         masterFilmsPerDay: env.MASTER_FILMS_PER_DAY
       },
       shared: await loadSharedSection(userId, user)
@@ -198,9 +205,16 @@ export async function storyRoutes(app: FastifyInstance) {
     if (!(await loadMe(userId)).readiness.canCreate) return fail(reply, 403, "NOT_READY");
     const guard = await aiGuard(userId, { checkCap: true });
     if (guard) return fail(reply, guard.status, guard.code);
-    if ((await countRecentStories(userId)) >= env.STORIES_PER_DAY) return fail(reply, 429, "STORY_LIMIT_REACHED");
+    const { moment, frames, friends } = parsed.data;
+    const since = new Date(Date.now() - GENERATION_WINDOW_MS);
+    if (friends) {
+      if ((await countRecentGroupStories(userId, since)) >= env.GROUP_STORIES_PER_DAY) {
+        return fail(reply, 429, "GROUP_STORY_LIMIT_REACHED");
+      }
+    } else if ((await countRecentStories(userId)) >= env.STORIES_PER_DAY) {
+      return fail(reply, 429, "STORY_LIMIT_REACHED");
+    }
 
-    const { moment, frames } = parsed.data;
     const [user, photo, scenes] = await Promise.all([
       loadUser(userId),
       latestSourcePhoto(userId),
@@ -212,18 +226,37 @@ export async function storyRoutes(app: FastifyInstance) {
     if (!photo) return fail(reply, 409, "NO_SOURCE_PHOTO");
 
     const currentAge = getAge({ month: user.birthMonth, year: user.birthYear });
-    const problem = checkStoryFrames(moment, frames, currentAge, new Map(scenes.map((scene) => [scene.id, scene])));
-    if (problem) return fail(reply, 422, problem.error);
+    const sceneMap = new Map(scenes.map((scene) => [scene.id, scene]));
+    if (friends) {
+      // A film with friends (client document of 2026-12-09): everyone ready, friends, allowed together, and every
+      // frame possible for everyone.
+      const group = await checkGroup(userId, friends);
+      if (!group.ok) return fail(reply, group.error === "FRIENDS_CONSENT_REQUIRED" ? 403 : 422, group.error);
+      const frameProblem = checkGroupFrames(moment, frames, group.members.map((member) => member.age), sceneMap);
+      if (frameProblem) return fail(reply, 422, frameProblem);
+    } else {
+      const problem = checkStoryFrames(moment, frames, currentAge, sceneMap);
+      if (problem) return fail(reply, 422, problem.error);
+    }
 
-    // The limit is checked again under a lock, so parallel requests cannot all pass it (each story is 3 AI photos).
+    // The limits are checked again under a lock, so parallel requests cannot all pass them (each story is 3 AI
+    // photos); so are the friends, who may have changed meanwhile.
     const story = await prisma.$transaction(async (tx) => {
       await lockKey(tx, `stories:${userId}`);
-      if ((await countRecentStories(userId, new Date(), tx)) >= env.STORIES_PER_DAY) return "STORY_LIMIT_REACHED";
+      if (friends) {
+        if ((await countRecentGroupStories(userId, since, tx)) >= env.GROUP_STORIES_PER_DAY) return "GROUP_STORY_LIMIT_REACHED";
+        const group = await checkGroup(userId, friends, tx);
+        if (!group.ok) return group.error;
+      } else if ((await countRecentStories(userId, new Date(), tx)) >= env.STORIES_PER_DAY) {
+        return "STORY_LIMIT_REACHED";
+      }
       if (await aiCapReachedInTx(tx, frames.length)) return "AI_DAILY_CAP_REACHED";
       return tx.story.create({
         data: {
           userId,
           moment,
+          group: Boolean(friends),
+          participants: friends ? { create: friends.map((friendId) => ({ userId: friendId })) } : undefined,
           moments: {
             create: frames.map((frame) => ({
               userId,
@@ -245,8 +278,11 @@ export async function storyRoutes(app: FastifyInstance) {
         }
       });
     });
-    if (typeof story === "string") return fail(reply, 429, story);
-    void recordStat("story.created", { dimension: moment });
+    if (typeof story === "string") {
+      const status = story === "FRIENDS_CONSENT_REQUIRED" ? 403 : story === "GROUP_NOT_POSSIBLE" ? 422 : 429;
+      return fail(reply, status, story);
+    }
+    void recordStat(friends ? "story.group_created" : "story.created", { dimension: moment });
     return reply.code(201).send({ id: story.id } satisfies CreateStoryResponse);
   });
 
@@ -257,6 +293,41 @@ export async function storyRoutes(app: FastifyInstance) {
     if (result === "GENERATION_IN_PROGRESS") return fail(reply, 409, "GENERATION_IN_PROGRESS");
     void recordStat("story.deleted");
     return reply.code(204).send();
+  });
+
+  /** The author removes a friend from a film with friends; the frames are made again without them. */
+  app.delete<{ Params: { id: string; userId: string } }>("/stories/:id/participants/:userId", async (request, reply) => {
+    const story = await prisma.story.findFirst({
+      where: { id: request.params.id, userId: getUserId(request), group: true, deletedAt: null },
+      select: { id: true }
+    });
+    if (!story) return fail(reply, 404, "NOT_FOUND");
+    const result = await removeFromGroupStory(story.id, request.params.userId, request.log);
+    if (result === "NOT_FOUND") return fail(reply, 404, "NOT_PARTICIPANT");
+    return reply.code(204).send();
+  });
+
+  /** A friend leaves a film another person made with them (client document: anyone may leave a film). */
+  app.delete<{ Params: { id: string } }>("/stories/:id/participation", async (request, reply) => {
+    const result = await removeFromGroupStory(request.params.id, getUserId(request), request.log);
+    if (result === "NOT_FOUND") return fail(reply, 404, "NOT_PARTICIPANT");
+    return reply.code(204).send();
+  });
+
+  /** What a film with these friends allows (ages for Juče and Jednog dana, Danas scenes), before it is planned. */
+  app.get<{ Querystring: { friends?: string } }>("/stories/group-options", async (request, reply) => {
+    const env = getEnv();
+    const userId = getUserId(request);
+    const friends = (request.query.friends ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+    const group = await checkGroup(userId, friends);
+    if (!group.ok) return fail(reply, group.error === "FRIENDS_CONSENT_REQUIRED" ? 403 : 422, group.error);
+    const recent = await countRecentGroupStories(userId, new Date(Date.now() - GENERATION_WINDOW_MS));
+    const answer: GroupOptionsResponse = {
+      friends: group.members.slice(1).map((member) => ({ userId: member.id, name: member.name })),
+      ...(await groupOptions(group.members.map((member) => member.age))),
+      groupStoriesLeft: Math.max(0, env.GROUP_STORIES_PER_DAY - recent)
+    };
+    return reply.send(answer);
   });
 
   /** New photo for one frame of a story (optionally another scene and/or age), within the daily limit. */
@@ -271,8 +342,9 @@ export async function storyRoutes(app: FastifyInstance) {
 
     const moment = await prisma.moment.findFirst({
       where: { id: request.params.id, userId },
-      include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 }, story: { select: { moment: true } } }
+      include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 }, story: { select: { moment: true, group: true } } }
     });
+    // Only the author (the moment's owner) makes a frame again; a friend on the film cannot.
     if (!moment) return fail(reply, 404, "NOT_FOUND");
 
     const latest = moment.jobs[0];
@@ -306,6 +378,21 @@ export async function storyRoutes(app: FastifyInstance) {
     if ("error" in choice) return fail(reply, 422, choice.error);
     const targetAge = choice.age;
 
+    // A film with friends: everyone must still be allowed on it, and the new age or scene must fit everyone.
+    const groupFriends = moment.story.group ? (await storyMembers(moment.storyId)).friendIds : null;
+    if (groupFriends) {
+      const group = await checkGroup(userId, groupFriends);
+      if (!group.ok) return fail(reply, group.error === "FRIENDS_CONSENT_REQUIRED" ? 403 : 422, group.error);
+      const frame = { period: moment.period, sceneId, targetAge };
+      const frameProblem = checkGroupFrames(
+        moment.story.moment,
+        [frame],
+        group.members.map((member) => member.age),
+        new Map(scene ? [[scene.id, scene]] : [])
+      );
+      if (frameProblem) return fail(reply, 422, frameProblem);
+    }
+
     // Checked again under a lock: parallel requests must not queue more photos than the limit allows.
     const blocked = await prisma.$transaction(async (tx) => {
       await lockKey(tx, `moment:${moment.id}`);
@@ -318,6 +405,7 @@ export async function storyRoutes(app: FastifyInstance) {
       if ((await countRecentPhotoJobs(moment.id, new Date(), tx)) >= env.GENERATIONS_PER_PERIOD_PER_DAY) {
         return "DAILY_LIMIT_REACHED";
       }
+      if (groupFriends && !(await checkGroup(userId, groupFriends, tx)).ok) return "GROUP_NOT_POSSIBLE";
       if (await aiCapReachedInTx(tx, 1)) return "AI_DAILY_CAP_REACHED";
       await tx.moment.update({
         where: { id: moment.id },
@@ -333,7 +421,9 @@ export async function storyRoutes(app: FastifyInstance) {
       });
       return null;
     });
-    if (blocked) return fail(reply, blocked === "GENERATION_IN_PROGRESS" ? 409 : 429, blocked);
+    if (blocked) {
+      return fail(reply, blocked === "GENERATION_IN_PROGRESS" ? 409 : blocked === "GROUP_NOT_POSSIBLE" ? 422 : 429, blocked);
+    }
     void recordStat("photo.regenerated", {
       dimension: sceneId !== moment.sceneId ? "SCENE" : targetAge !== moment.targetAge ? "OTHER_AGE" : "SAME"
     });
@@ -347,6 +437,7 @@ export async function storyRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/media/:id", async (request, reply) => {
     const userId = getUserId(request);
     const onSharedMoment = { OR: [{ ownerId: userId }, { participants: { some: { userId } } }] };
+    const onGroupStory = { deletedAt: null, participants: { some: { userId } } };
     const asset = await prisma.mediaAsset.findFirst({
       where: {
         id: request.params.id,
@@ -356,7 +447,11 @@ export async function storyRoutes(app: FastifyInstance) {
           { sharedPhotoFor: { participants: { some: { userId } } } },
           { filmVideoFor: { sharedMoment: onSharedMoment } },
           // The 9:16 version of a group film belongs to the owner, but everyone on it may ask for it and share it.
-          { filmVerticalFor: { sharedMoment: onSharedMoment } }
+          { filmVerticalFor: { sharedMoment: onSharedMoment } },
+          // Frames and films of a film with friends: everyone on it.
+          { photoForMoment: { story: onGroupStory } },
+          { filmVideoFor: { story: onGroupStory } },
+          { filmVerticalFor: { story: onGroupStory } }
         ]
       }
     });

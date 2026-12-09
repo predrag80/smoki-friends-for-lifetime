@@ -9,6 +9,7 @@ import { recordStat } from "../../lib/stats.js";
 import { toDeliveryImage } from "../../lib/images.js";
 import { deleteObjects, getObject, listObjectKeys, mediaKey, putObject } from "../../lib/storage.js";
 import { leaveAllSharedMoments } from "../shared/data.js";
+import { leaveAllGroupStories } from "../story/participants.js";
 import { getPackshotFor } from "./product-reference.js";
 import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
 import { buildPhotoPrompt } from "./prompt.js";
@@ -17,6 +18,7 @@ import type { GeneratedImage, ImageInput } from "./providers/types.js";
 import { isBetterCandidate, likenessVerdict, qaFields, qualityVerdict, type Verdict } from "./quality.js";
 import { FREE_FAILURE_CODES, isOutOfAttempts, saveOrRemove, workerLostError } from "./job-runs.js";
 import { nextRetryDelay } from "./retry.js";
+import { processGroupPhotoJob } from "./group-photo.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
 import { processFilmJob } from "../films/job.js";
 import { onMomentPhotoReady, onSharedMomentDeleted } from "../films/data.js";
@@ -116,7 +118,16 @@ export async function requeueStaleJobs(): Promise<number> {
 export async function processJob(jobId: string, provider: AiProvider, logger: Logger): Promise<void> {
   const { type } = await prisma.generationJob.findUniqueOrThrow({ where: { id: jobId }, select: { type: true } });
   if (type === "SHARED_PHOTO") return processSharedPhotoJob(jobId, provider, logger);
-  if (type === "PHOTO") return processPhotoJob(jobId, provider, logger);
+  if (type === "PHOTO") {
+    // A frame of a film with friends shows everyone on it.
+    const owner = await prisma.generationJob.findUnique({
+      where: { id: jobId },
+      select: { moment: { select: { story: { select: { group: true } } } } }
+    });
+    return owner?.moment?.story.group
+      ? processGroupPhotoJob(jobId, provider, logger)
+      : processPhotoJob(jobId, provider, logger);
+  }
   if (type === "FILM" || type === "FILM_VERTICAL") return processFilmJob(jobId, logger);
   await prisma.generationJob.update({
     where: { id: jobId },
@@ -368,6 +379,7 @@ async function purgeAccount(user: PurgedUser, logger: Logger): Promise<void> {
   // Shared photos of other people that show this user are removed and made again without them; the user's own
   // shared photo also leaves the master films of the friends on it.
   await leaveAllSharedMoments(user.id, logger);
+  await leaveAllGroupStories(user.id, logger);
   const owned = await prisma.sharedMoment.findUnique({ where: { ownerId: user.id }, select: { id: true } });
   const filmKeys = owned ? await prisma.$transaction((tx) => onSharedMomentDeleted(tx, owned.id)) : [];
   await deleteObjects([...user.mediaAssets.map((asset) => asset.storageKey), ...filmKeys]);

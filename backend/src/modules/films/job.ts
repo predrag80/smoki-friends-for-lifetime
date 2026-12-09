@@ -11,7 +11,7 @@ import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage
 import { isOutOfAttempts, saveOrRemove, workerLostError } from "../generation/job-runs.js";
 import { nextRetryDelay } from "../generation/retry.js";
 import { displayName } from "../shared/service.js";
-import { creditsLine, filmCopy, sharedFrameText, soloFrameText, type FrameText } from "./copy.js";
+import { creditsLine, filmCopy, frameAge, sharedFrameText, soloFrameText, type FrameText } from "./copy.js";
 import { notifyFilmReady } from "../reminders/data.js";
 import { dropVertical, enqueueFilmRender } from "./data.js";
 import { renderFilm } from "./render.js";
@@ -42,6 +42,9 @@ async function loadFilmContent(film: { id: string; userId: string; kind: string 
     const story = await prisma.film.findUniqueOrThrow({ where: { id: film.id } }).story({
       select: {
         deletedAt: true,
+        group: true,
+        user: person,
+        participants: { orderBy: { joinedAt: "asc" }, select: { user: person } },
         moments: {
           where: { photoAssetId: { not: null } },
           select: { period: true, targetAge: true, scene: { select: sceneSelect }, photoAsset: { select: { storageKey: true } } }
@@ -56,12 +59,18 @@ async function loadFilmContent(film: { id: string; userId: string; kind: string 
           ? [
               {
                 storageKey: moment.photoAsset.storageKey,
-                ...soloFrameText(copy, { period: moment.period, sceneTitle: title(moment.scene.translations, moment.scene.id, locale), age: moment.targetAge })
+                ...soloFrameText(copy, {
+                  period: moment.period,
+                  sceneTitle: title(moment.scene.translations, moment.scene.id, locale),
+                  age: frameAge(story.group, moment.period, moment.targetAge)
+                })
               }
             ]
           : []
       );
-    return { frames, credits: null };
+    // A film with friends ends with everyone's names, like the group film.
+    const people = [story.user, ...story.participants.map((participant) => participant.user)].filter((user) => !user.deletedAt);
+    return { frames, credits: story.group ? people.map(displayName) : null };
   }
 
   if (film.kind === "SHARED") {
@@ -97,7 +106,7 @@ async function loadFilmContent(film: { id: string; userId: string; kind: string 
           userId: true,
           period: true,
           targetAge: true,
-          story: { select: { deletedAt: true } },
+          story: { select: { deletedAt: true, group: true, participants: { select: { userId: true } } } },
           scene: { select: sceneSelect },
           photoAsset: { select: { storageKey: true } }
         }
@@ -116,11 +125,17 @@ async function loadFilmContent(film: { id: string; userId: string; kind: string 
   return {
     frames: frames.flatMap((frame): FilmFrameSource[] => {
       const { moment, sharedMoment } = frame;
-      if (moment?.photoAsset && moment.userId === film.userId && !moment.story.deletedAt) {
+      // Own frames, and frames of films with friends the user is (still) on.
+      const onStory = moment && (moment.userId === film.userId || moment.story.participants.some((p) => p.userId === film.userId));
+      if (moment?.photoAsset && onStory && !moment.story.deletedAt) {
         return [
           {
             storageKey: moment.photoAsset.storageKey,
-            ...soloFrameText(copy, { period: moment.period, sceneTitle: title(moment.scene.translations, moment.scene.id, locale), age: moment.targetAge })
+            ...soloFrameText(copy, {
+              period: moment.period,
+              sceneTitle: title(moment.scene.translations, moment.scene.id, locale),
+              age: frameAge(moment.story.group, moment.period, moment.targetAge)
+            })
           }
         ];
       }

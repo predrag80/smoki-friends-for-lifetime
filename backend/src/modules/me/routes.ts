@@ -29,6 +29,7 @@ import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { clearSessionCookie, getRequestMeta } from "../auth/session.js";
 import { leaveAllSharedMoments, separateFromParent } from "../shared/data.js";
+import { leaveAllGroupStories } from "../story/participants.js";
 
 export async function meRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -171,6 +172,7 @@ export async function meRoutes(app: FastifyInstance) {
     void recordStat("user.deleted");
     // Shared photos of friends that show this user are removed right away (the rest is purged by the worker).
     await leaveAllSharedMoments(userId, request.log);
+    await leaveAllGroupStories(userId, request.log);
 
     clearSessionCookie(reply);
     return reply.code(204).send();

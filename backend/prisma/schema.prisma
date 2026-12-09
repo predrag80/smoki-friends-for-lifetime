@@ -201,6 +201,7 @@ model User {
   ownedSharedMoment    SharedMoment?       @relation("SharedOwner")
   sharedParticipations SharedParticipant[]
   receivedInvites      SharedInvite[]      @relation("InviteInvitee")
+  storyParticipations  StoryParticipant[]
   friendshipsA         Friendship[]        @relation("FriendshipA")
   friendshipsB         Friendship[]        @relation("FriendshipB")
   sentFriendInvites    FriendInvite[]      @relation("FriendInviter")
@@ -401,15 +402,19 @@ model SceneTranslation {
 /// the daily story limit (STORIES_PER_DAY).
 model Story {
   id        String      @id @default(cuid())
+  /// The author: who started the story (for a group story, the one who chose the friends and the moment).
   userId    String
   moment    SmokiMoment
+  /// A film with friends ("Krug prijatelja", 2026-12-09): every frame shows the author and the participants.
+  group     Boolean     @default(false)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   deletedAt DateTime?
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  moments Moment[]
-  film    Film?
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moments      Moment[]
+  film         Film?
+  participants StoryParticipant[]
 
   @@index([userId, createdAt])
 }
@@ -698,4 +703,18 @@ model FriendInvite {
   @@index([inviterId, status])
   @@index([inviteeUserId, status])
   @@index([email, status])
+}
+
+/** A friend on a group story (the author is Story.userId). Only the author chooses them; each may leave. */
+model StoryParticipant {
+  id       String   @id @default(cuid())
+  storyId  String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, userId])
+  @@index([userId])
 }

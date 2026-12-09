@@ -184,6 +184,25 @@ const sr = {
       }
     } as Record<string, { title: string; text: string; cta: string }>
   },
+  together: {
+    eyebrow: "FILM SA PRIJATELJIMA",
+    title: "Ko je u filmu?",
+    intro:
+      "Izaberi do {count} prijatelja i Smoki momenat. Svi ste na sva tri kadra: Juče i Jednog dana istog uzrasta, Danas svako u svojim godinama.",
+    loading: "Učitavamo prijatelje…",
+    noReady: "Još nemaš prijatelje spremne za film. Pozovi ih ili sačekaj da završe profil.",
+    toPeople: "Idi na Moje ljude",
+    max: "Najviše {count} prijatelja na jednom filmu.",
+    momentTitle: "Koji momenat pravite?",
+    next: "Dalje: izaberi kadrove",
+    needPhoto: "Prvo postavi svoju fotografiju.",
+    left: "Danas još {count} filma sa prijateljima.",
+    limit: "Danas si napravio/la {count} filma sa prijateljima. Pokušaj ponovo sutra.",
+    withNames: "Sa: {names}",
+    loadingOptions: "Proveravamo šta možete zajedno…",
+    planIntro: "Svi ste na sva tri kadra. Zameni kadar ili promeni uzrast ako želiš: ponuđeni su samo oni koji odgovaraju svima.",
+    generate: "Napravi zajednički film"
+  },
   friends: {
     title: "Moj krug prijatelja",
     intro:
@@ -434,6 +453,18 @@ const sr = {
     ageUnit: "godina",
     retry: "Pokušaj ponovo",
     regenerate: "Napravi ponovo",
+    withFriends: "Sa: {names}",
+    togetherCta: "Napravi film sa prijateljima",
+    byFriend: "{name} je napravio/la ovaj film sa tobom.",
+    onlyAuthor:
+      "Kadrove ovog filma menja {name}, koji/a ga je napravio/la. Ti možeš da ga gledaš, preuzmeš, podeliš ili da izađeš iz njega.",
+    leaveFilm: "Izađi iz filma",
+    leaveFilmText: "Tvoj lik se uklanja sa svih kadrova ovog filma, a kadrovi se prave ponovo bez tebe.",
+    leaveFilmConfirm: "Da, izađi",
+    removeFromFilm: "Ukloni",
+    removeFromFilmText: "Ukloniti {name} iz filma? Kadrovi se prave ponovo bez te osobe.",
+    removeFromFilmConfirm: "Da, ukloni",
+    peopleTitle: "Na filmu",
     left: "još {count} danas",
     limitReached: "Za danas si iskoristio/la sve pokušaje za ovaj trenutak.",
     momentAlt: "{period}: {scene}, {age} godina",
@@ -756,6 +787,11 @@ const sr = {
       "Izabrani uzrast ili scena ne odgovaraju tvojim godinama: za Juče moraš danas imati bar 5 godina više, a za Jednog dana bar 10 godina manje od uzrasta na fotografiji. Zamoli osobu koja te je pozvala da izabere drugi uzrast ili Danas.",
     INVITE_NOT_POSSIBLE:
       "Ovu osobu ne možeš da pozoveš na ovu fotografiju. Na istoj fotografiji mogu biti samo osobe kojima izabrani uzrast i scena odgovaraju.",
+    GROUP_STORY_LIMIT_REACHED: "Danas si napravio/la sve filmove sa prijateljima. Pokušaj ponovo sutra.",
+    GROUP_NOT_POSSIBLE: "Ovi prijatelji ne mogu zajedno na film. Izaberi druge prijatelje.",
+    GROUP_AGE_NOT_POSSIBLE: "Izabrani uzrast ili scena ne odgovaraju svima na filmu. Izaberi drugi uzrast ili scenu.",
+    FRIENDS_CONSENT_REQUIRED: "Za film sa prijateljima prvo dozvoli zajedničke filmove u „Moji ljudi” ili „Moj nalog”.",
+    NOT_PARTICIPANT: "Nisi na ovom filmu.",
     ALREADY_FRIENDS: "Već ste prijatelji.",
     NOT_FRIENDS: "Niste povezani.",
     FRIENDS_LIMIT_REACHED: "Krug prijatelja je pun: najviše 20 prijatelja i otvorenih poziva.",

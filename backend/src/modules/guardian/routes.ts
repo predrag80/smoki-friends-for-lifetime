@@ -17,6 +17,7 @@ import { deleteAccount } from "../auth/accounts.js";
 import { accountClosedMessage } from "../auth/emails.js";
 import { getRequestMeta } from "../auth/session.js";
 import { leaveAllSharedMoments, separateFromParent } from "../shared/data.js";
+import { leaveAllGroupStories } from "../story/participants.js";
 import { checkGuardianConfirmation, guardianPurpose } from "./service.js";
 
 const strictRateLimit = { rateLimit: { max: 10, timeWindow: "1 minute" } };
@@ -120,6 +121,7 @@ export async function guardianRoutes(app: FastifyInstance) {
       await sendMail(accountClosedMessage(consent.user.locale, consent.user.email, `${getEnv().APP_URL}/register`), request.log);
       await deleteAccount(consent.userId);
       await leaveAllSharedMoments(consent.userId, request.log);
+      await leaveAllGroupStories(consent.userId, request.log);
       void recordStat("user.deleted");
       request.log.info("Child account closed by the guardian");
     } else {

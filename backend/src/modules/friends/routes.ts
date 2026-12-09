@@ -25,6 +25,7 @@ import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { loadSharingPerson } from "../shared/data.js";
 import { displayName, inviteLinkAnswer, isAddressedTo } from "../shared/service.js";
+import { separateOnGroupStories } from "../story/participants.js";
 import { areFriends, countOpenInvites, filmReadiness, friendIds, loadFriendsView } from "./data.js";
 import { friendAcceptedMessage, friendInviteMessage } from "./emails.js";
 
@@ -283,6 +284,8 @@ async function memberFriendRoutes(app: FastifyInstance) {
     const userId = getUserId(request);
     const removed = await prisma.friendship.deleteMany({ where: friendPair(userId, request.params.userId) });
     if (removed.count === 0) return fail(reply, 404, "NOT_FRIENDS");
+    // No new films together, and each leaves the films the other made (open client question 5; our proposal).
+    await separateOnGroupStories(userId, request.params.userId, request.log);
     void recordStat("friend.removed");
     return reply.code(204).send();
   });

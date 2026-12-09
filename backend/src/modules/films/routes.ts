@@ -20,7 +20,13 @@ function fail(reply: FastifyReply, status: number, error: string) {
 
 /** A film the user may watch: their own, or a group film of a shared photo they are on. */
 function visibleFilm(userId: string) {
-  return { OR: [{ userId }, { kind: "SHARED" as const, sharedMoment: { participants: { some: { userId } } } }] };
+  return {
+    OR: [
+      { userId },
+      { kind: "SHARED" as const, sharedMoment: { participants: { some: { userId } } } },
+      { kind: "STORY" as const, story: { deletedAt: null, participants: { some: { userId } } } }
+    ]
+  };
 }
 
 /** Active public link with a ready film of an account that still exists. */
@@ -104,7 +110,13 @@ export async function filmRoutes(app: FastifyInstance) {
         kind: true,
         videoAssetId: true,
         user: { select: { birthMonth: true, birthYear: true } },
-        frames: { where: { sharedMomentId: { not: null } }, select: { id: true }, take: 1 },
+        story: { select: { group: true } },
+        // Frames with other people: a shared photo, or a frame of a film with friends.
+        frames: {
+          where: { OR: [{ sharedMomentId: { not: null } }, { moment: { story: { group: true } } }] },
+          select: { id: true },
+          take: 1
+        },
         shareLinks: { where: { revokedAt: null }, select: { token: true }, take: 1 }
       }
     });
@@ -112,7 +124,7 @@ export async function filmRoutes(app: FastifyInstance) {
     if (!film.videoAssetId) return fail(reply, 409, "FILM_NOT_READY");
     const allowed = canSharePublicly({
       kind: film.kind,
-      hasSharedFrames: film.frames.length > 0,
+      hasSharedFrames: film.frames.length > 0 || Boolean(film.story?.group),
       ownerAge: getAge({ month: film.user.birthMonth, year: film.user.birthYear })
     });
     if (!allowed) return fail(reply, 403, "SHARE_NOT_ALLOWED");

@@ -55,7 +55,11 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
           {
             src: moment.photoUrl,
             period: s.periods[period],
-            caption: format(s.frameCaption, { scene: moment.scene.title, age: moment.targetAge })
+            // Danas of a film with friends: everyone their own age, so no single age.
+            caption:
+              story.group && period === "TODAY"
+                ? moment.scene.title
+                : format(s.frameCaption, { scene: moment.scene.title, age: moment.targetAge })
           }
         ]
       : [];
@@ -68,6 +72,7 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
       </span>
       <h1 className={screen.title}>{s.resultTitle}</h1>
       <p className={styles.claim}>{s.resultClaim}</p>
+      {story.group ? <FilmPeople story={story} /> : null}
 
       <div className={styles.resultColumns}>
         <div>
@@ -100,7 +105,7 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
             <Link className={screen.textButton} href="/story/photo">
               {s.editPhoto}
             </Link>
-            <DeleteStory story={story} />
+            {story.isAuthor ? <DeleteStory story={story} /> : <LeaveStory story={story} />}
           </div>
         </div>
       </div>
@@ -133,13 +138,121 @@ function StoryFilm({ story, frames }: { story: StoryDto; frames: FilmFrame[] }) 
         <Download aria-hidden="true" />
         {s.downloadFilm}
       </button>
-      {film ? <FilmShare film={film} filename={`smoki-${story.moment.toLowerCase()}`} owner /> : null}
+      {film ? <FilmShare film={film} filename={`smoki-${story.moment.toLowerCase()}`} owner={story.isAuthor} /> : null}
       {actions.error ? (
         <p className={screen.error} role="alert">
           {errorMessage(messages, actions.error)}
         </p>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Who is on a film with friends. The author may remove a friend (the frames are made again without them); a friend
+ * sees who made the film.
+ */
+function FilmPeople({ story }: { story: StoryDto }) {
+  const { messages } = useMessages();
+  const s = messages.story;
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const author = story.people.find((person) => person.role === "AUTHOR");
+  const remove = useMutation({
+    mutationFn: (userId: string) =>
+      apiFetch(`/stories/${encodeURIComponent(story.id)}/participants/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      setAsking(null);
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
+    },
+    onError: (failure) => setError(errorCode(failure))
+  });
+  const askedName = story.people.find((person) => person.userId === asking)?.name ?? "";
+
+  return (
+    <section className={screen.stack} aria-label={s.peopleTitle}>
+      {story.isAuthor ? null : <p className={screen.note}>{format(s.byFriend, { name: author?.name ?? "" })}</p>}
+      <p className={screen.mini}>
+        {format(s.withFriends, {
+          names: story.people.filter((person) => !person.isMe).map((person) => person.name).join(", ")
+        })}
+      </p>
+      {story.isAuthor ? (
+        <ul className={styles.filmPeople}>
+          {story.people
+            .filter((person) => person.userId)
+            .map((person) => (
+              <li key={person.userId}>
+                <span>{person.name}</span>
+                <button className={screen.textButton} type="button" onClick={() => setAsking(person.userId)}>
+                  {s.removeFromFilm}
+                </button>
+              </li>
+            ))}
+        </ul>
+      ) : null}
+      {asking ? (
+        <div className={styles.confirmBox} role="alertdialog" aria-label={s.removeFromFilm}>
+          <p>{format(s.removeFromFilmText, { name: askedName })}</p>
+          <button className={screen.primary} type="button" disabled={remove.isPending} onClick={() => remove.mutate(asking)}>
+            {s.removeFromFilmConfirm}
+          </button>
+          <button className={screen.textButton} type="button" onClick={() => setAsking(null)}>
+            {messages.shared.cancel}
+          </button>
+        </div>
+      ) : null}
+      {error ? (
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, error)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** A friend leaves a film another person made with them; their face is removed from every frame. */
+function LeaveStory({ story }: { story: StoryDto }) {
+  const { messages } = useMessages();
+  const s = messages.story;
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const leave = useMutation({
+    mutationFn: () => apiFetch(`/stories/${encodeURIComponent(story.id)}/participation`, { method: "DELETE" }),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: storyQueryKey });
+      router.push("/story");
+    },
+    onError: (failure) => setError(errorCode(failure))
+  });
+
+  if (!confirming) {
+    return (
+      <button className={screen.textButton} type="button" onClick={() => setConfirming(true)}>
+        {s.leaveFilm}
+      </button>
+    );
+  }
+  return (
+    <div className={styles.confirmBox}>
+      <p>{s.leaveFilmText}</p>
+      {error ? (
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, error)}
+        </p>
+      ) : null}
+      <button className={screen.primary} type="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
+        {s.leaveFilmConfirm}
+      </button>
+      <button className={screen.textButton} type="button" onClick={() => setConfirming(false)}>
+        {messages.shared.cancel}
+      </button>
+    </div>
   );
 }
 

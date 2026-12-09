@@ -19,7 +19,14 @@ export async function notifyFilmReady(filmId: string, logger: Logger): Promise<v
       kind: true,
       notifiedAt: true,
       storyId: true,
-      story: { select: { moment: true, deletedAt: true } },
+      story: {
+        select: {
+          moment: true,
+          deletedAt: true,
+          // A film with friends: everyone on it is told.
+          participants: { select: { user: { select: { email: true, locale: true, deletedAt: true } } } }
+        }
+      },
       user: { select: { email: true, locale: true, deletedAt: true } }
     }
   });
@@ -30,8 +37,12 @@ export async function notifyFilmReady(filmId: string, logger: Logger): Promise<v
   const claimed = await prisma.film.updateMany({ where: { id: filmId, notifiedAt: null }, data: { notifiedAt: new Date() } });
   if (claimed.count === 0) return;
   const link = `${getEnv().APP_URL}/story/result?story=${encodeURIComponent(film.storyId)}`;
-  const sent = await sendMail(filmReadyMessage(film.user.locale, film.user.email, link, MOMENT_NAMES[film.story.moment] ?? film.story.moment), logger);
-  if (sent) void recordStat("email.film_ready");
+  const moment = MOMENT_NAMES[film.story.moment] ?? film.story.moment;
+  const people = [film.user, ...film.story.participants.map((participant) => participant.user)].filter((person) => !person.deletedAt);
+  for (const person of people) {
+    const sent = await sendMail(filmReadyMessage(person.locale, person.email, link, moment), logger);
+    if (sent) void recordStat("email.film_ready");
+  }
 }
 
 /**
