@@ -29,7 +29,13 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Database: PostgreSQL 16 via Prisma 6.
 - Cache/locks/rate-limit: Valkey (Redis protocol, ioredis).
 - Async jobs: dedicated worker process (`src/worker.ts`, `PROCESS_ROLE=api|worker|all`), DB-backed
-  job table with statuses, retries and per-user limits (same pattern as Smoki avatar jobs).
+  job table with statuses, retries and per-user limits (same pattern as Smoki avatar jobs). Review of 2026-12-09:
+  a running job's lock is refreshed every minute (heartbeat), so only a dead worker's job is requeued after
+  `JOB_STALE_MINUTES`; such a lost run counts as an attempt and a run past `maxAttempts` fails with `WORKER_LOST`
+  (a job that keeps killing the worker is not paid forever). A stopping worker (deploy) finishes its jobs for up to
+  100 s and gives the rest back to the queue without using an attempt (compose `stop_grace_period: 2m`). A file
+  saved before its database row is removed again when the row cannot be written; the account purge also deletes
+  whatever is left under `users/{userId}/`.
 - Storage: private S3-compatible bucket (RustFS locally), keys `users/{userId}/{kind}/{id}.{ext}`.
   User photos and generated media are never public; the browser reads them only through
   `GET /media/:id` (session required, owner only, `cache-control: private`).
@@ -110,7 +116,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     (`closeUnverifiedAccount`).
   - Accounts not verified within `UNVERIFIED_ACCOUNT_DAYS` (default 7, 0 = never) of registration are closed by the
     worker before the account purge (`closeExpiredUnverifiedAccounts`), so an address cannot be held forever; the
-    verification email says so. They cannot have photos (uploads need a verified email).
+    verification email says so. Their photo (allowed before verification since 2026-12-07) goes with them.
   - Limits per address/account on top of the per-IP route limits (`lib/throttle.ts`, Valkey, addresses hashed,
     fail open without Valkey): 10 failed sign-ins per email / 15 min (then 429 also with the right password),
     5 "email taken" registration answers per IP / hour, 10 "forgot password" lookups per IP / hour, 3 reset emails per
@@ -118,7 +124,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     owner / 24 h. A sign-in with an unknown email runs a decoy scrypt check (same response time).
   - Daily limits that start paid AI jobs or films (stories, "Napravi ponovo", shared photo, master film) are checked
     again inside a transaction under a Postgres advisory lock (`lib/locks.ts`), so parallel requests cannot exceed
-    them; these routes also have their own per-IP limit.
+    them; these routes also have their own per-IP limit. Since 2026-12-09 also invite creation and acceptance
+    (`shared:<id>`): the number of friends and open invites and the adult/minor rule are checked again under the
+    lock, so two people accepting a link at the same moment cannot both join against the rules.
+  - Unexpected errors (5xx) answer `{ error: "INTERNAL_ERROR" }` and are logged; their message never reaches the
+    client (Prisma `errorFormat: "minimal"`). Unknown routes answer 404 `NOT_FOUND`.
   - CSRF: POST/PUT/DELETE with an `Origin` header outside `CORS_ORIGINS` get 403 `FORBIDDEN_ORIGIN` (SameSite=Lax
     does not cover other subdomains of the same site); requests without Origin (mail clients, servers) pass.
   - Uploads larger than 40 MP are rejected before decoding (`PHOTO_DIMENSIONS_TOO_LARGE`).
@@ -152,7 +162,12 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   (409 `GENERATION_IN_PROGRESS`). `GET /story` returns `stories` (newest first) and `storiesLeft`.
 - Photo generation: `POST /stories` and `POST /moments/:id/regenerate` (optional `sceneId` and `targetAge`) enqueue
   PHOTO jobs; limit `GENERATIONS_PER_PERIOD_PER_DAY` (default 3) per frame in a rolling 24 h window; retries with
-  backoff up to `GENERATION_MAX_ATTEMPTS`; global provider throttle `AI_REQUESTS_PER_MINUTE` in Valkey.
+  backoff up to `GENERATION_MAX_ATTEMPTS`; global provider throttle `AI_REQUESTS_PER_MINUTE` in Valkey (one slot per
+  face check and per AI job, taken only after a job is claimed, so an idle worker uses none; films need no slot;
+  fails open without Valkey; a 429 from the provider pauses AI work in that process for 30 s). A job that failed
+  because of the provider (`RATE_LIMITED`, `PROVIDER_UNAVAILABLE`) or a lost worker (`WORKER_LOST`) does not use one
+  of the user's tries (`FREE_FAILURE_CODES`); a timeout does, since the call may have been billed. Timed-out Gemini
+  calls are aborted (the provider may still bill them); storage calls time out after 60 s without data.
   A failed regenerate keeps the previous photo (the error is still shown); a model refusal is reported as
   `GENERATION_BLOCKED`. Prompts are built server-side from `Scene.aiPrompt` (`buildPhotoPrompt`); users never
   write prompts. Scene prompts are brand-free: past moments are set in their calendar year (period look),
@@ -226,7 +241,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   acceptance queues a
   `SHARED_PHOTO` job with everyone (owner reference first, per-person likeness check, group quality check with
   `PHOTO_QA_CHECK`: number of people, distinct faces, ages, hands, packaging; one extra candidate); the owner may
-  regenerate 3×/24 h (`GenerationJob.manual`). Age rule: adults with adults, minors with minors; adult + minor only
+  regenerate 3×/24 h (`GenerationJob.manual`, counted per owner, so deleting and starting the shared moment again
+  does not reset it). A group photo whose job is older than another started meanwhile is dropped (`SUPERSEDED`). Age rule: adults with adults, minors with minors; adult + minor only
   when the adult's email is the minor's confirmed guardian email; the scene must fit every age. Email invites check
   the age rule only on acceptance (never reveal whether an address has an account). The photo belongs to the owner
   and is visible to everyone on it; when someone leaves or deletes the account it is deleted and made again
@@ -247,7 +263,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     once and is made again; the person's own master films lose that frame. A deleted story removes its film and its
     frames from master films; a master film without frames is deleted. A newer render always wins over an older one.
   - Until a film exists, or if it failed (retry with `POST /films/:id/retry`), the app shows the in-app slideshow
-    preview. `GET /media/:id` answers Range requests (206) for video playback and seeking.
+    preview. `GET /media/:id` answers Range requests (206) for video playback and seeking, streamed from storage
+    (only the requested bytes; HEAD reads nothing). Everyone on a group film may open its 9:16 version.
   - Endpoints: `POST /films/master`, `DELETE /films/:id` (master films), `POST /films/:id/retry`; films are part of
     `GET /story` (`stories[].film`, `shared.*.film`, `masterFilms`, `masterFilmsLeft`).
 - Sharing (phase 7, agreed 2026-12-02; nothing is published by default):
@@ -315,7 +332,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
   one request), `/story/result?story=` (progress, then a slideshow preview until the film exists; delete story),
   `/story/frame/[period]?story=` (make again, "Zameni kadar", another age), `/people`, `/films`, `/gallery`, `/news`,
-  `/account`. Without `?story=` the newest story is shown.
+  `/account`. Without `?story=` the newest story is shown. `error.tsx`, `global-error.tsx` and `not-found.tsx` show
+  the app's own messages. A failed background refresh keeps the screen and its data; only a first load that fails
+  shows the error with "Pokušaj ponovo". Queries retry only network and server errors (twice); `GET /story` polls
+  every 3 s while something is made, every 10 s after the first minute. Pages opened with a token are noindex;
+  signing out forgets an invite kept in the browser.
 
 ## Local Development
 - Domains: `app.smoki.local` (Next.js :3100) and `api.smoki.local` (Fastify :4100) through the local nginx
@@ -335,6 +356,12 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   (addresses with their plus tags, or `@domain`) get real email; everyone else's goes to Mailpit (`SMTP_CATCH_HOST`,
   `lib/mail-routing.ts`), so the public dev server never mails strangers. An empty list sends everything (production).
 - Push to `main` → CI → `deploy.yml` (rsync + docker compose on the server). Details in `deploy/README.md`.
+- Every backend setting that may change on the server is listed in `x-backend-env` of `deploy/docker-compose.prod.yml`
+  (same defaults as `env.ts`): a value in `/opt/sffl/.env.production` reaches the containers only through that list.
+  Container logs are rotated (json-file, 5 × 20 MB per service).
+- Open for phase 9 (production readiness review of 2026-12-09): database and storage backups with a tested restore,
+  images built in CI with a rollback path, monitoring and alerts (queue age, errors, disk), a Content-Security-Policy,
+  memory limits per container and the load test.
 - Server secrets live only in `/opt/sffl/.env.production`, generated on the server; GitHub holds only the
   deploy SSH key (`HETZNER_SSH_KEY`) and the server address (`HETZNER_HOST` variable).
 - Caddy terminates HTTPS; postgres, valkey and storage are not exposed outside the Docker network.
