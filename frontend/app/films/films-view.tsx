@@ -62,7 +62,7 @@ function Films({ data }: { data: StoryResponse }) {
                     ) : (
                       <Link className={styles.poster} href={storyHref(story.id)} aria-label={f.open}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies */}
-                        <img src={poster} alt="" />
+                        <img src={poster} alt="" loading="lazy" decoding="async" />
                         <span>
                           <Play aria-hidden="true" />
                         </span>
@@ -148,7 +148,7 @@ function MasterFilm({ film }: { film: FilmDto }) {
         <FilmPlayer film={film} label={format(messages.film.player, { title })} />
       ) : film.posterUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
-        <img className={styles.sharedImage} src={film.posterUrl} alt="" />
+        <img className={styles.sharedImage} src={film.posterUrl} alt="" loading="lazy" decoding="async" />
       ) : null}
       <FilmStatus film={film} canRetry />
       <FilmShare film={film} filename="smoki-master-film" owner />

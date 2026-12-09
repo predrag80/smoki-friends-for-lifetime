@@ -56,6 +56,15 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   return data as T;
 }
 
+/**
+ * Queries are tried again only when trying again can help (no connection, a timeout, a server error), at most twice;
+ * an answer like 401 or 404 stays the same and is shown at once.
+ */
+export function shouldRetry(failures: number, error: unknown): boolean {
+  if (failures >= 2) return false;
+  return !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+}
+
 export function errorCode(error: unknown): string {
   return error instanceof ApiError ? error.code : "UNKNOWN";
 }

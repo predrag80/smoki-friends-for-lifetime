@@ -601,6 +601,14 @@ const sr = {
     MKD: "Severna Makedonija",
     AUT: "Austrija"
   } satisfies Record<MarketCode, string>,
+  pageErrors: {
+    notFoundTitle: "Ova stranica ne postoji",
+    notFoundText: "Link je možda pogrešno prepisan ili više ne važi.",
+    errorTitle: "Nešto nije u redu",
+    errorText: "Stranica se nije učitala kako treba. Pokušaj ponovo, a ako se ponovi, vrati se na početnu.",
+    retry: "Pokušaj ponovo",
+    home: "Na početnu"
+  },
   errors: {
     INVALID_BODY: "Proveri unete podatke.",
     INVALID_BIRTH_DATE: "Datum rođenja nije ispravan.",

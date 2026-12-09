@@ -95,7 +95,7 @@ function Gallery({ data }: { data: StoryResponse }) {
                   onClick={() => toggle(frame.key)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies */}
-                  <img src={frame.src} alt="" />
+                  <img src={frame.src} alt="" loading="lazy" decoding="async" />
                   <span>{frame.label}</span>
                   <b aria-hidden="true">{selected ? position + 1 : "+"}</b>
                 </button>

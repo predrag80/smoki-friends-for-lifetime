@@ -10,6 +10,7 @@ import { useMessages } from "../components/messages-provider";
 import ui from "../components/ui.module.css";
 import { apiFetch, ApiError, errorCode } from "../lib/api";
 import { errorMessage, format } from "../lib/messages";
+import { forgetInvite } from "../lib/pending-invite";
 import styles from "./account-view.module.css";
 import { GuardianEmailForm } from "./guardian-email-form";
 import { ParentLinkForm } from "./parent-link-form";
@@ -79,6 +80,8 @@ export function AccountView() {
     mutationFn: () => apiFetch("/auth/logout", { method: "POST" }),
     onSettled: () => {
       queryClient.clear();
+      // An invite opened on this device belongs to the person who opened it, not to the next one signing in.
+      forgetInvite();
       router.push("/");
       router.refresh();
     }
@@ -87,6 +90,8 @@ export function AccountView() {
     mutationFn: () => apiFetch("/me", { method: "DELETE" }),
     onSuccess: () => {
       queryClient.clear();
+      // An invite opened on this device belongs to the person who opened it, not to the next one signing in.
+      forgetInvite();
       router.push("/");
       router.refresh();
     },

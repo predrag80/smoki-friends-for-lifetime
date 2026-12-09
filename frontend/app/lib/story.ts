@@ -11,10 +11,11 @@ import {
 } from "@sffl/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useMessages } from "../components/messages-provider";
 import { apiFetch, ApiError } from "./api";
+import { pollInterval } from "./polling";
 
 export { frameHref, periodSlug, storyHref } from "./story-links";
 
@@ -54,11 +55,17 @@ export function fetchStory(): Promise<StoryResponse> {
 export function useStory() {
   const router = useRouter();
   const pathname = usePathname();
+  // When the current wait began (a new story or "Napravi ponovo" starts a new one).
+  const pendingSince = useRef<number | null>(null);
   const story = useQuery({
     queryKey: storyQueryKey,
     queryFn: fetchStory,
     retry: false,
-    refetchInterval: (query) => (isGenerating(query.state.data) ? 3000 : false)
+    refetchInterval: (query) => {
+      const generating = isGenerating(query.state.data);
+      pendingSince.current = generating ? (pendingSince.current ?? Date.now()) : null;
+      return pollInterval(generating, generating ? Date.now() - (pendingSince.current ?? Date.now()) : 0);
+    }
   });
 
   useEffect(() => {

@@ -28,13 +28,20 @@ export function StoryGate({ children, requireCreate = true }: StoryGateProps) {
       </p>
     );
   }
-  if (story.isError) {
+  // A failed background refresh (phone waking up offline, one 502) keeps the screen with the data it has.
+  if (story.isError && !story.data) {
     return (
-      <p className={screen.error} role="alert">
-        {errorMessage(messages, errorCode(story.error))}
-      </p>
+      <div className={screen.stack}>
+        <p className={screen.error} role="alert">
+          {errorMessage(messages, errorCode(story.error))}
+        </p>
+        <button type="button" className={screen.secondary} onClick={() => void story.refetch()}>
+          {s.retry}
+        </button>
+      </div>
     );
   }
+  if (!story.data) return null;
   if (requireCreate && !story.data.canCreate) {
     return (
       <div className={screen.stack}>
