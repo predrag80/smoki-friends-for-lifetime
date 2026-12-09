@@ -51,7 +51,8 @@ export function buildMeResponse(user: MeSource, now: Date = new Date()): MeRespo
       TERMS: active.has("TERMS"),
       PRIVACY: active.has("PRIVACY"),
       PHOTO_PROCESSING: active.has("PHOTO_PROCESSING"),
-      MARKETING: active.has("MARKETING")
+      MARKETING: active.has("MARKETING"),
+      FRIENDS_AI: active.has("FRIENDS_AI")
     },
     guardian: {
       status: guardianRequired ? (guardianConfirmed ? "CONFIRMED" : "PENDING") : "NOT_REQUIRED",

@@ -4,11 +4,11 @@ import { readinessSteps } from "../domain/account.js";
 import { appLocales, marketCodes } from "../domain/markets.js";
 import { PASSWORD_MAX_LENGTH } from "../domain/password.js";
 
-export const consentTypes = ["TERMS", "PRIVACY", "PHOTO_PROCESSING", "MARKETING"] as const;
+export const consentTypes = ["TERMS", "PRIVACY", "PHOTO_PROCESSING", "MARKETING", "FRIENDS_AI"] as const;
 export type ConsentType = (typeof consentTypes)[number];
 
 /** Consents the user can change from their account (terms and privacy end with account deletion). */
-export const userManagedConsentTypes = ["PHOTO_PROCESSING", "MARKETING"] as const;
+export const userManagedConsentTypes = ["PHOTO_PROCESSING", "MARKETING", "FRIENDS_AI"] as const;
 
 export const authProviders = ["GOOGLE"] as const;
 export type AuthProvider = (typeof authProviders)[number];
@@ -118,7 +118,8 @@ export const meResponseSchema = z.object({
     TERMS: z.boolean(),
     PRIVACY: z.boolean(),
     PHOTO_PROCESSING: z.boolean(),
-    MARKETING: z.boolean()
+    MARKETING: z.boolean(),
+    FRIENDS_AI: z.boolean()
   }),
   guardian: z.object({
     status: z.enum(guardianStatuses),

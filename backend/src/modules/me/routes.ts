@@ -55,7 +55,7 @@ export async function meRoutes(app: FastifyInstance) {
           data: {
             userId,
             type,
-            version: type === "PHOTO_PROCESSING" ? env.LEGAL_PHOTO_PROCESSING_VERSION : env.LEGAL_MARKETING_VERSION,
+            version: consentVersion(type, env),
             ipAddress: meta.ipAddress,
             userAgent: meta.userAgent
           }
@@ -175,4 +175,14 @@ export async function meRoutes(app: FastifyInstance) {
     clearSessionCookie(reply);
     return reply.code(204).send();
   });
+}
+
+/** Version of the legal text a user-managed consent is given for (LEGAL_*_VERSION, client-owned texts). */
+function consentVersion(
+  type: "PHOTO_PROCESSING" | "MARKETING" | "FRIENDS_AI",
+  env: { LEGAL_PHOTO_PROCESSING_VERSION: string; LEGAL_MARKETING_VERSION: string; LEGAL_FRIENDS_AI_VERSION: string }
+): string {
+  if (type === "PHOTO_PROCESSING") return env.LEGAL_PHOTO_PROCESSING_VERSION;
+  if (type === "FRIENDS_AI") return env.LEGAL_FRIENDS_AI_VERSION;
+  return env.LEGAL_MARKETING_VERSION;
 }

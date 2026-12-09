@@ -19,6 +19,7 @@ import { meRoutes } from "./modules/me/routes.js";
 import { sceneRoutes } from "./modules/scenes/routes.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
 import { filmRoutes, publicShareRoutes } from "./modules/films/routes.js";
+import { friendRoutes } from "./modules/friends/routes.js";
 import { newsRoutes } from "./modules/news/routes.js";
 import { reminderRoutes } from "./modules/reminders/routes.js";
 import { storyRoutes } from "./modules/story/routes.js";
@@ -118,6 +119,7 @@ export async function buildServer() {
   await app.register(meRoutes);
   await app.register(storyRoutes);
   await app.register(sharedRoutes);
+  await app.register(friendRoutes);
   await app.register(filmRoutes);
   await app.register(publicShareRoutes);
   await app.register(newsRoutes);

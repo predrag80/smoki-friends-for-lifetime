@@ -25,6 +25,9 @@ export const statMetrics = [
   "shared.created", // dimension: period
   "invite.sent", // dimension: EMAIL | USERNAME
   "invite.accepted",
+  "friend.invited", // dimension: EMAIL | USERNAME | LINK
+  "friend.connected",
+  "friend.removed",
   "shared_photo.generated",
   "shared_photo.failed", // dimension: error code
   "shared_photo.qa_failed", // dimension: problem

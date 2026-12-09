@@ -102,6 +102,7 @@ x-backend-env: &backend-env
   LEGAL_PRIVACY_VERSION: ${LEGAL_PRIVACY_VERSION:-draft-2026-10}
   LEGAL_PHOTO_PROCESSING_VERSION: ${LEGAL_PHOTO_PROCESSING_VERSION:-draft-2026-10}
   LEGAL_MARKETING_VERSION: ${LEGAL_MARKETING_VERSION:-draft-2026-10}
+  LEGAL_FRIENDS_AI_VERSION: ${LEGAL_FRIENDS_AI_VERSION:-draft-2026-12}
   # sharp (photos) and scrypt (passwords) share libuv's thread pool, 4 threads by default.
   UV_THREADPOOL_SIZE: "16"
   # The API and the worker run as the deploy user, who has no home directory in the image.

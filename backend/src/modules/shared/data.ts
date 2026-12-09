@@ -1,4 +1,5 @@
 import {
+  friendPair,
   GENERATION_WINDOW_MS,
   getAge,
   isSharedMomentUnlocked,
@@ -241,6 +242,8 @@ export async function leaveAllSharedMoments(userId: string, logger: Logger): Pro
 export async function separateFromParent(childId: string, parentEmail: string, logger: Logger): Promise<number> {
   const parent = await prisma.user.findFirst({ where: { email: parentEmail, deletedAt: null }, select: { id: true } });
   if (!parent) return 0;
+  // Their friendship existed only through the parent link (an adult and a minor): it ends with it.
+  await prisma.friendship.deleteMany({ where: friendPair(childId, parent.id) });
   const together = await prisma.sharedMoment.findMany({
     where: {
       AND: [

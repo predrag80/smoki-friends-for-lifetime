@@ -184,6 +184,57 @@ const sr = {
       }
     } as Record<string, { title: string; text: string; cta: string }>
   },
+  friends: {
+    title: "Moj krug prijatelja",
+    intro:
+      "Jedan prihvaćen poziv i postajete prijatelji. Posle toga svako od vas može da napravi zajednički film sa drugim, bez novog poziva.",
+    loading: "Učitavamo prijatelje…",
+    empty: "Još nemaš prijatelje u krugu. Pozovi nekoga emailom, korisničkim imenom ili linkom.",
+    ready: "Spreman za film",
+    notReady: "Završava profil",
+    since: "prijatelji od {date}",
+    makeFilm: "Napravi film",
+    remove: "Prekini vezu",
+    removeConfirm: "Prekinuti vezu sa {name}? Više nećete moći da pravite nove zajedničke filmove.",
+    removeYes: "Da, prekini",
+    removeCancel: "Odustani",
+    consentTitle: "Zajednički filmovi sa prijateljima",
+    consentText:
+      "Da bi prijatelji mogli da prave zajedničke AI filmove sa tobom, i ti sa njima, potrebna je tvoja dozvola. Možeš da je povučeš u „Moj nalog”.",
+    consentGrant: "Dozvoljavam",
+    inviteLabel: "Pozovi prijatelja",
+    inviteHint: "Email adresa ili korisničko ime (npr. @marko). Prijatelj dobija link na email.",
+    inviteSend: "Pošalji poziv",
+    inviteSending: "Šaljemo…",
+    inviteSent: "Poziv je poslat.",
+    linkInviteHint: "Ili pošalji poziv preko Vibera, WhatsAppa ili SMS-a.",
+    linkInviteButton: "Pošalji link",
+    linkInviteCreating: "Pravimo link…",
+    linkInviteTitle: "Link za poziv",
+    linkInviteNote: "Link je jednokratan: povezuje se prvi ko ga prihvati. Važi 48 sati i prikazujemo ga samo sada.",
+    linkInviteText: "Pozivam te u svoj Smoki krug prijatelja! Otvori link i prihvati poziv:",
+    linkInviteShare: "Podeli…",
+    linkInviteCopy: "Kopiraj link",
+    linkInviteCopied: "Link je kopiran.",
+    linkInviteDone: "Gotovo",
+    invitesTitle: "Poslati pozivi",
+    inviteLink: "poziv preko linka",
+    statuses: { PENDING: "čeka odgovor", DECLINED: "odbijen", EXPIRED: "istekao" } as Record<string, string>,
+    problems: {
+      INVITE_AGE_RULE: "ne može da prihvati: punoletni i maloletni mogu biti prijatelji samo uz potvrđenog roditelja"
+    } as Record<string, string>,
+    cancelInvite: "Povuci",
+    placesLeft: "Još {count} mesta u krugu.",
+    incomingTitle: "Pozivi za tebe",
+    incomingFrom: "{from} želi da se poveže sa tobom.",
+    accept: "Prihvati",
+    decline: "Odbij",
+    bridgeTitle: "Svaka dobra priča ima prijatelja.",
+    bridgeText: "Ti i {name} ste sada prijatelji. Kako želiš da započneš svoju Smoki priču?",
+    bridgeTogether: "Kreiraj film sa {name}",
+    bridgeSolo: "Kreiraj svoj film",
+    bridgeHome: "Idi na početnu"
+  },
   people: {
     eyebrow: "NEKI PRIJATELJI OSTAJU",
     title: "Moji ljudi.",
@@ -349,6 +400,10 @@ const sr = {
     photoText:
       "Tvoju fotografiju koristimo samo da bismo napravili tvoje AI fotografije i filmove. Fotografija je privatna i možeš da je obrišeš kad god želiš.",
     photoDone: "Saglasnost je data.",
+    friendsTitle: "Zajednički filmovi sa prijateljima",
+    friendsText:
+      "Prijatelji iz tvog kruga mogu da prave zajedničke AI filmove sa tobom tek kad to dozvoliš. Bez dozvole nisi na zajedničkim filmovima.",
+    friendsDone: "Dozvoljeno: prijatelji mogu da te izaberu za zajednički film. Ako povučeš dozvolu, novi zajednički filmovi sa tobom se ne prave.",
     grant: "Dajem saglasnost",
     revoke: "Povuci saglasnost",
     resend: "Pošalji ponovo",
@@ -557,9 +612,14 @@ const sr = {
     dismiss: "Zatvori obaveštenje"
   },
   invite: {
-    title: "Poziv na Zajednički trenutak",
-    metaTitle: "Poziv na zajedničku Smoki fotografiju",
-    metaDescription: "Otvori poziv, prijavi se i budi na Smoki fotografiji sa prijateljima.",
+    title: "Poziv od prijatelja",
+    metaTitle: "Poziv u Smoki krug prijatelja",
+    metaDescription: "Otvori poziv, prijavi se i pravite zajedničke Smoki filmove.",
+    friendText: "{from} te poziva u svoj Smoki krug prijatelja.",
+    friendExplain:
+      "Kad prihvatiš, postajete prijatelji: svako od vas može da napravi zajednički film sa drugim. Nijedan film se ne pravi sam od sebe, i iz svakog možeš da izađeš.",
+    friendConsent: "Dozvoljavam prijateljima da prave zajedničke AI filmove sa mnom (mogu da povučem u „Moj nalog”).",
+    friendNotReady: "Da prihvatiš poziv, prvo potvrdi svoju email adresu.",
     loading: "Učitavamo poziv…",
     text: "{from} te zove na zajedničku Smoki fotografiju u sceni „{scene}” ({when}).",
     explain:
@@ -696,6 +756,12 @@ const sr = {
       "Izabrani uzrast ili scena ne odgovaraju tvojim godinama: za Juče moraš danas imati bar 5 godina više, a za Jednog dana bar 10 godina manje od uzrasta na fotografiji. Zamoli osobu koja te je pozvala da izabere drugi uzrast ili Danas.",
     INVITE_NOT_POSSIBLE:
       "Ovu osobu ne možeš da pozoveš na ovu fotografiju. Na istoj fotografiji mogu biti samo osobe kojima izabrani uzrast i scena odgovaraju.",
+    ALREADY_FRIENDS: "Već ste prijatelji.",
+    NOT_FRIENDS: "Niste povezani.",
+    FRIENDS_LIMIT_REACHED: "Krug prijatelja je pun: najviše 20 prijatelja i otvorenih poziva.",
+    FRIEND_NOT_FOUND: "Prijatelj nije pronađen.",
+    FRIEND_INVITE_NOT_POSSIBLE: "Ovu osobu ne možeš da pozoveš u svoj krug prijatelja.",
+    FRIEND_NOT_POSSIBLE: "Ovaj poziv ne možeš da prihvatiš. Osoba koja te je pozvala vidi zašto.",
     INVITE_CANNOT_JOIN:
       "Ne možeš da se pridružiš ovoj fotografiji. Osoba koja te je pozvala vidi zašto i može da izabere drugu scenu ili uzrast.",
     INVITE_NEEDS_PHOTO: "Da prihvatiš poziv, prvo postavi svoju fotografiju u Mojoj priči.",

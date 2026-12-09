@@ -79,6 +79,8 @@ const envSchema = z.object({
   LEGAL_PRIVACY_VERSION: z.string().default("draft-2026-10"),
   LEGAL_PHOTO_PROCESSING_VERSION: z.string().default("draft-2026-10"),
   LEGAL_MARKETING_VERSION: z.string().default("draft-2026-10"),
+  /** Friends may make AI films with the user (FRIENDS_AI consent, 2026-12-09); text from the client's legal team. */
+  LEGAL_FRIENDS_AI_VERSION: z.string().default("draft-2026-12"),
 
   // Photos and AI generation
   PHOTO_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),

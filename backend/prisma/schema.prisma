@@ -80,6 +80,8 @@ enum ConsentType {
   PRIVACY
   PHOTO_PROCESSING
   MARKETING
+  /// Friends may make AI films with this user (decided 2026-12-09); revocable, stops new group films.
+  FRIENDS_AI
 }
 
 enum MediaKind {
@@ -199,6 +201,10 @@ model User {
   ownedSharedMoment    SharedMoment?       @relation("SharedOwner")
   sharedParticipations SharedParticipant[]
   receivedInvites      SharedInvite[]      @relation("InviteInvitee")
+  friendshipsA         Friendship[]        @relation("FriendshipA")
+  friendshipsB         Friendship[]        @relation("FriendshipB")
+  sentFriendInvites    FriendInvite[]      @relation("FriendInviter")
+  friendInvites        FriendInvite[]      @relation("FriendInvitee")
 
   /// Admin funnel: users registered in a date range.
   @@index([createdAt])
@@ -650,4 +656,46 @@ model DailyStat {
 
   @@id([day, metric, dimension])
   @@index([metric, day])
+}
+
+/**
+ * Two connected accounts ("Krug prijatelja", client document of 2026-12-09): one accepted invite makes a lasting,
+ * mutual friendship; either of them may then start films with the other. One row per pair, the smaller user id first.
+ */
+model Friendship {
+  id          String   @id @default(cuid())
+  userAId     String
+  userBId     String
+  /// Who sent the invite that connected them (null when that account is gone).
+  invitedById String?
+  createdAt   DateTime @default(now())
+
+  userA User @relation("FriendshipA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("FriendshipB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
+/** An invite to connect (not to a film): by email, username or a one-time link. */
+model FriendInvite {
+  id            String        @id @default(cuid())
+  inviterId     String
+  channel       InviteChannel
+  email         String?
+  inviteeUserId String?
+  tokenHash     String        @unique
+  status        InviteStatus  @default(PENDING)
+  /// Why it could not be accepted (age rule); shown to the inviter, never to the person invited.
+  problem       String?
+  expiresAt     DateTime
+  createdAt     DateTime      @default(now())
+  respondedAt   DateTime?
+
+  inviter User  @relation("FriendInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee User? @relation("FriendInvitee", fields: [inviteeUserId], references: [id], onDelete: SetNull)
+
+  @@index([inviterId, status])
+  @@index([inviteeUserId, status])
+  @@index([email, status])
 }

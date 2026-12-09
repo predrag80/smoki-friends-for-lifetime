@@ -76,6 +76,16 @@ export function AccountView() {
     onSuccess: updateMe,
     onError
   });
+  // Friends may make AI films with this account (FRIENDS_AI); revoking stops new group films.
+  const friendsConsent = useMutation({
+    mutationFn: (granted: boolean) =>
+      apiFetch<MeResponse>("/me/consents", { method: "POST", body: { type: "FRIENDS_AI", granted } }),
+    onSuccess: (data) => {
+      updateMe(data);
+      void queryClient.invalidateQueries({ queryKey: ["friends"] });
+    },
+    onError
+  });
   const logout = useMutation({
     mutationFn: () => apiFetch("/auth/logout", { method: "POST" }),
     onSettled: () => {
@@ -180,6 +190,19 @@ export function AccountView() {
             </div>
           </Step>
         </ol>
+      </section>
+
+      <section>
+        <h2 className={styles.sectionTitle}>{a.friendsTitle}</h2>
+        <p className={ui.hint}>{consents.FRIENDS_AI ? a.friendsDone : a.friendsText}</p>
+        <button
+          className={ui.ghost}
+          type="button"
+          onClick={() => friendsConsent.mutate(!consents.FRIENDS_AI)}
+          disabled={friendsConsent.isPending}
+        >
+          {consents.FRIENDS_AI ? a.revoke : a.grant}
+        </button>
       </section>
 
       <UsernameForm current={user.username} />

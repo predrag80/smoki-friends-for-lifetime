@@ -9,6 +9,7 @@ import screen from "../components/screen.module.css";
 import { format } from "../lib/messages";
 import { initial } from "../lib/shared";
 import { StoryGate } from "../story/story-gate";
+import { FriendsSection } from "./friends-section";
 import styles from "./people.module.css";
 import { SharedBuilder } from "./shared-builder";
 import { INVITE_FORM_ID, SHARED_NEXT_STEP_ID, SharedSection } from "./shared-section";
@@ -65,6 +66,8 @@ function People({ data }: { data: StoryResponse }) {
       <span className={screen.eyebrow}>{p.eyebrow}</span>
       <h1 className={screen.title}>{p.title}</h1>
       <p className={screen.description}>{p.intro}</p>
+
+      <FriendsSection />
 
       <section className={styles.crew} aria-labelledby="crew-title">
         <h2 id="crew-title">{p.crewTitle}</h2>

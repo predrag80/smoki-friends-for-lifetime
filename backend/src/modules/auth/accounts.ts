@@ -220,10 +220,11 @@ export function verificationLink(appUrl: string, token: string, inviteToken?: st
 /** An invite token that may go into the verification link: only an open invite, never arbitrary text. */
 export async function openInviteToken(inviteToken: string | undefined): Promise<string | null> {
   if (!inviteToken) return null;
-  const invite = await prisma.sharedInvite.findUnique({
-    where: { tokenHash: hashToken(inviteToken) },
-    select: { status: true, expiresAt: true }
-  });
+  const tokenHash = hashToken(inviteToken);
+  // A friend invite, or (until the old shared moment is removed) an invite to a shared photo.
+  const invite =
+    (await prisma.friendInvite.findUnique({ where: { tokenHash }, select: { status: true, expiresAt: true } })) ??
+    (await prisma.sharedInvite.findUnique({ where: { tokenHash }, select: { status: true, expiresAt: true } }));
   return invite?.status === "PENDING" && invite.expiresAt > new Date() ? inviteToken : null;
 }
 
