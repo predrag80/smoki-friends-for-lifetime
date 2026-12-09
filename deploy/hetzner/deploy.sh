@@ -43,4 +43,6 @@ fi
 echo "Backend image OK"
 
 docker image prune -f
+# Build cache older than a week (the cache of recent builds keeps deploys fast).
+docker builder prune -f --filter until=168h >/dev/null
 echo "DEPLOY_COMPLETE"

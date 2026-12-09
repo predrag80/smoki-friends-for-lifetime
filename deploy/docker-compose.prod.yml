@@ -6,6 +6,15 @@ name: sffl
 # Server-only secrets (Vertex AI service-account key, packshot) live in /opt/sffl/secrets, mounted read-only.
 x-secrets-volume: &secrets-volume /opt/sffl/secrets:/run/secrets/sffl:ro
 
+# Container logs are rotated (Docker keeps them forever by default and every request is logged).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+# Every setting of backend/src/config/env.ts that may need a change on the server is listed here (with the same
+# default): a value in /opt/sffl/.env.production reaches the containers only through this list.
 x-backend-env: &backend-env
   NODE_ENV: production
   HOST: 0.0.0.0
@@ -69,6 +78,29 @@ x-backend-env: &backend-env
   AI_PRICE_IMAGE_OUTPUT_PER_MILLION_TOKENS: ${AI_PRICE_IMAGE_OUTPUT_PER_MILLION_TOKENS:-30}
   AI_PRICE_CHECK_INPUT_PER_MILLION_TOKENS: ${AI_PRICE_CHECK_INPUT_PER_MILLION_TOKENS:-0.3}
   AI_PRICE_CHECK_OUTPUT_PER_MILLION_TOKENS: ${AI_PRICE_CHECK_OUTPUT_PER_MILLION_TOKENS:-2.5}
+  GEMINI_CHECK_MODEL: ${GEMINI_CHECK_MODEL:-gemini-2.5-flash}
+  GEMINI_IMAGE_ASPECT_RATIO: ${GEMINI_IMAGE_ASPECT_RATIO:-3:4}
+  AI_REQUESTS_PER_MINUTE: ${AI_REQUESTS_PER_MINUTE:-30}
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+  JOB_POLL_INTERVAL_MS: ${JOB_POLL_INTERVAL_MS:-2000}
+  JOB_STALE_MINUTES: ${JOB_STALE_MINUTES:-15}
+  GENERATION_MAX_ATTEMPTS: ${GENERATION_MAX_ATTEMPTS:-3}
+  GENERATION_TIMEOUT_MS: ${GENERATION_TIMEOUT_MS:-120000}
+  ACCOUNT_PURGE_INTERVAL_MINUTES: ${ACCOUNT_PURGE_INTERVAL_MINUTES:-10}
+  PHOTO_MAX_BYTES: ${PHOTO_MAX_BYTES:-10485760}
+  PHOTO_MIN_DIMENSION: ${PHOTO_MIN_DIMENSION:-512}
+  SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
+  EMAIL_VERIFICATION_TTL_HOURS: ${EMAIL_VERIFICATION_TTL_HOURS:-48}
+  GUARDIAN_CONSENT_TTL_DAYS: ${GUARDIAN_CONSENT_TTL_DAYS:-14}
+  OAUTH_SIGNUP_TTL_MINUTES: ${OAUTH_SIGNUP_TTL_MINUTES:-30}
+  PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-60}
+  INVITE_TTL_HOURS: ${INVITE_TTL_HOURS:-48}
+  LEGAL_TERMS_VERSION: ${LEGAL_TERMS_VERSION:-draft-2026-10}
+  LEGAL_PRIVACY_VERSION: ${LEGAL_PRIVACY_VERSION:-draft-2026-10}
+  LEGAL_PHOTO_PROCESSING_VERSION: ${LEGAL_PHOTO_PROCESSING_VERSION:-draft-2026-10}
+  LEGAL_MARKETING_VERSION: ${LEGAL_MARKETING_VERSION:-draft-2026-10}
+  # sharp (photos) and scrypt (passwords) share libuv's thread pool, 4 threads by default.
+  UV_THREADPOOL_SIZE: "16"
   TZ: UTC
 
 services:
@@ -81,6 +113,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -92,6 +125,12 @@ services:
     restart: unless-stopped
     volumes:
       - valkey_data:/data
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   storage-perms:
     image: alpine:3
@@ -114,6 +153,7 @@ services:
       RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY}
     volumes:
       - storage_data:/data
+    logging: *logging
 
   storage-init:
     image: amazon/aws-cli:latest
@@ -144,6 +184,7 @@ services:
       MP_MAX_MESSAGES: "2000"
     volumes:
       - mailpit_data:/data
+    logging: *logging
 
   backend:
     build:
@@ -156,11 +197,18 @@ services:
       PROCESS_ROLE: api
     volumes:
       - *secrets-volume
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4100/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       postgres:
         condition: service_healthy
       valkey:
-        condition: service_started
+        condition: service_healthy
 
   worker:
     image: sffl-backend:latest
@@ -171,11 +219,21 @@ services:
       PROCESS_ROLE: worker
     volumes:
       - *secrets-volume
+    logging: *logging
+    # A deploy stops the worker: it finishes running jobs for up to 100 s, then gives the rest back to the queue
+    # (generation/worker-loop.ts SHUTDOWN_WAIT_MS); Docker's default of 10 s would kill them mid-job.
+    stop_grace_period: 2m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4101/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       postgres:
         condition: service_healthy
       valkey:
-        condition: service_started
+        condition: service_healthy
 
   # One-off: database migrations and idempotent seed (run by the deploy workflow).
   migrate:
@@ -200,6 +258,7 @@ services:
         NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
     image: sffl-frontend:latest
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
 
@@ -218,6 +277,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging: *logging
     depends_on:
       - frontend
       - backend
