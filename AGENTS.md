@@ -82,8 +82,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `GUARDIAN_CONTROL_EMAIL_HOURS` (48) after a confirmation the worker sends a control email with a new link
   (`sendGuardianControlEmails`, `GuardianConsent.controlSentAt`). The page and that email offer "Nisam roditelj ovog
   korisnika" (`POST /guardian-consent/revoke`): a young child's account is closed (the child is told by email) and its
-  photos purged; a teenager's parent link is removed. Open for the client and legal team: the parent's own verified
-  account, SMS/card/ID checks, or a minimum age equal to the consent age.
+  photos purged; a teenager's parent link is removed. The link does this for `GUARDIAN_REVOKE_DAYS` (30) after the last
+  email to the guardian (request or control email; decided 2026-12-09, `guardianRevokeOpen`), later 410
+  `REVOKE_EXPIRED` and the guardian contacts support, so an old or forwarded email cannot close an account months
+  later. Open for the client and legal team: the parent's own verified account, SMS/card/ID checks, or a minimum age
+  equal to the consent age.
 - Auth: email + password (scrypt) and Google (OAuth code flow with PKCE). Sessions are DB rows with a
   hashed token in an HttpOnly cookie shared by `app.` and `api.` (`SESSION_COOKIE_DOMAIN`).
   Google only accepts http redirect URIs on localhost, so OAuth start/callback run on
@@ -121,7 +124,13 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     fail open without Valkey): 10 failed sign-ins per email / 15 min (then 429 also with the right password),
     5 "email taken" registration answers per IP / hour, 10 "forgot password" lookups per IP / hour, 3 reset emails per
     address / hour, 5 verification and 5 guardian/parent emails per address / 24 h, `INVITES_PER_DAY` invites per
-    owner / 24 h. A sign-in with an unknown email runs a decoy scrypt check (same response time).
+    owner / 24 h, `PHOTO_UPLOADS_PER_DAY` (10) face photos per account / 24 h that reach the paid face check
+    (`PHOTO_UPLOADS_PER_DAY_UNVERIFIED`, 5, before the email is verified; `UPLOAD_LIMIT_REACHED`). A sign-in with an
+    unknown email runs a decoy scrypt check (same response time).
+  - Request limits per minute (decided 2026-12-09, `lib/rate-limit-key.ts`): signed-in requests are counted per
+    session (200), because behind a mobile carrier's shared address (CGNAT) many people have one IP; the address as a
+    whole has a ceiling of 600 (`limits.ipRequests`) so made-up cookies get no extra room. Sign-in, registration,
+    password, email-link and public share routes stay per IP.
   - Daily limits that start paid AI jobs or films (stories, "Napravi ponovo", shared photo, master film) are checked
     again inside a transaction under a Postgres advisory lock (`lib/locks.ts`), so parallel requests cannot exceed
     them; these routes also have their own per-IP limit. Since 2026-12-09 also invite creation and acceptance
@@ -134,13 +143,18 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   - Uploads larger than 40 MP are rejected before decoding (`PHOTO_DIMENSIONS_TOO_LARGE`).
   - Invites by email are shown to and answered by an account only once its email is verified. A username invite that
     the age rules do not allow answers `INVITE_NOT_POSSIBLE` (it no longer says which rule failed; that an invite is
-    refused still hints at the age, which only a check on acceptance, as for email invites, would hide).
+    refused still hints at the age, which only a check on acceptance, as for email invites, would hide). Someone who
+    cannot accept an email or link invite gets one answer for every reason, `INVITE_CANNOT_JOIN` (decided
+    2026-12-09: a forwarded link must not reveal a minor in the group); the owner sees the reason next to the invite.
   - Post-login redirects accept only paths that stay on the app (`safeRedirect`, no `/\host`).
-  - Caddy adds HSTS, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy` and a
-    `Permissions-Policy` to the app and API (not Mailpit); Next.js sends no `x-powered-by`.
-  - Open for production: the backend container still runs as root (the secrets in `/opt/sffl/secrets` are readable
-    only by root and must be made readable for the `node` user first); a real SMTP account instead of Mailpit;
-    `AI_DAILY_CAP` set on the server.
+  - Caddy adds HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` and a `Permissions-Policy` to the app and
+    API (not Mailpit); Next.js sends no `x-powered-by`. Every app page has a Content-Security-Policy with a nonce per
+    request (`frontend/proxy.ts`, `lib/csp.ts`: scripts only with the nonce, images, video and API calls only from the
+    app and the API, no framing); Caddy adds `frame-ancestors 'none'` where no policy was sent.
+  - The API and the worker run as the deploy user, not root (`user: SFFL_UID:SFFL_GID`, written by `deploy.sh`; it
+    owns `/opt/sffl/secrets`); the deploy fails if the backend cannot read a file given there.
+  - Open for production: a real SMTP account instead of Mailpit; `AI_DAILY_CAP` and `AI_DAILY_BUDGET_USD` set on the
+    server, and a budget alert in Google Cloud billing.
 - A user can create moments only when `readiness.canCreate` is true: email verified, guardian
   confirmed when required, photo-processing consent given. The photo may come earlier (`readiness.canUploadPhoto`:
   photo consent and the guardian's consent when required, no verified email).
@@ -168,6 +182,10 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   because of the provider (`RATE_LIMITED`, `PROVIDER_UNAVAILABLE`) or a lost worker (`WORKER_LOST`) does not use one
   of the user's tries (`FREE_FAILURE_CODES`); a timeout does, since the call may have been billed. Timed-out Gemini
   calls are aborted (the provider may still bill them); storage calls time out after 60 s without data.
+  Server-wide brakes (decided 2026-12-09): `AI_DAILY_CAP` (AI jobs per rolling 24 h) and `AI_DAILY_BUDGET_USD` (metered
+  cost of the day, face checks included) are checked again under one server-wide lock in the transaction that queues
+  the jobs (`aiCapReachedInTx`); with the budget spent the worker starts no AI job until the next day (films go on).
+  Users see `AI_DAILY_CAP_REACHED`. Both are 0 (off) by default.
   A failed regenerate keeps the previous photo (the error is still shown); a model refusal is reported as
   `GENERATION_BLOCKED`. Prompts are built server-side from `Scene.aiPrompt` (`buildPhotoPrompt`); users never
   write prompts. Scene prompts are brand-free: past moments are set in their calendar year (period look),
@@ -228,6 +246,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `INVITE_TTL_HOURS`, default 48; token in the request body, page `/invite?token=`). The link invite (`LINK`, decided
   2026-12-07) is shared by the owner through the phone's share sheet, WhatsApp, Viber, SMS or a copied link; it is
   shown once, the first account that accepts it joins, and the age rules are checked then, as for an email invite;
+  declining it only takes it away for that person (it stays open for the group chat, decided 2026-12-09);
   the invite page has a branded link preview without names or faces. An email invite is answered (accept or
   decline) only from the account with the invited, verified address (`inviteLinkAnswer`, `INVITE_OTHER_ADDRESS`;
   decided 2026-12-07, before anyone with the link could join), and the invite page says which address it was sent to
@@ -334,8 +353,9 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `/story/frame/[period]?story=` (make again, "Zameni kadar", another age), `/people`, `/films`, `/gallery`, `/news`,
   `/account`. Without `?story=` the newest story is shown. `error.tsx`, `global-error.tsx` and `not-found.tsx` show
   the app's own messages. A failed background refresh keeps the screen and its data; only a first load that fails
-  shows the error with "Pokušaj ponovo". Queries retry only network and server errors (twice); `GET /story` polls
-  every 3 s while something is made, every 10 s after the first minute. Pages opened with a token are noindex;
+  shows the error with "Pokušaj ponovo". Queries retry only network and server errors (twice). While something is
+  made the app polls the small `GET /story/status` (pending jobs and a version, one query; every 3 s, every 10 s after
+  the first minute) and loads `GET /story` again only when the version changes. Pages opened with a token are noindex;
   signing out forgets an invite kept in the browser.
 
 ## Local Development
@@ -358,10 +378,13 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
 - Push to `main` → CI → `deploy.yml` (rsync + docker compose on the server). Details in `deploy/README.md`.
 - Every backend setting that may change on the server is listed in `x-backend-env` of `deploy/docker-compose.prod.yml`
   (same defaults as `env.ts`): a value in `/opt/sffl/.env.production` reaches the containers only through that list.
-  Container logs are rotated (json-file, 5 × 20 MB per service).
+  Container logs are rotated (json-file, 5 × 20 MB per service). Memory limits for the 4 GB dev server: worker
+  1.5 GB, API 768 MB, frontend 512 MB (production values after the load test).
+- Until real monitoring: the API emails `ADMIN_EMAILS` (each kind at most once an hour, `modules/admin/alerts.ts`)
+  when a job waits more than 10 minutes, the worker has not reported for 3 minutes (Valkey key, every minute) or at
+  least 5 jobs (30 %) failed in 15 minutes.
 - Open for phase 9 (production readiness review of 2026-12-09): database and storage backups with a tested restore,
-  images built in CI with a rollback path, monitoring and alerts (queue age, errors, disk), a Content-Security-Policy,
-  memory limits per container and the load test.
+  images built in CI with a rollback path, real monitoring (errors, uptime, disk) and the load test.
 - Server secrets live only in `/opt/sffl/.env.production`, generated on the server; GitHub holds only the
   deploy SSH key (`HETZNER_SSH_KEY`) and the server address (`HETZNER_HOST` variable).
 - Caddy terminates HTTPS; postgres, valkey and storage are not exposed outside the Docker network.
