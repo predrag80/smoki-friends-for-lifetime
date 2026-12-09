@@ -72,6 +72,9 @@ x-backend-env: &backend-env
   GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
   AI_ALLOWED_EMAILS: ${AI_ALLOWED_EMAILS:-}
   AI_DAILY_CAP: ${AI_DAILY_CAP:-0}
+  AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD:-0}
+  PHOTO_UPLOADS_PER_DAY: ${PHOTO_UPLOADS_PER_DAY:-10}
+  PHOTO_UPLOADS_PER_DAY_UNVERIFIED: ${PHOTO_UPLOADS_PER_DAY_UNVERIFIED:-5}
   ADMIN_EMAILS: ${ADMIN_EMAILS:-}
   STATS_TIME_ZONE: ${STATS_TIME_ZONE:-Europe/Belgrade}
   AI_PRICE_IMAGE_INPUT_PER_MILLION_TOKENS: ${AI_PRICE_IMAGE_INPUT_PER_MILLION_TOKENS:-0.3}
@@ -101,6 +104,8 @@ x-backend-env: &backend-env
   LEGAL_MARKETING_VERSION: ${LEGAL_MARKETING_VERSION:-draft-2026-10}
   # sharp (photos) and scrypt (passwords) share libuv's thread pool, 4 threads by default.
   UV_THREADPOOL_SIZE: "16"
+  # The API and the worker run as the deploy user, who has no home directory in the image.
+  HOME: /tmp
   TZ: UTC
 
 services:
@@ -192,6 +197,11 @@ services:
       dockerfile: backend/Dockerfile
     image: sffl-backend:latest
     restart: unless-stopped
+    # Not root: the deploy user, owner of /opt/sffl/secrets (SFFL_UID/SFFL_GID from deploy/hetzner/deploy.sh).
+    user: "${SFFL_UID:-1000}:${SFFL_GID:-1000}"
+    # Memory limits for the 4 GB dev server (CPX22): sharp and ffmpeg cannot take Postgres down with them. The
+    # production values follow the load test (phase 9).
+    mem_limit: 768m
     environment:
       <<: *backend-env
       PROCESS_ROLE: api
@@ -214,6 +224,8 @@ services:
     image: sffl-backend:latest
     restart: unless-stopped
     command: ["node", "dist/worker.js"]
+    user: "${SFFL_UID:-1000}:${SFFL_GID:-1000}"
+    mem_limit: 1536m
     environment:
       <<: *backend-env
       PROCESS_ROLE: worker
@@ -258,6 +270,7 @@ services:
         NEXT_PUBLIC_APP_URL: https://${APP_DOMAIN}
     image: sffl-frontend:latest
     restart: unless-stopped
+    mem_limit: 512m
     logging: *logging
     depends_on:
       - backend

@@ -8,6 +8,16 @@ cd "$DEPLOY_PATH"
 bash deploy/hetzner/init-env.sh
 COMPOSE="docker compose -f deploy/docker-compose.prod.yml --env-file /opt/sffl/.env.production"
 
+# The API and the worker run as this (deploy) user instead of root: it owns /opt/sffl/secrets, so they can read the
+# keys there. Also kept in .env.production for compose commands run by hand.
+export SFFL_UID SFFL_GID
+SFFL_UID="$(id -u)"
+SFFL_GID="$(id -g)"
+grep -q '^SFFL_UID=' /opt/sffl/.env.production \
+  || printf '\n# Backend containers run as the deploy user (deploy.sh)\nSFFL_UID=%s\nSFFL_GID=%s\n' "$SFFL_UID" "$SFFL_GID" \
+    >> /opt/sffl/.env.production \
+  || echo "::warning::Could not add SFFL_UID/SFFL_GID to /opt/sffl/.env.production"
+
 $COMPOSE build
 $COMPOSE up -d postgres valkey storage-perms storage storage-init mailpit
 $COMPOSE run --rm -T migrate </dev/null
@@ -41,6 +51,16 @@ if [ "$BUILT" != "$RUNNING" ]; then
   exit 1
 fi
 echo "Backend image OK"
+
+# As the deploy user, the backend must still read the server files it is given (Vertex key, packshots).
+if ! $COMPOSE exec -T backend sh -c '
+  for f in "$GOOGLE_APPLICATION_CREDENTIALS" "$PRODUCT_REFERENCE_IMAGE" "$PRODUCT_REFERENCE_IMAGE_PAST"; do
+    case "$f" in /*) if [ -e "$f" ] && [ ! -r "$f" ]; then echo "not readable: $f"; exit 1; fi;; esac
+  done' </dev/null; then
+  echo "::error::The backend (user $SFFL_UID) cannot read a file in /opt/sffl/secrets."
+  exit 1
+fi
+echo "Secrets readable"
 
 docker image prune -f
 # Build cache older than a week (the cache of recent builds keeps deploys fast).

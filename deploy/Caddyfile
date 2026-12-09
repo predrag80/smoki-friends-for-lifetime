@@ -2,12 +2,13 @@
 
 # Security headers for the app and the API: HTTPS only, no framing by other sites (clickjacking), no MIME sniffing,
 # only the origin in the Referer of links to other sites. The camera stays allowed (photo upload uses it).
+# Content-Security-Policy: app pages send their own (frontend/proxy.ts, with a nonce per request); Caddy adds
+# "frame-ancestors 'none'" only where none was sent (static files, the API).
 (security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
-		Content-Security-Policy "frame-ancestors 'none'"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(), microphone=(), payment=(), usb=()"
 		-X-Powered-By
@@ -16,12 +17,17 @@
 
 {$APP_DOMAIN} {
 	import security_headers
+	header {
+		defer
+		?Content-Security-Policy "frame-ancestors 'none'"
+	}
 	encode zstd gzip
 	reverse_proxy frontend:3100
 }
 
 {$API_DOMAIN} {
 	import security_headers
+	header Content-Security-Policy "frame-ancestors 'none'"
 	encode zstd gzip
 	request_body {
 		max_size 20MB
