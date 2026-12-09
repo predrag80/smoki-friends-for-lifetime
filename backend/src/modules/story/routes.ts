@@ -437,7 +437,7 @@ export async function storyRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/media/:id", async (request, reply) => {
     const userId = getUserId(request);
     const onSharedMoment = { OR: [{ ownerId: userId }, { participants: { some: { userId } } }] };
-    const onGroupStory = { deletedAt: null, participants: { some: { userId } } };
+    const onGroupStory = { deletedAt: null, user: { deletedAt: null }, participants: { some: { userId } } };
     const asset = await prisma.mediaAsset.findFirst({
       where: {
         id: request.params.id,

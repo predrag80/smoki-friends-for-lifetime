@@ -21,7 +21,7 @@ import { nextRetryDelay } from "./retry.js";
 import { processGroupPhotoJob } from "./group-photo.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
 import { processFilmJob } from "../films/job.js";
-import { onMomentPhotoReady, onSharedMomentDeleted } from "../films/data.js";
+import { onMomentPhotoReady, onSharedMomentDeleted, onStoryDeleted } from "../films/data.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
 
@@ -382,6 +382,16 @@ async function purgeAccount(user: PurgedUser, logger: Logger): Promise<void> {
   await leaveAllGroupStories(user.id, logger);
   const owned = await prisma.sharedMoment.findUnique({ where: { ownerId: user.id }, select: { id: true } });
   const filmKeys = owned ? await prisma.$transaction((tx) => onSharedMomentDeleted(tx, owned.id)) : [];
+  // Films with friends this user made: their frames leave the friends' master films (they show this user) before the
+  // rows go.
+  const groups = await prisma.story.findMany({
+    where: { userId: user.id, group: true },
+    select: { id: true, moments: { select: { id: true } } }
+  });
+  for (const story of groups) {
+    const momentIds = story.moments.map((moment) => moment.id);
+    filmKeys.push(...(await prisma.$transaction((tx) => onStoryDeleted(tx, story.id, momentIds))));
+  }
   await deleteObjects([...user.mediaAssets.map((asset) => asset.storageKey), ...filmKeys]);
   await prisma.$transaction([
     prisma.generationJob.deleteMany({ where: { userId: user.id } }),

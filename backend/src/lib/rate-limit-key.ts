@@ -14,7 +14,8 @@ const PER_IP_PREFIXES = [
   "/guardian-consent",
   "/share/",
   "/reminders/",
-  "/shared/invite/lookup"
+  "/shared/invite/lookup",
+  "/friends/invite/lookup"
 ];
 
 /** A session token as the API issues it (32 random bytes, base64url). */

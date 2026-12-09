@@ -44,7 +44,8 @@ const personSelect = { id: true, username: true, email: true, deletedAt: true } 
 export async function loadStories(userId: string, ownerAge: number): Promise<StoryRow[]> {
   const [stories, recentJobs] = await Promise.all([
     prisma.story.findMany({
-      where: { deletedAt: null, OR: [{ userId }, { participants: { some: { userId } } }] },
+      // A film with friends whose author deleted the account is gone for the friends at once (purged soon after).
+      where: { deletedAt: null, user: { deletedAt: null }, OR: [{ userId }, { participants: { some: { userId } } }] },
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: personSelect },
