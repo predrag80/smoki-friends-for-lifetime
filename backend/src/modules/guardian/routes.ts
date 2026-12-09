@@ -1,6 +1,7 @@
 import {
   getAge,
   guardianConfirmRequestSchema,
+  guardianRevokeOpen,
   maskEmail,
   tokenRequestSchema,
   type GuardianRevokeResponse
@@ -11,6 +12,7 @@ import { getEnv } from "../../config/env.js";
 import { hashToken } from "../../lib/crypto.js";
 import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
+import { recordStat } from "../../lib/stats.js";
 import { deleteAccount } from "../auth/accounts.js";
 import { accountClosedMessage } from "../auth/emails.js";
 import { getRequestMeta } from "../auth/session.js";
@@ -30,6 +32,8 @@ export async function guardianRoutes(app: FastifyInstance) {
       select: {
         confirmedAt: true,
         expiresAt: true,
+        sentAt: true,
+        controlSentAt: true,
         user: { select: { email: true, deletedAt: true, birthMonth: true, birthYear: true, market: true } }
       }
     });
@@ -39,7 +43,8 @@ export async function guardianRoutes(app: FastifyInstance) {
       childEmail: maskEmail(consent.user.email),
       purpose: guardianPurpose(consent.user),
       status: consent.confirmedAt ? "CONFIRMED" : "PENDING",
-      expired: !consent.confirmedAt && consent.expiresAt.getTime() <= Date.now()
+      expired: !consent.confirmedAt && consent.expiresAt.getTime() <= Date.now(),
+      canRevoke: guardianRevokeOpen(consent)
     });
   });
 
@@ -101,10 +106,13 @@ export async function guardianRoutes(app: FastifyInstance) {
         id: true,
         userId: true,
         guardianEmail: true,
+        sentAt: true,
+        controlSentAt: true,
         user: { select: { email: true, locale: true, deletedAt: true, birthMonth: true, birthYear: true, market: true } }
       }
     });
     if (!consent || consent.user.deletedAt) return reply.code(404).send({ error: "INVALID_TOKEN" });
+    if (!guardianRevokeOpen(consent)) return reply.code(410).send({ error: "REVOKE_EXPIRED" });
 
     const purpose = guardianPurpose(consent.user);
     if (purpose === "CONSENT") {
@@ -112,6 +120,7 @@ export async function guardianRoutes(app: FastifyInstance) {
       await sendMail(accountClosedMessage(consent.user.locale, consent.user.email, `${getEnv().APP_URL}/register`), request.log);
       await deleteAccount(consent.userId);
       await leaveAllSharedMoments(consent.userId, request.log);
+      void recordStat("user.deleted");
       request.log.info("Child account closed by the guardian");
     } else {
       await prisma.guardianConsent.delete({ where: { id: consent.id } });

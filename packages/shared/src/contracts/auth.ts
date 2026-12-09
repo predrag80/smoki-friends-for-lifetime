@@ -158,7 +158,9 @@ export const guardianLookupResponseSchema = z.object({
   /** CONSENT: required consent for a young child; PARENT_LINK: a teenager names their parent for shared photos. */
   purpose: z.enum(["CONSENT", "PARENT_LINK"]),
   status: z.enum(["PENDING", "CONFIRMED"]),
-  expired: z.boolean()
+  expired: z.boolean(),
+  /** "Nisam roditelj" is offered (GUARDIAN_REVOKE_DAYS after the last email to the guardian). */
+  canRevoke: z.boolean()
 });
 export type GuardianLookupResponse = z.infer<typeof guardianLookupResponseSchema>;
 
@@ -182,6 +184,8 @@ export const authErrorCodes = [
   "UNAUTHENTICATED",
   "INVALID_TOKEN",
   "TOKEN_EXPIRED",
+  /** "Nisam roditelj" after GUARDIAN_REVOKE_DAYS: the guardian contacts support instead. */
+  "REVOKE_EXPIRED",
   "ALREADY_VERIFIED",
   "GUARDIAN_NOT_REQUIRED",
   "GUARDIAN_ALREADY_CONFIRMED",

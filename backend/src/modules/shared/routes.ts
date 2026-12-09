@@ -28,7 +28,7 @@ import { limits, takeLimit } from "../../lib/throttle.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
 import { onSharedMomentDeleted } from "../films/data.js";
-import { aiGuard } from "../generation/ai-guard.js";
+import { aiCapReachedInTx, aiGuard } from "../generation/ai-guard.js";
 import {
   afterMemberLeft,
   countManualSharedJobs,
@@ -102,7 +102,7 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
       : null;
   if (ageProblem) {
     await prisma.sharedInvite.update({ where: { id: invite.id }, data: { problem: ageProblem } });
-    return { status: 422, error: ageProblem };
+    return { status: 422, error: "INVITE_CANNOT_JOIN" };
   }
 
   // The checks above are repeated under a lock on the shared moment: two people accepting at the same moment (a link
@@ -115,8 +115,10 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
     if (friends >= MAX_SHARED_FRIENDS) return { status: 409, error: "FRIEND_LIMIT_REACHED" } as const;
     if (!fitsGroup(candidate, members)) {
       await tx.sharedInvite.update({ where: { id: invite.id }, data: { problem: "INVITE_AGE_RULE" } });
-      return { status: 422, error: "INVITE_AGE_RULE" } as const;
+      return { status: 422, error: "INVITE_CANNOT_JOIN" } as const;
     }
+    // Checked before the invite is claimed: a refusal must leave the invite open.
+    if (await aiCapReachedInTx(tx, 1)) return { status: 429, error: "AI_DAILY_CAP_REACHED" } as const;
     // Only one acceptance per invite, even if the link is opened twice at the same time.
     const claimed = await tx.sharedInvite.updateMany({
       where: { id: invite.id, status: "PENDING" },
@@ -402,7 +404,9 @@ async function memberRoutes(app: FastifyInstance) {
     if (answer !== "OK") return fail(reply, 403, answer);
 
     if (action === "decline") {
-      await closeInvite(invite.id, "DECLINED");
+      // A link shared in a group chat stays open for the others: declining only takes it away for this person (the
+      // app forgets it). Email and username invites belong to one person and are closed.
+      if (invite.channel !== "LINK") await closeInvite(invite.id, "DECLINED");
       return reply.code(204).send();
     }
     const result = await acceptInvite(invite, userId, request.log);
@@ -482,10 +486,11 @@ async function memberRoutes(app: FastifyInstance) {
       if ((await countManualSharedJobs(userId, new Date(), tx)) >= SHARED_GENERATIONS_PER_DAY) {
         return "DAILY_LIMIT_REACHED";
       }
+      if (await aiCapReachedInTx(tx, 1)) return "AI_DAILY_CAP_REACHED";
       await enqueueSharedPhoto(tx, moment, { manual: true });
       return null;
     });
-    if (blocked) return fail(reply, blocked === "DAILY_LIMIT_REACHED" ? 429 : 409, blocked);
+    if (blocked) return fail(reply, blocked === "GENERATION_IN_PROGRESS" ? 409 : 429, blocked);
     return reply.code(202).send({ id: moment.id });
   });
 }

@@ -35,6 +35,13 @@ export const limits = {
   verificationEmails: (email: string): Limit => ({ key: `mail-verify:${hashToken(email)}`, max: 5, windowSeconds: 24 * HOUR }),
   /** Guardian consent and parent link emails per parent address. */
   guardianEmails: (email: string): Limit => ({ key: `mail-guardian:${hashToken(email)}`, max: 5, windowSeconds: 24 * HOUR }),
+  /**
+   * Requests per IP address and minute for signed-in requests (they are limited per session): room for many people
+   * behind one mobile carrier address, but a limit for someone sending made-up session cookies.
+   */
+  ipRequests: (ip: string): Limit => ({ key: `ip:${hashToken(ip)}`, max: 600, windowSeconds: 60 }),
+  /** Face photos per account that reach the paid face check (PHOTO_UPLOADS_PER_DAY). */
+  photoUploads: (userId: string, max: number): Limit => ({ key: `uploads:${userId}`, max, windowSeconds: 24 * HOUR }),
   /** Invites per owner, also across a deleted and new shared moment (the per-moment count starts again). */
   invites: (userId: string, max: number): Limit => ({ key: `invites:${userId}`, max, windowSeconds: 24 * HOUR })
 };

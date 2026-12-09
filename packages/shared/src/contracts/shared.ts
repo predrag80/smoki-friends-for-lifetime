@@ -64,7 +64,13 @@ export const sharedErrorCodes = [
   "INVITE_NEEDS_PHOTO",
   "INVITE_NEEDS_READY",
   /** An email invite answered from an account with another address (decided 2026-12-07). */
-  "INVITE_OTHER_ADDRESS"
+  "INVITE_OTHER_ADDRESS",
+  /**
+   * The person accepting an email or link invite cannot join (age rules or the scene): one answer for every reason, so
+   * someone with a forwarded link does not learn that the group has a minor (decided 2026-12-09). The owner sees the
+   * reason (INVITE_AGE_RULE or INVITE_PERIOD_AGE) next to the invite.
+   */
+  "INVITE_CANNOT_JOIN"
 ] as const;
 export type SharedErrorCode = (typeof sharedErrorCodes)[number];
 

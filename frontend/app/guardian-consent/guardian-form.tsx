@@ -38,7 +38,7 @@ export function GuardianConsentForm({ token }: { token: string }) {
   if (!lookup.data) return <p className={ui.hint}>{g.loading}</p>;
   const data = lookup.data;
   const parent = data.purpose === "PARENT_LINK";
-  const revoke = <RevokeConsent token={token} parent={parent} child={data.childEmail} />;
+  const revoke = data.canRevoke ? <RevokeConsent token={token} parent={parent} child={data.childEmail} /> : null;
 
   if (data.status === "CONFIRMED" || confirm.isSuccess) {
     return (

@@ -2,12 +2,15 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
-import Fastify, { type FastifyError } from "fastify";
+import Fastify, { type FastifyError, type FastifyRequest } from "fastify";
 
 import { getEnv } from "./config/env.js";
 import { isAllowedOrigin } from "./lib/origin.js";
 import { prisma } from "./lib/prisma.js";
+import { rateLimitKey } from "./lib/rate-limit-key.js";
+import { limits, takeLimit } from "./lib/throttle.js";
 import { closeRedisClient, getRedisClient } from "./lib/redis.js";
+import { checkAlerts } from "./modules/admin/alerts.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { guardianRoutes } from "./modules/guardian/routes.js";
@@ -72,6 +75,8 @@ export async function buildServer() {
     }
   });
 
+  const limitKey = (request: FastifyRequest) =>
+    rateLimitKey({ url: request.url, ip: request.ip, sessionToken: request.cookies[env.SESSION_COOKIE_NAME] });
   const redis = getRedisClient();
   await app.register(rateLimit, {
     global: true,
@@ -80,12 +85,20 @@ export async function buildServer() {
     redis: redis ?? undefined,
     skipOnError: Boolean(redis),
     nameSpace: "sffl-rate-limit-",
+    keyGenerator: limitKey,
     // Same error shape as the rest of the API so the app can show a clear message.
     errorResponseBuilder: (_request, context) => ({
       statusCode: context.statusCode,
       error: "RATE_LIMITED",
       message: `Too many requests, retry in ${context.after}`
     })
+  });
+
+  // Signed-in requests are limited per session (above); the IP address as a whole still has a ceiling.
+  app.addHook("onRequest", async (request, reply) => {
+    if (!limitKey(request).startsWith("s:") || (await takeLimit(limits.ipRequests(request.ip)))) return;
+    const answer = { statusCode: 429, error: "RATE_LIMITED", message: "Too many requests from this address" };
+    return reply.code(429).send(answer);
   });
 
   // Unexpected errors never send their message to the client (it can name tables, files or hosts): the app gets
@@ -122,9 +135,14 @@ export async function buildServer() {
 export async function startServer() {
   const env = getEnv();
   const app = await buildServer();
+  // Email alerts to ADMIN_EMAILS (queue, worker, failures) until real monitoring arrives.
+  const alertTimer = setInterval(() => {
+    checkAlerts(app.log).catch((error: unknown) => app.log.error({ err: error }, "Alert check failed"));
+  }, 5 * 60 * 1000);
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, "Shutting down API");
+    clearInterval(alertTimer);
     await app.close();
     process.exit(0);
   };

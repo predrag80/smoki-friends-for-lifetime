@@ -13,6 +13,17 @@ export const GUARDIAN_MAX_CHILDREN = 5;
 export const GUARDIAN_CONTROL_EMAIL_HOURS = 48;
 
 /**
+ * "Nisam roditelj ovog korisnika" works this many days after the last email to the guardian (the consent request or
+ * the control email), decided 2026-12-09: an old or forwarded email must not close a child's account months later.
+ */
+export const GUARDIAN_REVOKE_DAYS = 30;
+
+export function guardianRevokeOpen(consent: { sentAt: Date; controlSentAt: Date | null }, now = new Date()): boolean {
+  const lastEmail = Math.max(consent.sentAt.getTime(), consent.controlSentAt?.getTime() ?? 0);
+  return now.getTime() < lastEmail + GUARDIAN_REVOKE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/**
  * Age below which a parent or guardian must approve the processing of the user's data.
  * TEMPORARY placeholder values (2026-10-08) — must be confirmed by the client's legal team
  * for every market before launch.

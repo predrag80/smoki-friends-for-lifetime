@@ -18,6 +18,8 @@ import {
   requeueStaleJobs,
   touchRunningJobs
 } from "./jobs.js";
+import { markWorkerAlive } from "../admin/alerts.js";
+import { isAiBudgetSpent } from "./ai-guard.js";
 import { getAiProvider } from "./providers/index.js";
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
@@ -51,9 +53,21 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
   let currentTick: Promise<void> | null = null;
   /** Until then only films are claimed (the AI budget of this minute is used up, or the provider answered 429). */
   let aiWaitUntil = 0;
+  /** AI_DAILY_BUDGET_USD, read at most once a minute: when it is spent, AI jobs wait for the next day. */
+  let budget = { spent: false, checkedAt: 0 };
+
+  async function budgetSpent(): Promise<boolean> {
+    if (env.AI_DAILY_BUDGET_USD === 0) return false;
+    if (Date.now() - budget.checkedAt > 60_000) {
+      const spent = await isAiBudgetSpent().catch(() => budget.spent);
+      if (spent && !budget.spent) logger.error({ budgetUsd: env.AI_DAILY_BUDGET_USD }, "AI daily budget spent");
+      budget = { spent, checkedAt: Date.now() };
+    }
+    return budget.spent;
+  }
 
   async function claim() {
-    const aiAllowed = Date.now() >= aiWaitUntil;
+    const aiAllowed = Date.now() >= aiWaitUntil && !(await budgetSpent());
     const job = await claimNextJob(workerId, aiAllowed ? null : FILM_JOB_TYPES);
     if (!job || !AI_JOB_TYPES.includes(job.type) || (await acquireProviderSlot())) return job;
     // Claimed first and only then counted, so an idle worker uses none of the budget.
@@ -87,7 +101,10 @@ export function startGenerationWorker(logger: Logger): () => Promise<void> {
       });
   }, env.JOB_POLL_INTERVAL_MS);
 
+  void markWorkerAlive();
   const heartbeatTimer = setInterval(() => {
+    // For the "worker down" alert of the API (admin/alerts.ts).
+    void markWorkerAlive();
     if (running.size === 0) return;
     touchRunningJobs(workerId).catch((error: unknown) => logger.error({ err: error }, "Job heartbeat failed"));
   }, HEARTBEAT_MS);

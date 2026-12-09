@@ -36,7 +36,9 @@ export const storyErrorCodes = [
   "AI_NOT_ALLOWED",
   "FACE_CHECK_REFUSED",
   "RATE_LIMITED",
-  "AI_DAILY_CAP_REACHED"
+  "AI_DAILY_CAP_REACHED",
+  /** PHOTO_UPLOADS_PER_DAY face photos in 24 h (fewer before the email is verified). */
+  "UPLOAD_LIMIT_REACHED"
 ] as const;
 export type StoryErrorCode = (typeof storyErrorCodes)[number];
 
@@ -123,6 +125,13 @@ export const storyResponseSchema = z.object({
   shared: sharedSectionSchema
 });
 export type StoryResponse = z.infer<typeof storyResponseSchema>;
+
+/**
+ * GET /story/status: polled while something is being made, instead of the whole story. `version` changes whenever a
+ * job of the user (or of a shared photo or group film they are on) starts, finishes or goes away.
+ */
+export const storyStatusResponseSchema = z.object({ pending: z.number(), version: z.string() });
+export type StoryStatusResponse = z.infer<typeof storyStatusResponseSchema>;
 
 export const photoUploadResponseSchema = z.object({ id: z.string(), url: z.string() });
 export type PhotoUploadResponse = z.infer<typeof photoUploadResponseSchema>;

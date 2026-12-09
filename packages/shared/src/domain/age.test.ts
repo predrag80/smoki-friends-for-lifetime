@@ -7,6 +7,7 @@ import {
   canOfferMarketing,
   digitalConsentAgeByMarket,
   getAge,
+  guardianRevokeOpen,
   isValidBirth,
   MIN_USER_AGE,
   requiresGuardianConsent
@@ -84,4 +85,13 @@ test("only teenagers above the consent age can name a parent themselves", () => 
   assert.equal(canLinkParent(14, "SRB"), false);
   assert.equal(canLinkParent(15, "HRV"), false);
   assert.equal(canLinkParent(18, "SRB"), false);
+});
+
+test("Nisam roditelj stays open 30 days after the last email to the guardian", () => {
+  const sentAt = new Date("2026-12-01T10:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+  assert.equal(guardianRevokeOpen({ sentAt, controlSentAt: null }, new Date(sentAt.getTime() + 29 * day)), true);
+  assert.equal(guardianRevokeOpen({ sentAt, controlSentAt: null }, new Date(sentAt.getTime() + 30 * day)), false);
+  const controlSentAt = new Date(sentAt.getTime() + 2 * day);
+  assert.equal(guardianRevokeOpen({ sentAt, controlSentAt }, new Date(sentAt.getTime() + 31 * day)), true);
 });

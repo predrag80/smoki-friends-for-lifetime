@@ -126,3 +126,26 @@ export async function deleteStory(
   await deleteObjects(storageKeys).catch((error: unknown) => logger.error({ err: error }, "Story files not deleted"));
   return "DELETED";
 }
+
+/**
+ * What GET /story/status answers (one query): the user's own jobs, and those of the shared photos and group films the
+ * user is on. Polled every few seconds while something is made, so it must stay cheap.
+ */
+export async function loadStoryStatus(userId: string): Promise<{ pending: number; version: string }> {
+  const rows = await prisma.$queryRaw<{ pending: bigint; total: bigint; latest: Date | null }[]>`
+    WITH "moments" AS (
+      SELECT "id" FROM "SharedMoment" WHERE "ownerId" = ${userId}
+      UNION SELECT "sharedMomentId" FROM "SharedParticipant" WHERE "userId" = ${userId}
+    )
+    SELECT COUNT(*) FILTER (WHERE j."status"::text IN ('QUEUED', 'IN_PROGRESS')) AS "pending",
+           COUNT(*) AS "total",
+           MAX(GREATEST(j."createdAt", COALESCE(j."startedAt", j."createdAt"), COALESCE(j."finishedAt", j."createdAt")))
+             AS "latest"
+    FROM "GenerationJob" j
+    WHERE j."userId" = ${userId}
+       OR j."sharedMomentId" IN (SELECT "id" FROM "moments")
+       OR j."filmId" IN (SELECT "id" FROM "Film" WHERE "sharedMomentId" IN (SELECT "id" FROM "moments"))`;
+  const row = rows[0];
+  const pending = Number(row?.pending ?? 0);
+  return { pending, version: `${pending}:${Number(row?.total ?? 0)}:${row?.latest?.getTime() ?? 0}` };
+}

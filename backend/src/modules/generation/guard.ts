@@ -14,6 +14,11 @@ export function isEmailAllowed(email: string, allowed: readonly string[]): boole
   return allowed.length === 0 || allowed.includes(email.trim().toLowerCase());
 }
 
+/** AI_DAILY_BUDGET_USD: today's metered cost (micro-USD) reached the budget (USD); 0 means no budget. */
+export function isBudgetSpent(spentMicroUsd: number, budgetUsd: number): boolean {
+  return budgetUsd > 0 && spentMicroUsd >= budgetUsd * 1_000_000;
+}
+
 export function isDailyCapReached(generatedInWindow: number, cap: number): boolean {
   return cap > 0 && generatedInWindow >= cap;
 }

@@ -253,6 +253,7 @@ export const adminLabels = {
     NO_SOURCE_PHOTO: "Nema fotografije lica",
     NO_FRIEND_PHOTOS: "Prijatelji bez fotografije",
     STORY_LIMIT_REACHED: "Limit priča u 24 h",
+    UPLOAD_LIMIT_REACHED: "Limit fotografija lica u 24 h",
     DAILY_LIMIT_REACHED: "Limit ponavljanja kadra u 24 h",
     MASTER_FILM_LIMIT_REACHED: "Limit master filmova u 24 h",
     INVITE_LIMIT_REACHED: "Limit pozivnica u 24 h",

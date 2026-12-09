@@ -8,7 +8,8 @@ import {
   sceneFitsFrame,
   storiesLeft,
   type CreateStoryResponse,
-  type StoryResponse
+  type StoryResponse,
+  type StoryStatusResponse
 } from "@sffl/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
@@ -21,7 +22,7 @@ import { acquireProviderSlot } from "../../lib/provider-gate.js";
 import { mediaKey, putObject } from "../../lib/storage.js";
 import { loadMe } from "../auth/load-me.js";
 import { getUserId, requireUser } from "../auth/require-user.js";
-import { aiGuard } from "../generation/ai-guard.js";
+import { aiCapReachedInTx, aiGuard } from "../generation/ai-guard.js";
 import { isEmailAllowed, parseAllowedEmails } from "../generation/guard.js";
 import { countRecentPhotoJobs } from "../generation/jobs.js";
 import { getAiProvider, ProviderError } from "../generation/providers/index.js";
@@ -30,9 +31,10 @@ import { regenerationAge } from "../generation/rules.js";
 import { loadSharedSection } from "../shared/data.js";
 import { countRecentMasterFilms, loadMasterFilms } from "../films/data.js";
 import { toFilmDto } from "../films/service.js";
-import { countRecentStories, deleteStory, loadStories } from "./data.js";
+import { countRecentStories, deleteStory, loadStories, loadStoryStatus } from "./data.js";
 import { sendStoredFile } from "../../lib/send-media.js";
 import { recordRejection, recordStat } from "../../lib/stats.js";
+import { limits, takeLimit } from "../../lib/throttle.js";
 import { checkStoryFrames, mediaUrl, toStoryDto } from "./service.js";
 
 function fail(reply: FastifyReply, status: number, error: string) {
@@ -75,6 +77,9 @@ async function loadUser(userId: string) {
 export async function storyRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
 
+  /** Polled while something is made; the app loads GET /story again only when `version` changes. */
+  app.get("/story/status", async (request): Promise<StoryStatusResponse> => loadStoryStatus(getUserId(request)));
+
   /** Everything the story screens need: the user's stories (newest first), photo, limits and shared moments. */
   app.get("/story", async (request): Promise<StoryResponse> => {
     const env = getEnv();
@@ -115,7 +120,8 @@ export async function storyRoutes(app: FastifyInstance) {
     const env = getEnv();
     const userId = getUserId(request);
     // Already at registration: photo consent (and the guardian's, below the consent age), no verified email needed.
-    if (!(await loadMe(userId)).readiness.canUploadPhoto) return fail(reply, 403, "NOT_READY");
+    const me = await loadMe(userId);
+    if (!me.readiness.canUploadPhoto) return fail(reply, 403, "NOT_READY");
     const guard = await aiGuard(userId, { checkCap: false });
     if (guard) return fail(reply, guard.status, guard.code);
 
@@ -141,6 +147,9 @@ export async function storyRoutes(app: FastifyInstance) {
       throw error;
     }
 
+    // Counted only for photos that reach the paid face check; a photo the face check refuses counts too.
+    const uploads = me.user.emailVerified ? env.PHOTO_UPLOADS_PER_DAY : env.PHOTO_UPLOADS_PER_DAY_UNVERIFIED;
+    if (!(await takeLimit(limits.photoUploads(userId, uploads)))) return fail(reply, 429, "UPLOAD_LIMIT_REACHED");
     if (!(await acquireProviderSlot())) return fail(reply, 503, "FACE_CHECK_UNAVAILABLE");
     let faceCheck;
     try {
@@ -209,7 +218,8 @@ export async function storyRoutes(app: FastifyInstance) {
     // The limit is checked again under a lock, so parallel requests cannot all pass it (each story is 3 AI photos).
     const story = await prisma.$transaction(async (tx) => {
       await lockKey(tx, `stories:${userId}`);
-      if ((await countRecentStories(userId, new Date(), tx)) >= env.STORIES_PER_DAY) return null;
+      if ((await countRecentStories(userId, new Date(), tx)) >= env.STORIES_PER_DAY) return "STORY_LIMIT_REACHED";
+      if (await aiCapReachedInTx(tx, frames.length)) return "AI_DAILY_CAP_REACHED";
       return tx.story.create({
         data: {
           userId,
@@ -235,7 +245,7 @@ export async function storyRoutes(app: FastifyInstance) {
         }
       });
     });
-    if (!story) return fail(reply, 429, "STORY_LIMIT_REACHED");
+    if (typeof story === "string") return fail(reply, 429, story);
     void recordStat("story.created", { dimension: moment });
     return reply.code(201).send({ id: story.id } satisfies CreateStoryResponse);
   });
@@ -308,6 +318,7 @@ export async function storyRoutes(app: FastifyInstance) {
       if ((await countRecentPhotoJobs(moment.id, new Date(), tx)) >= env.GENERATIONS_PER_PERIOD_PER_DAY) {
         return "DAILY_LIMIT_REACHED";
       }
+      if (await aiCapReachedInTx(tx, 1)) return "AI_DAILY_CAP_REACHED";
       await tx.moment.update({
         where: { id: moment.id },
         data: {
@@ -322,7 +333,7 @@ export async function storyRoutes(app: FastifyInstance) {
       });
       return null;
     });
-    if (blocked) return fail(reply, blocked === "DAILY_LIMIT_REACHED" ? 429 : 409, blocked);
+    if (blocked) return fail(reply, blocked === "GENERATION_IN_PROGRESS" ? 409 : 429, blocked);
     void recordStat("photo.regenerated", {
       dimension: sceneId !== moment.sceneId ? "SCENE" : targetAge !== moment.targetAge ? "OTHER_AGE" : "SAME"
     });

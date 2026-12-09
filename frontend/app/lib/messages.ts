@@ -632,6 +632,8 @@ const sr = {
     UNAUTHENTICATED: "Prijavi se da nastaviš.",
     INVALID_TOKEN: "Link nije ispravan ili je već iskorišćen.",
     TOKEN_EXPIRED: "Link je istekao. Zatraži novi iz svog naloga.",
+    REVOKE_EXPIRED:
+      "Ovaj link je stariji od 30 dana, pa se preko njega više ne može odreći saglasnosti. Ako niste roditelj ovog korisnika, javite se podršci kampanje.",
     ALREADY_VERIFIED: "Email adresa je već potvrđena.",
     GUARDIAN_NOT_REQUIRED: "Saglasnost roditelja više nije potrebna.",
     GUARDIAN_ALREADY_CONFIRMED: "Roditelj je već dao saglasnost.",
@@ -655,6 +657,7 @@ const sr = {
     SHARE_NOT_FOUND: "Ovaj link više nije aktivan.",
     STORY_LIMIT_REACHED: "Za danas si napravio/la sve nove priče. Sledeću možeš da napraviš sutra.",
     FACE_CHECK_UNAVAILABLE: "Provera fotografije trenutno nije dostupna. Pokušaj za minut.",
+    UPLOAD_LIMIT_REACHED: "Danas si postavio/la dovoljno fotografija. Pokušaj ponovo sutra.",
     GENERATION_FAILED: "Fotografija ovaj put nije uspela. Probaj ponovo.",
     TIMEOUT: "Slanje fotografije traje predugo. Proveri internet vezu i pokušaj ponovo.",
     FACE_CHECK_REFUSED: "Ovu fotografiju ne možemo da obradimo. Probaj drugu, jasnu fotografiju samo svog lica.",
@@ -693,6 +696,8 @@ const sr = {
       "Izabrani uzrast ili scena ne odgovaraju tvojim godinama: za Juče moraš danas imati bar 5 godina više, a za Jednog dana bar 10 godina manje od uzrasta na fotografiji. Zamoli osobu koja te je pozvala da izabere drugi uzrast ili Danas.",
     INVITE_NOT_POSSIBLE:
       "Ovu osobu ne možeš da pozoveš na ovu fotografiju. Na istoj fotografiji mogu biti samo osobe kojima izabrani uzrast i scena odgovaraju.",
+    INVITE_CANNOT_JOIN:
+      "Ne možeš da se pridružiš ovoj fotografiji. Osoba koja te je pozvala vidi zašto i može da izabere drugu scenu ili uzrast.",
     INVITE_NEEDS_PHOTO: "Da prihvatiš poziv, prvo postavi svoju fotografiju u Mojoj priči.",
     INVITE_OTHER_ADDRESS:
       "Ovaj poziv je poslat na drugu email adresu. Prijavi se nalogom sa adresom na koju je poziv stigao.",

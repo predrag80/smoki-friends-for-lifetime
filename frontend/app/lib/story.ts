@@ -7,9 +7,10 @@ import {
   type MomentDto,
   type StoryDto,
   type StoryResponse,
+  type StoryStatusResponse,
   type Territory
 } from "@sffl/shared";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -51,22 +52,46 @@ export function fetchStory(): Promise<StoryResponse> {
   return apiFetch<StoryResponse>("/story");
 }
 
-/** GET /story for the signed-in user; sends a signed-out visitor to the login page and back. */
+export const storyStatusQueryKey = ["story", "status"] as const;
+
+/**
+ * GET /story for the signed-in user; sends a signed-out visitor to the login page and back. While something is being
+ * made, only the small GET /story/status is polled, and the story is loaded again when its version changes or nothing
+ * is pending any more (a full story every few seconds per waiting user would be the heaviest load at launch).
+ */
 export function useStory() {
   const router = useRouter();
   const pathname = usePathname();
-  // When the current wait began (a new story or "Napravi ponovo" starts a new one).
+  const queryClient = useQueryClient();
+  const story = useQuery({ queryKey: storyQueryKey, queryFn: fetchStory, retry: false });
+  const generating = isGenerating(story.data);
+
+  // When the current wait began (a new story or "Napravi ponovo" starts a new one), and the last version seen.
   const pendingSince = useRef<number | null>(null);
-  const story = useQuery({
-    queryKey: storyQueryKey,
-    queryFn: fetchStory,
-    retry: false,
-    refetchInterval: (query) => {
-      const generating = isGenerating(query.state.data);
-      pendingSince.current = generating ? (pendingSince.current ?? Date.now()) : null;
-      return pollInterval(generating, generating ? Date.now() - (pendingSince.current ?? Date.now()) : 0);
+  const lastVersion = useRef<string | null>(null);
+  useEffect(() => {
+    if (generating) return;
+    pendingSince.current = null;
+    lastVersion.current = null;
+  }, [generating]);
+  const status = useQuery({
+    queryKey: storyStatusQueryKey,
+    queryFn: () => apiFetch<StoryStatusResponse>("/story/status"),
+    enabled: generating,
+    refetchInterval: () => {
+      pendingSince.current ??= Date.now();
+      return pollInterval(true, Date.now() - pendingSince.current);
     }
   });
+
+  const { data: statusData, dataUpdatedAt } = status;
+  useEffect(() => {
+    if (!statusData) return;
+    const changed = lastVersion.current !== null && lastVersion.current !== statusData.version;
+    lastVersion.current = statusData.version;
+    if (!changed && statusData.pending > 0) return;
+    void queryClient.invalidateQueries({ queryKey: storyQueryKey, exact: true });
+  }, [statusData, dataUpdatedAt, queryClient]);
 
   useEffect(() => {
     if (story.error instanceof ApiError && story.error.status === 401) {

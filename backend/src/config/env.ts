@@ -83,6 +83,12 @@ const envSchema = z.object({
   // Photos and AI generation
   PHOTO_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   PHOTO_MIN_DIMENSION: z.coerce.number().int().positive().default(512),
+  /**
+   * Face photos per account in 24 h that reach the paid face check (rejected ones count too); fewer before the email
+   * is verified (decided 2026-12-09).
+   */
+  PHOTO_UPLOADS_PER_DAY: z.coerce.number().int().positive().default(10),
+  PHOTO_UPLOADS_PER_DAY_UNVERIFIED: z.coerce.number().int().positive().default(5),
   GENERATIONS_PER_PERIOD_PER_DAY: z.coerce.number().int().positive().default(3),
   /** New stories per user in a rolling 24 h (each story is up to three AI photos; deleted stories still count). */
   STORIES_PER_DAY: z.coerce.number().int().positive().default(3),
@@ -140,6 +146,11 @@ const envSchema = z.object({
   AI_ALLOWED_EMAILS: z.string().optional(),
   /** Photo generations per rolling 24 h for the whole server (0 = no cap). */
   AI_DAILY_CAP: z.coerce.number().int().nonnegative().default(0),
+  /**
+   * Metered AI cost per day in USD (day in STATS_TIME_ZONE, AI_PRICE_* estimates) for the whole server (0 = no
+   * budget). When it is reached, no new AI job starts until the next day (decided 2026-12-09).
+   */
+  AI_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(0),
   /** Service-account key for Vertex AI on servers; read by the Google SDK. */
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
 
