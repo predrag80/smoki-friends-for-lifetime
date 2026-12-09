@@ -8,6 +8,7 @@ import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
 import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
+import { isOutOfAttempts, saveOrRemove, workerLostError } from "../generation/job-runs.js";
 import { nextRetryDelay } from "../generation/retry.js";
 import { displayName } from "../shared/service.js";
 import { creditsLine, filmCopy, sharedFrameText, soloFrameText, type FrameText } from "./copy.js";
@@ -181,6 +182,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
   if (vertical && !film.videoAssetId) return finish(job.id, "CANCELED", "FILM_NOT_READY");
 
   try {
+    if (isOutOfAttempts(job)) throw workerLostError();
     const env = getEnv();
     const content = await loadFilmContent(film, film.user.locale);
     // Nothing to show yet (e.g. the shared photo is being made again); the next photo starts a new render.
@@ -209,7 +211,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
     const format = vertical ? FILM_FORMAT_VERTICAL : FILM_FORMAT;
     const storageKey = mediaKey(film.userId, "film", randomUUID(), "mp4");
     await putObject(storageKey, result.video, "video/mp4");
-    const outcome = await prisma.$transaction(async (tx) => {
+    const outcome = await saveOrRemove(storageKey, () => prisma.$transaction(async (tx) => {
       const current = await tx.film.findUnique({
         where: { id: film.id },
         select: { id: true, userId: true, videoAssetId: true, verticalAssetId: true }
@@ -247,7 +249,7 @@ export async function processFilmJob(jobId: string, logger: Logger): Promise<voi
         data: { status: "SUCCEEDED", outputAssetId: asset.id, provider: "ffmpeg", finishedAt: new Date(), lockedBy: null, errorCode: null, errorMessage: null }
       });
       return { previousAssetId: vertical ? current.verticalAssetId : current.videoAssetId, staleKeys };
-    });
+    }));
 
     if (!outcome) {
       await deleteObjects([storageKey]).catch(() => undefined);

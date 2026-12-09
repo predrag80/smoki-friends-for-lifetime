@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import { findAnyScene, getAge, GENERATION_WINDOW_MS } from "@sffl/shared";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
 import { toDeliveryImage } from "../../lib/images.js";
-import { deleteObjects, getObject, mediaKey, putObject } from "../../lib/storage.js";
+import { deleteObjects, getObject, listObjectKeys, mediaKey, putObject } from "../../lib/storage.js";
 import { leaveAllSharedMoments } from "../shared/data.js";
 import { getPackshotFor } from "./product-reference.js";
 import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
@@ -15,6 +15,7 @@ import { buildPhotoPrompt } from "./prompt.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
 import { isBetterCandidate, likenessVerdict, qaFields, qualityVerdict, type Verdict } from "./quality.js";
+import { FREE_FAILURE_CODES, isOutOfAttempts, saveOrRemove, workerLostError } from "./job-runs.js";
 import { nextRetryDelay } from "./retry.js";
 import { processSharedPhotoJob } from "./shared-photo.js";
 import { processFilmJob } from "../films/job.js";
@@ -29,13 +30,31 @@ export async function countRecentPhotoJobs(
   db: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<number> {
   return db.generationJob.count({
-    where: { momentId, type: "PHOTO", createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } }
+    where: {
+      momentId,
+      type: "PHOTO",
+      createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) },
+      NOT: { status: "FAILED", errorCode: { in: FREE_FAILURE_CODES } }
+    }
   });
 }
 
-/** Atomically claims the next due job (FOR UPDATE SKIP LOCKED keeps workers from taking the same job). */
-export async function claimNextJob(workerId: string): Promise<string | null> {
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
+export type JobType = "PHOTO" | "SHARED_PHOTO" | "FILM" | "FILM_VERTICAL";
+
+/** Jobs that call the AI provider (they need a slot of AI_REQUESTS_PER_MINUTE); films are made with ffmpeg only. */
+export const AI_JOB_TYPES: readonly JobType[] = ["PHOTO", "SHARED_PHOTO"];
+export const FILM_JOB_TYPES: readonly JobType[] = ["FILM", "FILM_VERTICAL"];
+
+/**
+ * Atomically claims the next due job (FOR UPDATE SKIP LOCKED keeps workers from taking the same job), optionally only
+ * of the given types (films while the AI budget is used up).
+ */
+export async function claimNextJob(
+  workerId: string,
+  types: readonly JobType[] | null = null
+): Promise<{ id: string; type: JobType } | null> {
+  const typeFilter = types ? Prisma.sql`AND "type"::text = ANY(${[...types]}::text[])` : Prisma.empty;
+  const rows = await prisma.$queryRaw<{ id: string; type: JobType }[]>`
     UPDATE "GenerationJob"
     SET "status" = 'IN_PROGRESS'::"GenerationJobStatus",
         "lockedBy" = ${workerId},
@@ -44,16 +63,46 @@ export async function claimNextJob(workerId: string): Promise<string | null> {
         "attempts" = "attempts" + 1
     WHERE "id" = (
       SELECT "id" FROM "GenerationJob"
-      WHERE "status" = 'QUEUED'::"GenerationJobStatus" AND "runAfter" <= NOW()
+      WHERE "status" = 'QUEUED'::"GenerationJobStatus" AND "runAfter" <= NOW() ${typeFilter}
       ORDER BY "runAfter" ASC
       FOR UPDATE SKIP LOCKED
       LIMIT 1
     )
-    RETURNING "id"`;
-  return rows[0]?.id ?? null;
+    RETURNING "id", "type"::text AS "type"`;
+  return rows[0] ?? null;
 }
 
-/** Puts jobs from crashed or stuck workers back in the queue. */
+/**
+ * Gives claimed jobs back without counting the attempt (no AI slot free, or the worker is stopping): one job, or every
+ * job this worker still holds. `delayMs` lets other jobs (films) go first.
+ */
+export async function releaseJobs(
+  workerId: string,
+  options: { jobId?: string; delayMs?: number } = {}
+): Promise<number> {
+  const runAfter = new Date(Date.now() + (options.delayMs ?? 0));
+  const jobFilter = options.jobId ? Prisma.sql`AND "id" = ${options.jobId}` : Prisma.empty;
+  return prisma.$executeRaw`
+    UPDATE "GenerationJob"
+    SET "status" = 'QUEUED'::"GenerationJobStatus", "lockedBy" = NULL, "lockedAt" = NULL,
+        "attempts" = GREATEST("attempts" - 1, 0), "runAfter" = ${runAfter}
+    WHERE "status" = 'IN_PROGRESS'::"GenerationJobStatus" AND "lockedBy" = ${workerId} ${jobFilter}`;
+}
+
+/** Heartbeat: jobs this worker is still running are not stale, however long they take. */
+export async function touchRunningJobs(workerId: string): Promise<number> {
+  const result = await prisma.generationJob.updateMany({
+    where: { status: "IN_PROGRESS", lockedBy: workerId },
+    data: { lockedAt: new Date() }
+  });
+  return result.count;
+}
+
+/**
+ * Puts jobs of crashed workers (no heartbeat for JOB_STALE_MINUTES) back in the queue. The lost run counts as an
+ * attempt: a job that keeps killing the worker (out of memory) fails after maxAttempts instead of being paid forever
+ * (`isOutOfAttempts`, checked by the job handlers so the frame, shared photo or film leaves its pending state).
+ */
 export async function requeueStaleJobs(): Promise<number> {
   const cutoff = new Date(Date.now() - getEnv().JOB_STALE_MINUTES * 60 * 1000);
   const result = await prisma.generationJob.updateMany({
@@ -100,6 +149,7 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
   }
 
   try {
+    if (isOutOfAttempts(job)) throw workerLostError();
     const env = getEnv();
     const source = await getObject(job.inputAsset.storageKey);
     const sourceImage = { data: source, mimeType: job.inputAsset.contentType };
@@ -210,7 +260,7 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
     await putObject(storageKey, image.buffer, image.contentType);
 
     const previousPhotoId = moment.photoAssetId;
-    await prisma.$transaction(async (tx) => {
+    await saveOrRemove(storageKey, () => prisma.$transaction(async (tx) => {
       const asset = await tx.mediaAsset.create({
         data: {
           userId: job.userId,
@@ -236,7 +286,7 @@ export async function processPhotoJob(jobId: string, provider: AiProvider, logge
           errorMessage: null
         }
       });
-    });
+    }));
 
     // A regenerated photo replaces the previous one; remove the old file.
     if (previousPhotoId) {
@@ -295,28 +345,45 @@ export async function purgeDeletedAccounts(logger: Logger, batchSize = 20): Prom
   const users = await prisma.user.findMany({
     where: { deletedAt: { not: null } },
     select: { id: true, mediaAssets: { select: { storageKey: true } } },
+    orderBy: { deletedAt: "asc" },
     take: batchSize
   });
 
+  let purged = 0;
   for (const user of users) {
-    // Shared photos of other people that show this user are removed and made again without them; the user's own
-    // shared photo also leaves the master films of the friends on it.
-    await leaveAllSharedMoments(user.id, logger);
-    const owned = await prisma.sharedMoment.findUnique({ where: { ownerId: user.id }, select: { id: true } });
-    const filmKeys = owned ? await prisma.$transaction((tx) => onSharedMomentDeleted(tx, owned.id)) : [];
-    await deleteObjects([...user.mediaAssets.map((asset) => asset.storageKey), ...filmKeys]);
-    await prisma.$transaction([
-      prisma.generationJob.deleteMany({ where: { userId: user.id } }),
-      prisma.sharedMoment.deleteMany({ where: { ownerId: user.id } }),
-      prisma.shareLink.deleteMany({ where: { userId: user.id } }),
-      prisma.film.deleteMany({ where: { userId: user.id } }),
-      prisma.moment.deleteMany({ where: { userId: user.id } }),
-      prisma.story.deleteMany({ where: { userId: user.id } }),
-      prisma.agedPortrait.deleteMany({ where: { userId: user.id } }),
-      prisma.mediaAsset.deleteMany({ where: { userId: user.id } }),
-      prisma.user.delete({ where: { id: user.id } })
-    ]);
-    logger.info({ files: user.mediaAssets.length }, "Deleted account purged");
+    try {
+      await purgeAccount(user, logger);
+      purged += 1;
+    } catch (error) {
+      // One account that fails (storage down) must not hold back the others; it is tried again in the next run.
+      logger.error({ err: error, userId: user.id }, "Deleted account not purged");
+    }
   }
-  return users.length;
+  return purged;
+}
+
+type PurgedUser = { id: string; mediaAssets: { storageKey: string }[] };
+
+async function purgeAccount(user: PurgedUser, logger: Logger): Promise<void> {
+  // Shared photos of other people that show this user are removed and made again without them; the user's own
+  // shared photo also leaves the master films of the friends on it.
+  await leaveAllSharedMoments(user.id, logger);
+  const owned = await prisma.sharedMoment.findUnique({ where: { ownerId: user.id }, select: { id: true } });
+  const filmKeys = owned ? await prisma.$transaction((tx) => onSharedMomentDeleted(tx, owned.id)) : [];
+  await deleteObjects([...user.mediaAssets.map((asset) => asset.storageKey), ...filmKeys]);
+  await prisma.$transaction([
+    prisma.generationJob.deleteMany({ where: { userId: user.id } }),
+    prisma.sharedMoment.deleteMany({ where: { ownerId: user.id } }),
+    prisma.shareLink.deleteMany({ where: { userId: user.id } }),
+    prisma.film.deleteMany({ where: { userId: user.id } }),
+    prisma.moment.deleteMany({ where: { userId: user.id } }),
+    prisma.story.deleteMany({ where: { userId: user.id } }),
+    prisma.agedPortrait.deleteMany({ where: { userId: user.id } }),
+    prisma.mediaAsset.deleteMany({ where: { userId: user.id } }),
+    prisma.user.delete({ where: { id: user.id } })
+  ]);
+  // Anything left under the user's folder (a file whose database row was never written) goes too.
+  const leftovers = await listObjectKeys(`users/${user.id}/`);
+  await deleteObjects(leftovers);
+  logger.info({ files: user.mediaAssets.length, leftovers: leftovers.length }, "Deleted account purged");
 }

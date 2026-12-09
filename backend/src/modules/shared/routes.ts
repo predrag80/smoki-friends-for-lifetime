@@ -105,18 +105,29 @@ async function acceptInvite(invite: InviteWithMoment, userId: string, log: Fasti
     return { status: 422, error: ageProblem };
   }
 
-  const accepted = await prisma.$transaction(async (tx) => {
+  // The checks above are repeated under a lock on the shared moment: two people accepting at the same moment (a link
+  // in a group chat) must not both pass, or an unrelated adult and a minor, or more than four friends, end up together.
+  const outcome = await prisma.$transaction(async (tx) => {
+    await lockKey(tx, `shared:${moment.id}`);
+    const members = await loadMembers(moment.id, tx);
+    if (members.some((member) => member.id === userId)) return { status: 409, error: "ALREADY_PARTICIPANT" } as const;
+    const friends = await tx.sharedParticipant.count({ where: { sharedMomentId: moment.id } });
+    if (friends >= MAX_SHARED_FRIENDS) return { status: 409, error: "FRIEND_LIMIT_REACHED" } as const;
+    if (!fitsGroup(candidate, members)) {
+      await tx.sharedInvite.update({ where: { id: invite.id }, data: { problem: "INVITE_AGE_RULE" } });
+      return { status: 422, error: "INVITE_AGE_RULE" } as const;
+    }
     // Only one acceptance per invite, even if the link is opened twice at the same time.
     const claimed = await tx.sharedInvite.updateMany({
       where: { id: invite.id, status: "PENDING" },
       data: { status: "ACCEPTED", respondedAt: new Date(), email: null, inviteeUserId: userId }
     });
-    if (claimed.count === 0) return false;
+    if (claimed.count === 0) return { status: 409, error: "INVITE_CLOSED" } as const;
     await tx.sharedParticipant.create({ data: { sharedMomentId: moment.id, userId } });
     await enqueueSharedPhoto(tx, moment, { manual: false });
-    return true;
+    return null;
   });
-  if (!accepted) return { status: 409, error: "INVITE_CLOSED" };
+  if (outcome) return outcome;
 
   const friend = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { username: true, email: true } });
   await sendMail(
@@ -289,16 +300,32 @@ async function memberRoutes(app: FastifyInstance) {
     if (!(await takeLimit(limits.invites(userId, INVITES_PER_DAY)))) return fail(reply, 429, "INVITE_LIMIT_REACHED");
 
     const token = generateToken();
-    const invite = await prisma.sharedInvite.create({
-      data: {
-        sharedMomentId: moment.id,
-        channel,
-        email: channel === "EMAIL" ? toEmail : null,
-        inviteeUserId: invitee?.id ?? null,
-        tokenHash: hashToken(token),
-        expiresAt: new Date(now.getTime() + env.INVITE_TTL_HOURS * 60 * 60 * 1000)
+    // Counted again under a lock on the shared moment: parallel requests must not open more invites than places.
+    const invite = await prisma.$transaction(async (tx) => {
+      await lockKey(tx, `shared:${moment.id}`);
+      const friends = await tx.sharedParticipant.count({ where: { sharedMomentId: moment.id } });
+      const invites = await tx.sharedInvite.findMany({
+        where: { sharedMomentId: moment.id },
+        select: { status: true, expiresAt: true, createdAt: true }
+      });
+      const today = invites.filter((item) => item.createdAt.getTime() > now.getTime() - GENERATION_WINDOW_MS);
+      if (today.length >= INVITES_PER_DAY) return "INVITE_LIMIT_REACHED" as const;
+      if (slotsLeft(friends, invites.filter((item) => isOpenInvite(item, now)).length) === 0) {
+        return "FRIEND_LIMIT_REACHED" as const;
       }
+      return tx.sharedInvite.create({
+        data: {
+          sharedMomentId: moment.id,
+          channel,
+          email: channel === "EMAIL" ? toEmail : null,
+          inviteeUserId: invitee?.id ?? null,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(now.getTime() + env.INVITE_TTL_HOURS * 60 * 60 * 1000)
+        }
+      });
     });
+    if (invite === "INVITE_LIMIT_REACHED") return fail(reply, 429, invite);
+    if (invite === "FRIEND_LIMIT_REACHED") return fail(reply, 409, invite);
 
     const url = `${env.APP_URL}/invite?token=${encodeURIComponent(token)}`;
     if (toEmail) {
@@ -437,7 +464,7 @@ async function memberRoutes(app: FastifyInstance) {
     if (latest && (latest.status === "QUEUED" || latest.status === "IN_PROGRESS")) {
       return fail(reply, 409, "GENERATION_IN_PROGRESS");
     }
-    if ((await countManualSharedJobs(moment.id)) >= SHARED_GENERATIONS_PER_DAY) {
+    if ((await countManualSharedJobs(userId)) >= SHARED_GENERATIONS_PER_DAY) {
       return fail(reply, 429, "DAILY_LIMIT_REACHED");
     }
     const guard = await aiGuard(userId, { checkCap: true });
@@ -452,7 +479,7 @@ async function memberRoutes(app: FastifyInstance) {
         select: { status: true }
       });
       if (current && (current.status === "QUEUED" || current.status === "IN_PROGRESS")) return "GENERATION_IN_PROGRESS";
-      if ((await countManualSharedJobs(moment.id, new Date(), tx)) >= SHARED_GENERATIONS_PER_DAY) {
+      if ((await countManualSharedJobs(userId, new Date(), tx)) >= SHARED_GENERATIONS_PER_DAY) {
         return "DAILY_LIMIT_REACHED";
       }
       await enqueueSharedPhoto(tx, moment, { manual: true });

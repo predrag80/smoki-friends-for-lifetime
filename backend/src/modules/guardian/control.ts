@@ -33,10 +33,12 @@ export async function sendGuardianControlEmails(logger: Logger, now = new Date()
   for (const consent of due) {
     const token = generateToken();
     // Marked before sending, so a failing mailbox is not emailed on every run; the page still works with this link.
-    await prisma.guardianConsent.update({
-      where: { id: consent.id },
+    // Only if no other run marked it meanwhile: a second email would replace the link of the first.
+    const marked = await prisma.guardianConsent.updateMany({
+      where: { id: consent.id, controlSentAt: null },
       data: { tokenHash: hashToken(token), controlSentAt: now }
     });
+    if (marked.count === 0) continue;
     const child = consent.user.username ? `@${consent.user.username}` : maskEmail(consent.user.email);
     const link = `${getEnv().APP_URL}/guardian-consent?token=${encodeURIComponent(token)}`;
     await sendMail(

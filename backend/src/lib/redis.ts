@@ -13,6 +13,8 @@ export function getRedisClient(): Redis | null {
 
   redisClient ??= new Redis(VALKEY_URL, {
     connectTimeout: 500,
+    // A Valkey that accepts connections but does not answer must not hold requests or the worker loop.
+    commandTimeout: 1000,
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,
     lazyConnect: true

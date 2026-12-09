@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { filmInclude, filmRow, onStoryDeleted, storyPhotos } from "../films/data.js";
+import { FREE_FAILURE_CODES } from "../generation/job-runs.js";
 import type { StoryRow } from "./service.js";
 
 type Logger = { error: (obj: object, msg?: string) => void };
@@ -20,7 +21,14 @@ export async function countRecentStories(userId: string, now = new Date(), db: D
 async function countRecentPhotoJobsByMoment(userId: string, now = new Date()): Promise<Map<string, number>> {
   const groups = await prisma.generationJob.groupBy({
     by: ["momentId"],
-    where: { userId, type: "PHOTO", momentId: { not: null }, createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) } },
+    where: {
+      userId,
+      type: "PHOTO",
+      momentId: { not: null },
+      createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) },
+      // Same rule as the limit itself (countRecentPhotoJobs): provider outages do not use the user's tries.
+      NOT: { status: "FAILED", errorCode: { in: FREE_FAILURE_CODES } }
+    },
     _count: { _all: true }
   });
   return new Map(groups.map((group) => [group.momentId ?? "", group._count._all]));

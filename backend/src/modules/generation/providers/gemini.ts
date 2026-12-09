@@ -2,6 +2,7 @@ import { ApiError, GoogleGenAI, Type } from "@google/genai";
 
 import type { Env } from "../../../config/env.js";
 import { addCost, tokenCostMicroUsd, type TokenPrices, type TokenUsage } from "../../../lib/cost-meter.js";
+import { pauseProviderCalls } from "../../../lib/provider-gate.js";
 import {
   ProviderError,
   type AiProvider,
@@ -235,24 +236,33 @@ export function classifyApiStatus(status: number): { code: string; retryable: bo
 function toProviderError(error: unknown): unknown {
   if (error instanceof ApiError) {
     const { code, retryable, retryAfterMs } = classifyApiStatus(error.status);
+    // The quota is shared by every job: this worker starts no AI work until it has had time to recover.
+    if (code === "RATE_LIMITED" && retryAfterMs) pauseProviderCalls(retryAfterMs);
     return new ProviderError(code, retryable, error.message.slice(0, 500), retryAfterMs);
   }
   return error;
 }
 
-async function call<T>(promise: Promise<T>, ms: number): Promise<T> {
+/**
+ * Runs one provider request with a timeout. The request is aborted, so the connection is freed and no late answer
+ * arrives; the provider may still bill a request it already started (the SDK's abort is client-side only).
+ */
+async function call<T>(request: (abortSignal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ProviderError("TIMEOUT", true));
+    }, ms);
+  });
   try {
-    return await withTimeout(promise, ms);
+    return await Promise.race([request(controller.signal), timeout]);
   } catch (error) {
     throw toProviderError(error);
+  } finally {
+    clearTimeout(timer);
   }
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new ProviderError("TIMEOUT", true)), ms))
-  ]);
 }
 
 /**
@@ -324,11 +334,17 @@ export function createGeminiProvider(env: Env): AiProvider {
 
     async checkFace(image, mimeType) {
       const response = await call(
-        ai.models.generateContent({
-          model: env.GEMINI_CHECK_MODEL,
-          contents: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: FACE_CHECK_PROMPT }],
-          config: { responseMimeType: "application/json", responseSchema: faceCheckSchema, temperature: 0 }
-        }),
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: env.GEMINI_CHECK_MODEL,
+            contents: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: FACE_CHECK_PROMPT }],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: faceCheckSchema,
+              temperature: 0,
+              abortSignal
+            }
+          }),
         30000
       );
       bill("check", response);
@@ -344,11 +360,17 @@ export function createGeminiProvider(env: Env): AiProvider {
 
     async describeFace(image, mimeType) {
       const response = await call(
-        ai.models.generateContent({
-          model: env.GEMINI_CHECK_MODEL,
-          contents: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: DESCRIBE_FACE_PROMPT }],
-          config: { responseMimeType: "application/json", responseSchema: describeFaceSchema, temperature: 0 }
-        }),
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: env.GEMINI_CHECK_MODEL,
+            contents: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: DESCRIBE_FACE_PROMPT }],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: describeFaceSchema,
+              temperature: 0,
+              abortSignal
+            }
+          }),
         30000
       );
       bill("check", response);
@@ -361,17 +383,23 @@ export function createGeminiProvider(env: Env): AiProvider {
 
     async rateLikeness({ reference, generated, targetAge, currentAge, group }) {
       const response = await call(
-        ai.models.generateContent({
-          model: env.GEMINI_CHECK_MODEL,
-          contents: [
-            { inlineData: { mimeType: reference.mimeType, data: reference.data.toString("base64") } },
-            { inlineData: { mimeType: generated.mimeType, data: generated.data.toString("base64") } },
-            {
-              text: likenessQuestion({ targetAge, currentAge, group: group ?? false })
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: env.GEMINI_CHECK_MODEL,
+            contents: [
+              { inlineData: { mimeType: reference.mimeType, data: reference.data.toString("base64") } },
+              { inlineData: { mimeType: generated.mimeType, data: generated.data.toString("base64") } },
+              {
+                text: likenessQuestion({ targetAge, currentAge, group: group ?? false })
+              }
+            ],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: likenessSchema,
+              temperature: 0,
+              abortSignal
             }
-          ],
-          config: { responseMimeType: "application/json", responseSchema: likenessSchema, temperature: 0 }
-        }),
+          }),
         30000
       );
       bill("check", response);
@@ -385,16 +413,22 @@ export function createGeminiProvider(env: Env): AiProvider {
         inlineData: { mimeType: item.mimeType, data: item.data.toString("base64") }
       });
       const response = await call(
-        ai.models.generateContent({
-          model: env.GEMINI_CHECK_MODEL,
-          contents: [
-            image(input.reference),
-            image(input.generated),
-            ...(input.product ? [image(input.product)] : []),
-            { text: qualityQuestion({ ...input, product: Boolean(input.product) }) }
-          ],
-          config: { responseMimeType: "application/json", responseSchema: qualitySchema, temperature: 0 }
-        }),
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: env.GEMINI_CHECK_MODEL,
+            contents: [
+              image(input.reference),
+              image(input.generated),
+              ...(input.product ? [image(input.product)] : []),
+              { text: qualityQuestion({ ...input, product: Boolean(input.product) }) }
+            ],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: qualitySchema,
+              temperature: 0,
+              abortSignal
+            }
+          }),
         30000
       );
       bill("check", response);
@@ -403,17 +437,23 @@ export function createGeminiProvider(env: Env): AiProvider {
 
     async checkGroupQuality(input) {
       const response = await call(
-        ai.models.generateContent({
-          model: env.GEMINI_CHECK_MODEL,
-          contents: [
-            { inlineData: { mimeType: input.generated.mimeType, data: input.generated.data.toString("base64") } },
-            ...(input.product
-              ? [{ inlineData: { mimeType: input.product.mimeType, data: input.product.data.toString("base64") } }]
-              : []),
-            { text: groupQualityQuestion({ ...input, product: Boolean(input.product) }) }
-          ],
-          config: { responseMimeType: "application/json", responseSchema: groupQualitySchema, temperature: 0 }
-        }),
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: env.GEMINI_CHECK_MODEL,
+            contents: [
+              { inlineData: { mimeType: input.generated.mimeType, data: input.generated.data.toString("base64") } },
+              ...(input.product
+                ? [{ inlineData: { mimeType: input.product.mimeType, data: input.product.data.toString("base64") } }]
+                : []),
+              { text: groupQualityQuestion({ ...input, product: Boolean(input.product) }) }
+            ],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: groupQualitySchema,
+              temperature: 0,
+              abortSignal
+            }
+          }),
         30000
       );
       bill("check", response);
@@ -422,20 +462,25 @@ export function createGeminiProvider(env: Env): AiProvider {
 
     async generatePhoto(input) {
       const response = await call(
-        ai.models.generateContent({
-          model: input.model ?? env.GEMINI_IMAGE_MODEL,
-          contents: [
-            { inlineData: { mimeType: input.sourceMimeType, data: input.sourceImage.toString("base64") } },
-            ...(input.personReferences ?? []).map((reference) => ({
-              inlineData: { mimeType: reference.mimeType, data: reference.data.toString("base64") }
-            })),
-            ...(input.productImage
-              ? [{ inlineData: { mimeType: input.productImage.mimeType, data: input.productImage.data.toString("base64") } }]
-              : []),
-            { text: input.prompt }
-          ],
-          config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: env.GEMINI_IMAGE_ASPECT_RATIO } }
-        }),
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: input.model ?? env.GEMINI_IMAGE_MODEL,
+            contents: [
+              { inlineData: { mimeType: input.sourceMimeType, data: input.sourceImage.toString("base64") } },
+              ...(input.personReferences ?? []).map((reference) => ({
+                inlineData: { mimeType: reference.mimeType, data: reference.data.toString("base64") }
+              })),
+              ...(input.productImage
+                ? [{ inlineData: { mimeType: input.productImage.mimeType, data: input.productImage.data.toString("base64") } }]
+                : []),
+              { text: input.prompt }
+            ],
+            config: {
+              responseModalities: ["IMAGE"],
+              imageConfig: { aspectRatio: env.GEMINI_IMAGE_ASPECT_RATIO },
+              abortSignal
+            }
+          }),
         env.GENERATION_TIMEOUT_MS
       );
       const costMicroUsd = bill("image", response);

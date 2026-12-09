@@ -15,6 +15,7 @@ import { weakestScore } from "./likeness.js";
 import { ensureAgedPortrait, ensureFaceTraits } from "./past-moment.js";
 import { getPackshotFor } from "./product-reference.js";
 import { buildSharedPhotoPrompt } from "./prompt.js";
+import { isOutOfAttempts, saveOrRemove, workerLostError } from "./job-runs.js";
 import { ProviderError, type AiProvider } from "./providers/index.js";
 import type { GeneratedImage, ImageInput } from "./providers/types.js";
 import { groupQualityVerdict, isBetterCandidate, likenessVerdict, qaFields, type Verdict } from "./quality.js";
@@ -69,6 +70,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
   }
 
   try {
+    if (isOutOfAttempts(job)) throw workerLostError();
     // Owner first, then friends in the order they joined; a friend without a usable photo is left out.
     // For YESTERDAY each person's reference is their portrait at the age on the photo (same two-step idea as
     // single past moments); for TODAY and SOMEDAY it is today's photo.
@@ -186,6 +188,22 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
     const storageKey = mediaKey(moment.ownerId, "photo", randomUUID(), image.extension);
     await putObject(storageKey, image.buffer, image.contentType);
 
+    // A newer photo (someone joined or the owner asked again) was started meanwhile: it wins, this one is dropped.
+    const newerRun = await prisma.generationJob.count({
+      where: {
+        sharedMomentId: moment.id,
+        type: "SHARED_PHOTO",
+        id: { not: job.id },
+        createdAt: { gt: job.createdAt },
+        status: { in: ["QUEUED", "IN_PROGRESS", "SUCCEEDED"] }
+      }
+    });
+    if (newerRun > 0) {
+      await deleteObjects([storageKey]).catch(() => undefined);
+      await finishJob(job.id, "CANCELED", "SUPERSEDED");
+      return;
+    }
+
     // Someone may have left while the photo was being made; their face must not be shown.
     const stillThere = await prisma.sharedParticipant.count({
       where: { sharedMomentId: moment.id, userId: { in: others.map((person) => person.id) } }
@@ -197,7 +215,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
       return;
     }
 
-    await prisma.$transaction(async (tx) => {
+    await saveOrRemove(storageKey, () => prisma.$transaction(async (tx) => {
       const asset = await tx.mediaAsset.create({
         data: {
           userId: moment.ownerId,
@@ -223,7 +241,7 @@ export async function processSharedPhotoJob(jobId: string, provider: AiProvider,
           errorMessage: null
         }
       });
-    });
+    }));
 
     if (momentNow.photoAssetId) {
       const previous = await prisma.mediaAsset.delete({ where: { id: momentNow.photoAssetId } }).catch(() => null);

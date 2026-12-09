@@ -12,6 +12,7 @@ import { getEnv } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteObjects } from "../../lib/storage.js";
 import { filmInclude, filmRow, onSharedPhotoRemoved } from "../films/data.js";
+import { FREE_FAILURE_CODES } from "../generation/job-runs.js";
 import { addressedToFilter, displayName, isOpenInvite, sceneTitle, toSharedMomentDto, type SharedRow } from "./service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -30,18 +31,22 @@ export const sharedInclude = {
 
 type SharedWithIncludes = Prisma.SharedMomentGetPayload<{ include: typeof sharedInclude }>;
 
-/** Photos the owner asked for in the rolling 24-hour window (automatic photos after an acceptance are free). */
+/**
+ * Group photos the owner asked for in the rolling 24-hour window (automatic photos after an acceptance are free).
+ * Counted per owner, not per shared moment: deleting the moment and starting a new one does not start again.
+ */
 export async function countManualSharedJobs(
-  sharedMomentId: string,
+  ownerId: string,
   now = new Date(),
   db: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<number> {
   return db.generationJob.count({
     where: {
-      sharedMomentId,
+      userId: ownerId,
       type: "SHARED_PHOTO",
       manual: true,
-      createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) }
+      createdAt: { gt: new Date(now.getTime() - GENERATION_WINDOW_MS) },
+      NOT: { status: "FAILED", errorCode: { in: FREE_FAILURE_CODES } }
     }
   });
 }
@@ -51,7 +56,7 @@ export async function toRow(moment: SharedWithIncludes): Promise<SharedRow> {
     ...moment,
     invites: moment.invites,
     latestJob: moment.jobs[0] ?? null,
-    manualJobs: await countManualSharedJobs(moment.id),
+    manualJobs: await countManualSharedJobs(moment.ownerId),
     film: moment.film ? filmRow(moment.film, { count: 1, posterAssetId: moment.photoAssetId }) : null
   };
 }
@@ -74,8 +79,11 @@ export async function countPeriodsWithPhoto(userId: string): Promise<number> {
 }
 
 /** Age, email and confirmed guardian email: what the adults/minors rule needs. */
-export async function loadSharingPerson(userId: string): Promise<SharingPerson & { id: string }> {
-  const user = await prisma.user.findUniqueOrThrow({
+export async function loadSharingPerson(
+  userId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<SharingPerson & { id: string }> {
+  const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     select: { id: true, email: true, birthMonth: true, birthYear: true, guardianConsent: true }
   });
@@ -89,13 +97,18 @@ export async function loadSharingPerson(userId: string): Promise<SharingPerson &
 }
 
 /** Owner and friends who joined (accounts not deleted). */
-export async function loadMembers(sharedMomentId: string): Promise<(SharingPerson & { id: string })[]> {
-  const moment = await prisma.sharedMoment.findUniqueOrThrow({
+export async function loadMembers(
+  sharedMomentId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<(SharingPerson & { id: string })[]> {
+  const moment = await db.sharedMoment.findUniqueOrThrow({
     where: { id: sharedMomentId },
     select: { ownerId: true, participants: { select: { userId: true, user: { select: { deletedAt: true } } } } }
   });
   const ids = [moment.ownerId, ...moment.participants.filter((p) => !p.user.deletedAt).map((p) => p.userId)];
-  return Promise.all(ids.map((id) => loadSharingPerson(id)));
+  const members: (SharingPerson & { id: string })[] = [];
+  for (const id of ids) members.push(await loadSharingPerson(id, db));
+  return members;
 }
 
 /** Everything the shared section of GET /story needs. */
