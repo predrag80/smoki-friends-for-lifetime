@@ -15,6 +15,18 @@ const filmReadyCopy: LocalizedCopy = {
   }
 };
 
+/** For a friend on a film another person made with them. */
+const friendFilmReadyCopy: LocalizedCopy = {
+  sr: {
+    subject: "{author} je napravio/la film sa tobom",
+    heading: "Vaš zajednički film je spreman.",
+    body:
+      "{author} je napravio/la Smoki film „{moment}” sa tobom. Čeka te u Mojim filmovima: pogledaj ga, preuzmi ili podeli.",
+    cta: "Pogledaj film",
+    footer: "Ovu poruku dobijaš jer si u krugu prijatelja osobe koja je napravila film. Iz filma možeš da izađeš u aplikaciji."
+  }
+};
+
 /** Names of the Smoki moments in the emails (Serbian until translations arrive). */
 export const MOMENT_NAMES: Record<string, string> = {
   MOVIE: "Filmsko veče",
@@ -68,10 +80,15 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
-/** "Tvoj film je spreman": a service message, sent once per story film. */
-export function filmReadyMessage(locale: AppLocale, to: string, link: string, moment: string): MailMessage {
-  const copy = pickCopy(filmReadyCopy, locale);
-  return { to, subject: copy.subject, ...renderEmail(copy, link, fill(copy.body, { moment })) };
+/**
+ * "Tvoj film je spreman": a service message, sent once per story film. With `author` (a film with friends, for the
+ * friends on it): who made it with them.
+ */
+export function filmReadyMessage(locale: AppLocale, to: string, link: string, moment: string, author?: string): MailMessage {
+  const copy = pickCopy(author ? friendFilmReadyCopy : filmReadyCopy, locale);
+  const values = { moment, author: author ?? "" };
+  const subject = fill(copy.subject, values);
+  return { to, subject, ...renderEmail({ ...copy, subject }, link, fill(copy.body, values)) };
 }
 
 /**

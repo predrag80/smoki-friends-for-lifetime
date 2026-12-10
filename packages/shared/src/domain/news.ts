@@ -9,7 +9,13 @@ export const newsKinds = [
   "SHARED_FILM",
   "MASTER_FILM",
   "INVITE_FRIEND",
-  "INSPIRATION"
+  "INSPIRATION",
+  /** "Krug prijatelja" (2026-12-09): an invite to connect, and an invite of mine that was accepted. */
+  "FRIEND_INVITE",
+  "FRIEND_CONNECTED",
+  /** A friend started a film with me, and that film is ready (shown on my pages too). */
+  "GROUP_FILM_STARTED",
+  "GROUP_FILM_READY"
 ] as const;
 export type NewsKind = (typeof newsKinds)[number];
 

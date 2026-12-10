@@ -68,9 +68,18 @@ function Films({ data }: { data: StoryResponse }) {
                         </span>
                       </Link>
                     )}
-                    <FilmStatus film={story.film} canRetry />
-                    {story.film ? <FilmShare film={story.film} filename={`smoki-${story.moment.toLowerCase()}`} owner /> : null}
+                    <FilmStatus film={story.film} canRetry={story.isAuthor} />
+                    {story.film ? (
+                      <FilmShare film={story.film} filename={`smoki-${story.moment.toLowerCase()}`} owner={story.isAuthor} />
+                    ) : null}
                     <h3>{title}</h3>
+                    {story.group ? (
+                      <p className={screen.mini}>
+                        {format(messages.story.withFriends, {
+                          names: story.people.filter((person) => !person.isMe).map((person) => person.name).join(", ")
+                        })}
+                      </p>
+                    ) : null}
                     <StoryFrames story={story} />
                     <Link className={screen.secondary} href={storyHref(story.id)}>
                       {f.open}

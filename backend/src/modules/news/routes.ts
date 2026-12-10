@@ -22,6 +22,21 @@ export async function newsRoutes(app: FastifyInstance) {
       select: { email: true, emailVerifiedAt: true, locale: true, newsSeenAt: true }
     });
     const onShared = { OR: [{ ownerId: userId }, { participants: { some: { userId } } }] };
+    const [friendInvites, friendsConnected, groupStories, friendCount] = await Promise.all([
+      prisma.friendInvite.findMany({
+        where: { status: "PENDING", expiresAt: { gt: now }, inviter: { deletedAt: null }, ...addressedToFilter({ id: userId, ...user }) },
+        select: { id: true, createdAt: true, inviter: personName }
+      }),
+      prisma.friendInvite.findMany({
+        where: { inviterId: userId, status: "ACCEPTED", respondedAt: { not: null }, invitee: { deletedAt: null } },
+        select: { id: true, respondedAt: true, invitee: personName }
+      }),
+      prisma.story.findMany({
+        where: { group: true, deletedAt: null, user: { deletedAt: null }, participants: { some: { userId } } },
+        select: { id: true, moment: true, createdAt: true, user: personName, film: { select: { id: true, readyAt: true } } }
+      }),
+      prisma.friendship.count({ where: { OR: [{ userAId: userId }, { userBId: userId }] } })
+    ]);
     const [invites, mine, stories, sharedFilms, masterFilms, joinedElsewhere] = await Promise.all([
       prisma.sharedInvite.findMany({
         where: {
@@ -62,7 +77,7 @@ export async function newsRoutes(app: FastifyInstance) {
     // "Neko ti nedostaje?" once a story has all three frames and the user is on no shared photo yet.
     const complete = storyFilms.filter((film) => stories.find((story) => story.id === film.storyId)?.moments.length === 3);
     const inviteFriendAt =
-      !mine && joinedElsewhere === 0 && complete.length > 0
+      !mine && joinedElsewhere === 0 && friendCount === 0 && complete.length > 0
         ? new Date(Math.min(...complete.map((film) => film.readyAt.getTime())))
         : null;
 
@@ -83,6 +98,24 @@ export async function newsRoutes(app: FastifyInstance) {
         film.readyAt && film.sharedMoment ? [{ id: film.id, scene: sceneTitle(film.sharedMoment.scene, user.locale), readyAt: film.readyAt }] : []
       ),
       masterFilms: masterFilms.flatMap((film) => (film.readyAt ? [{ id: film.id, readyAt: film.readyAt }] : [])),
+      friendInvites: friendInvites.map((invite) => ({
+        id: invite.id,
+        from: displayName(invite.inviter),
+        createdAt: invite.createdAt
+      })),
+      friendsConnected: friendsConnected.flatMap((invite) =>
+        invite.invitee && invite.respondedAt
+          ? [{ id: invite.id, name: displayName(invite.invitee), at: invite.respondedAt }]
+          : []
+      ),
+      groupFilms: groupStories.map((story) => ({
+        storyId: story.id,
+        author: displayName(story.user),
+        moment: story.moment,
+        startedAt: story.createdAt,
+        filmId: story.film?.id ?? null,
+        readyAt: story.film?.readyAt ?? null
+      })),
       inviteFriendAt
     });
   });

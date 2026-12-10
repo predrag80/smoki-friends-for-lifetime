@@ -252,7 +252,10 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   leaves, is removed, ends the friendship, loses a parent link or deletes the account disappears at once
   (`removeFromGroupStory`: photos and the videos showing them go, the frames are made again; without friends left the
   film is deleted). Films with friends are never public (`canSharePublicly`), their frames may go into everyone's
-  master film, and everyone on one gets the "film ready" email. Open for the client (questions document): link
+  master film, and everyone on one gets the "film ready" email (the friends a version naming the author). Novosti tell
+  the friends on a film when it starts (`GROUP_FILM_STARTED`) and when its film is ready (`GROUP_FILM_READY`), and
+  show friend invites (`FRIEND_INVITE`) and accepted invites (`FRIEND_CONNECTED`); a film with friends is listed on
+  every person's Moja priča, Moji filmovi and Galerija. Open for the client (questions document): link
   forwarding, invite lifetime, blocking, the parent email when a child adds a friend, adding people after a film is
   made, 16:9 group frames.
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods

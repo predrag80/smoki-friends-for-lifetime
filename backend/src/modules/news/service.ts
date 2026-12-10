@@ -8,6 +8,11 @@ export type NewsInput = {
   storyFilms: { id: string; storyId: string; moment: string; storyCreatedAt: Date; readyAt: Date }[];
   sharedFilms: { id: string; scene: string; readyAt: Date }[];
   masterFilms: { id: string; readyAt: Date }[];
+  /** Friend invites to this account, and this account's invites that were accepted. */
+  friendInvites: { id: string; from: string; createdAt: Date }[];
+  friendsConnected: { id: string; name: string; at: Date }[];
+  /** Films with friends another person made with this user: when started, and when their film was ready. */
+  groupFilms: { storyId: string; author: string; moment: string; startedAt: Date; filmId: string | null; readyAt: Date | null }[];
   /** When the first story got all three frames, if the user has no shared moment yet ("Neko ti nedostaje?"). */
   inviteFriendAt: Date | null;
 };
@@ -52,6 +57,30 @@ export function buildNews(input: NewsInput): NewsResponse {
       values: {},
       href: "/films"
     })),
+    ...input.friendInvites.map((invite) => ({
+      id: `friend-invite:${invite.id}`,
+      kind: "FRIEND_INVITE" as const,
+      at: invite.createdAt,
+      values: { from: invite.from },
+      href: "/people"
+    })),
+    ...input.friendsConnected.map((friend) => ({
+      id: `friend:${friend.id}`,
+      kind: "FRIEND_CONNECTED" as const,
+      at: friend.at,
+      values: { name: friend.name },
+      href: "/people"
+    })),
+    ...input.groupFilms.flatMap((film) => {
+      const href = `/story/result?story=${encodeURIComponent(film.storyId)}`;
+      const values = { name: film.author, moment: film.moment };
+      return [
+        { id: `group-start:${film.storyId}`, kind: "GROUP_FILM_STARTED" as const, at: film.startedAt, values, href },
+        ...(film.filmId && film.readyAt
+          ? [{ id: `film:${film.filmId}`, kind: "GROUP_FILM_READY" as const, at: film.readyAt, values, href }]
+          : [])
+      ];
+    }),
     ...(input.inviteFriendAt
       ? [{ id: "invite-friend", kind: "INVITE_FRIEND" as const, at: input.inviteFriendAt, values: {}, href: "/people" }]
       : []),

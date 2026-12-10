@@ -3,6 +3,7 @@ import { sendMail } from "../../lib/mailer.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordStat } from "../../lib/stats.js";
 import { issueAuthToken } from "../auth/accounts.js";
+import { displayName } from "../shared/service.js";
 import { filmReadyMessage, MOMENT_NAMES, reminderMessage } from "./emails.js";
 import { chooseReminder, isCampaignActive, REMINDER_GAP_MS, REMINDER_MAX, type ReminderKind } from "./service.js";
 
@@ -27,7 +28,7 @@ export async function notifyFilmReady(filmId: string, logger: Logger): Promise<v
           participants: { select: { user: { select: { email: true, locale: true, deletedAt: true } } } }
         }
       },
-      user: { select: { email: true, locale: true, deletedAt: true } }
+      user: { select: { email: true, username: true, locale: true, deletedAt: true } }
     }
   });
   if (!film || film.kind !== "STORY" || film.notifiedAt || !film.storyId || !film.story || film.story.deletedAt || film.user.deletedAt) {
@@ -38,9 +39,13 @@ export async function notifyFilmReady(filmId: string, logger: Logger): Promise<v
   if (claimed.count === 0) return;
   const link = `${getEnv().APP_URL}/story/result?story=${encodeURIComponent(film.storyId)}`;
   const moment = MOMENT_NAMES[film.story.moment] ?? film.story.moment;
-  const people = [film.user, ...film.story.participants.map((participant) => participant.user)].filter((person) => !person.deletedAt);
+  const author = displayName(film.user);
+  const people = [
+    { ...film.user, author: undefined },
+    ...film.story.participants.map((participant) => ({ ...participant.user, author }))
+  ].filter((person) => !person.deletedAt);
   for (const person of people) {
-    const sent = await sendMail(filmReadyMessage(person.locale, person.email, link, moment), logger);
+    const sent = await sendMail(filmReadyMessage(person.locale, person.email, link, moment, person.author), logger);
     if (sent) void recordStat("email.film_ready");
   }
 }

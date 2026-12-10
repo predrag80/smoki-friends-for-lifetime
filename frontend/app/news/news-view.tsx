@@ -20,7 +20,11 @@ const icons: Record<NewsKind, LucideIcon> = {
   SHARED_FILM: Users,
   MASTER_FILM: Film,
   INVITE_FRIEND: UserPlus,
-  INSPIRATION: Sparkles
+  INSPIRATION: Sparkles,
+  FRIEND_INVITE: UserPlus,
+  FRIEND_CONNECTED: UserCheck,
+  GROUP_FILM_STARTED: Users,
+  GROUP_FILM_READY: Clapperboard
 };
 
 /** Text and button of one item; inspiration cards come from the campaign copy by id. */
@@ -41,6 +45,16 @@ function itemText(messages: Messages, item: NewsItem): { text: string; detail?: 
       return { text: n.masterFilm, cta: n.filmCta };
     case "INVITE_FRIEND":
       return { text: n.inviteFriend, detail: n.inviteFriendText, cta: n.inviteFriendCta };
+    case "FRIEND_INVITE":
+      return { text: format(n.friendInvite, { from: item.values.from ?? "" }), cta: n.peopleCta };
+    case "FRIEND_CONNECTED":
+      return { text: format(n.friendConnected, { name: item.values.name ?? "" }), cta: n.peopleCta };
+    case "GROUP_FILM_STARTED":
+    case "GROUP_FILM_READY": {
+      const moment = messages.moments[item.values.moment as keyof Messages["moments"]] ?? "";
+      const text = item.kind === "GROUP_FILM_READY" ? n.groupFilmReady : n.groupFilmStarted;
+      return { text: format(text, { name: item.values.name ?? "", moment }), cta: n.filmCta };
+    }
     case "INSPIRATION": {
       const card = n.inspirations[item.values.id ?? ""];
       return card ? { text: card.title, detail: card.text, cta: card.cta } : { text: "", cta: "" };
