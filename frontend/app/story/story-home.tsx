@@ -41,7 +41,6 @@ function Dashboard({ data }: { data: StoryResponse }) {
 
   return (
     <>
-      <StepBars step={step} />
       {isGenerating(data) ? (
         <div className={styles.banner} role="status">
           <span className={screen.spinner} aria-hidden="true" />
@@ -50,6 +49,7 @@ function Dashboard({ data }: { data: StoryResponse }) {
         </div>
       ) : null}
 
+      <StepBars step={step} />
       <section aria-labelledby="moment-title">
         <span className={screen.eyebrow}>
           {step}/3 — {s.homeEyebrow}

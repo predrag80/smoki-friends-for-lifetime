@@ -9,10 +9,11 @@ type PageProps = { searchParams: Promise<{ with?: string; moment?: string }> };
 export default async function TogetherPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const chosen = (params.with ?? "").split(",").filter(Boolean);
-  // Coming from the proposal the moment is already chosen, and "back" returns there.
+  // Coming from the proposal the moment is already chosen. "Back" returns to the proposal without friends: the one
+  // with friends leads back here, so the two would go round in circles.
   const moment = parseMomentParam(params.moment);
   return (
-    <AppShell back={moment ? planHref(moment, chosen) : "/people"}>
+    <AppShell back={moment ? planHref(moment) : "/people"}>
       <TogetherStep chosen={chosen} initialMoment={moment} />
     </AppShell>
   );
