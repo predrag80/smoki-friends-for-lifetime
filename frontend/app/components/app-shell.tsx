@@ -59,7 +59,7 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
           className={active ? `${linkClass} ${activeClass}` : linkClass}
           aria-current={active ? "page" : undefined}
         >
-          <Icon aria-hidden="true" strokeWidth={active ? 2.5 : 1.8} />
+          <Icon aria-hidden="true" strokeWidth={1.8} />
           <span>{tab.label}</span>
         </Link>
       );

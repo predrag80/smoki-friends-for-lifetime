@@ -1,0 +1,89 @@
+/* Artwork of the landing page; `--u` is one design pixel (set by the page, the design frame is 390 px wide). */
+
+.polaroids,
+.step {
+  position: relative;
+  width: calc(390 * var(--u));
+  margin: 0 auto;
+}
+
+.polaroids {
+  height: calc(259 * var(--u));
+}
+
+.step {
+  height: calc(217 * var(--u));
+  background: url("/landing/rays.svg") center / 100% 100% no-repeat;
+}
+
+.piece,
+.polaroid,
+.still {
+  position: absolute;
+  top: calc((var(--y) - var(--h) / 2) * var(--u));
+  left: calc((var(--x) - var(--w) / 2) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  max-width: none;
+  transform: rotate(var(--r));
+}
+
+.polaroid {
+  background: linear-gradient(180deg, #f9edd9 64.904%, #efe2cb 100%);
+  border-radius: calc(9 * var(--u));
+  box-shadow: 0 calc(3 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.25);
+}
+
+/* The photos in the back have no shade on the paper. */
+.polaroids .polaroid:not(:nth-child(3)) {
+  background: #f9edd9;
+}
+
+.polaroid img {
+  position: absolute;
+  top: 1.715%;
+  left: 1.91%;
+  width: 96.18%;
+  max-width: none;
+  height: 71.43%;
+  object-fit: cover;
+  border-radius: calc(7 * var(--u)) calc(7 * var(--u)) 0 0;
+}
+
+.year {
+  position: absolute;
+  top: calc(112.17 * var(--u));
+  right: 0;
+  left: calc(3.3 * var(--u));
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: calc(15 * var(--u));
+  line-height: calc(17 * var(--u));
+  text-align: center;
+  color: #551d12;
+}
+
+.step .year {
+  top: calc(116.17 * var(--u));
+}
+
+.digit {
+  position: absolute;
+  /* 28 in the design; Bebas Neue sits lower in its line than the design's Bebas Neue Rounded. */
+  top: calc(18.5 * var(--u));
+  left: calc(var(--x) * var(--u));
+  font-family: var(--font-heading);
+  font-size: calc(200 * var(--u));
+  line-height: 1;
+  letter-spacing: -0.5px;
+  color: var(--red);
+  transform: translateX(-50%);
+}
+
+.still {
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+    url("/landing/film-still.webp") 50% 13.16% / 131.82% auto no-repeat;
+  border-radius: calc(5 * var(--u));
+  box-shadow: 0 calc(4 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.25);
+}

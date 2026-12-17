@@ -12,13 +12,13 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
     <html lang="sr-Latn">
       <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, padding: "48px 24px", textAlign: "center" }}>
         <title>{t.errorTitle}</title>
-        <h1 style={{ color: "#d91120", fontSize: 24 }}>{t.errorTitle}</h1>
+        <h1 style={{ color: "#de211f", fontSize: 24 }}>{t.errorTitle}</h1>
         <p style={{ color: "#333", maxWidth: 420, margin: "12px auto 24px" }}>{t.errorText}</p>
         <button
           type="button"
           onClick={() => retry()}
           style={{
-            background: "#d91120",
+            background: "#de211f",
             color: "#fff",
             border: 0,
             borderRadius: 999,
@@ -29,7 +29,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           {t.retry}
         </button>
         <p>
-          <a href="/" style={{ color: "#d91120" }}>
+          <a href="/" style={{ color: "#de211f" }}>
             {t.home}
           </a>
         </p>

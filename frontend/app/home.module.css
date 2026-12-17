@@ -1,204 +1,287 @@
+/* Landing page (client design "01.01 Dobrodošlica"). Text in IBM Plex, artwork scaled by `--u` (one design pixel). */
+
+.landing {
+  --u: min(calc(100cqw / 390), 1.15px);
+  --landing-gutter: 1.375rem;
+  --font-text: "IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  container-type: inline-size;
+  overflow-x: clip;
+  font-family: var(--font-text);
+  background: var(--gold);
+}
+
 .hero {
-  color: var(--white);
-  background: var(--red);
+  position: relative;
+  color: #f9edd9;
+  text-align: center;
+  background: linear-gradient(180deg, #ea1424 0%, #930913 100%);
   border-radius: 0 0 32px 32px;
 }
 
-.heroInner {
-  display: grid;
-  grid-template-areas:
-    "text"
-    "triptych"
-    "actions";
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: 1.75rem var(--page-gutter) 1.75rem;
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/landing/pattern.png") 0 0 / 6px 6px;
+  border-radius: inherit;
+  opacity: 0.1;
+  pointer-events: none;
 }
 
-.heroText {
-  grid-area: text;
+.heroInner {
+  position: relative;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: calc(41px + env(safe-area-inset-top)) 0 18px;
+}
+
+.heroText,
+.heroActions,
+.brand {
+  padding: 0 var(--landing-gutter);
+}
+
+.eyebrow,
+.howEyebrow,
+.tagline {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
 }
 
 .eyebrow {
-  font-size: 0.8125rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
   color: var(--yellow);
 }
 
+/* "Dobrodošli u [Smoki] vremeplov": the logo lies over both lines. */
 .headline {
-  margin: 0.875rem 0;
-  font-size: clamp(2.75rem, 12vw, 4.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-}
-
-.headline em {
-  font-style: normal;
+  position: relative;
+  display: grid;
+  gap: calc(59 * var(--u));
+  /* 26px and 13px in the design; Bebas Neue sits lower in its line than the design's Bebas Neue Rounded. */
+  margin: 23px 0 16px;
+  font-family: var(--font-heading);
+  font-size: calc(64 * var(--u));
+  font-weight: 400;
+  line-height: calc(47 * var(--u));
+  letter-spacing: -1px;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--yellow);
 }
 
-.lead {
+.headline img {
+  position: absolute;
+  top: calc(30.7 * var(--u));
+  left: 50%;
+  width: calc(172 * var(--u));
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+}
+
+.headline span:last-child {
+  position: relative;
+}
+
+.lead,
+.motto {
   margin: 0;
   font-size: 1.0625rem;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 26px;
 }
 
-.triptych {
-  display: grid;
-  grid-area: triptych;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 1.75rem 0 1.5rem;
-  padding: 0 0.375rem;
-  list-style: none;
-}
-
-.triptych figure {
-  margin: 0;
-  padding: 5px;
-  color: var(--ink);
-  background: var(--cream);
-  border-radius: 12px;
-  transform: rotate(-4deg);
-}
-
-.triptych li:nth-child(2) figure {
-  transform: translateY(-8px) rotate(2deg);
-}
-
-.triptych li:nth-child(3) figure {
-  transform: rotate(4deg);
-}
-
-.triptych img {
-  display: block;
-  width: 100%;
-  height: 160px;
-  object-fit: cover;
-  border-radius: 7px;
-}
-
-.triptych figcaption {
-  padding: 0.5rem 0 0.25rem;
-  font-family: var(--font-display);
-  font-size: 0.6875rem;
-  font-weight: 900;
-  text-align: center;
-  text-transform: uppercase;
+.heroArt {
+  margin-top: 8px;
 }
 
 .heroActions {
   display: grid;
-  grid-area: actions;
-  gap: 0.25rem;
+  justify-items: center;
+  gap: 15px;
 }
 
-.exampleLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  font-family: var(--font-display);
-  font-weight: 900;
-  color: var(--white);
-  text-decoration: none;
+.heroActions a,
+.ready a {
+  max-width: 24rem;
 }
 
 .login {
-  margin: 0;
-  font-size: 0.9375rem;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  font-family: var(--font-body);
+  font-weight: 700;
+  line-height: 21px;
+  color: var(--white);
+  text-decoration: none;
+  border-radius: var(--radius-button);
 }
 
-.login a {
-  font-weight: 700;
+.login:hover {
+  text-decoration: underline;
+}
+
+.hero :focus-visible {
+  outline-color: var(--white);
+}
+
+.brand {
+  margin-top: 26px;
+}
+
+.brand img {
+  display: block;
+  width: 75px;
+  height: auto;
+  margin: 9px auto;
+}
+
+.tagline {
+  color: var(--cream);
 }
 
 .how {
-  margin-top: 0.5rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 43px 0 calc(31px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.howEyebrow {
+  padding: 0 var(--landing-gutter);
+  color: #bb0b09;
+}
+
+.howTitle {
+  margin: 10px 0 0;
+  padding: 0 var(--landing-gutter);
+  font-family: var(--font-heading);
+  font-size: 2.125rem;
+  font-weight: 400;
+  line-height: 37px;
+  letter-spacing: -0.5px;
+  text-transform: uppercase;
 }
 
 .steps {
   display: grid;
-  gap: 0.75rem;
-  margin: 0 0 1rem;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.step {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  column-gap: 0.75rem;
-  padding: 1rem;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-}
-
-.stepNumber {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: var(--red);
-  background: var(--red-tint);
-  border-radius: 12px;
-}
-
-.step h3 {
+.steps h3,
+.steps p,
+.ready h2 {
   margin: 0;
-  font-size: 1.125rem;
+  padding: 0 var(--landing-gutter);
+  font-family: var(--font-text);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 26px;
 }
 
-.step p {
-  margin: 0.25rem 0 0;
-  color: var(--ink-soft);
+.steps h3,
+.ready h2 {
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
-.minAge {
-  margin-top: 1rem;
-  text-align: center;
+.ready {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 67px;
+  padding: 0 var(--landing-gutter);
 }
 
+.ready h2 {
+  margin-bottom: 11px;
+}
+
+.footer {
+  margin-top: 12px;
+  padding: 0 var(--landing-gutter);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.footer p {
+  margin: 0;
+}
+
+/* Desktop (not in the design): text and photos side by side, the three steps in a row. */
 @media (min-width: 960px) {
-  .hero {
-    width: calc(100% - 2 * var(--page-gutter));
-    max-width: calc(var(--content-width) - 2 * var(--page-gutter));
-    margin: 1.5rem auto 0;
-    border-radius: 32px;
-  }
-
   .heroInner {
+    display: grid;
     grid-template-areas:
-      "text triptych"
-      "actions triptych";
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    align-items: center;
-    column-gap: 3rem;
-    padding: 3.5rem 3rem;
+      "text art"
+      "actions art"
+      "brand brand";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: 2rem;
+    max-width: var(--content-width);
+    padding: 72px var(--page-gutter) 32px;
   }
 
-  .heroActions {
-    align-self: start;
-    max-width: 22rem;
-    margin-top: 1.5rem;
+  .heroText {
+    --u: 1.4px;
+
+    grid-area: text;
+    align-self: end;
   }
 
-  .triptych {
+  .heroArt {
+    --u: min(calc(50cqw / 390), 1.5px);
+
+    grid-area: art;
+    align-self: center;
     margin: 0;
   }
 
-  .triptych img {
-    height: 300px;
+  .heroActions {
+    grid-area: actions;
+    margin-top: 32px;
+  }
+
+  .brand {
+    grid-area: brand;
+    margin-top: 40px;
+  }
+
+  .how {
+    max-width: var(--content-width);
+    padding: 64px var(--page-gutter) 40px;
+  }
+
+  .howTitle {
+    font-size: 3rem;
+    line-height: 1.09;
   }
 
   .steps {
+    --u: calc((min(100cqw, 72rem) - 8rem) / 1170);
+
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-top: 16px;
+  }
+
+  .steps h3,
+  .steps p {
+    padding: 0;
   }
 }

@@ -22,21 +22,29 @@ const sr = {
     tagline: "FRIEND FOR A LIFETIME"
   },
   home: {
-    eyebrow: "FRIEND FOR A LIFETIME",
-    headline: "Vidi sebe",
-    headlineAccent: "kroz vreme.",
-    lead: ["Jedna tvoja fotografija.", "Tri trenutka sa Smokijem."],
-    cta: "Kreiraj moju priču",
+    eyebrow: "Tri vremena. Jedno prijateljstvo.",
+    headline: "Dobrodošli u",
+    headlineEnd: "vremeplov",
+    lead: "Uz samo jednu tvoju fotografiju, Smoki nas vodi u prošlost, sadašnjost i daleku budućnost. Kreiraj naše zajedničke trenutke i oživi ih u svojoj jedinstvenoj priči.",
+    cta: "Započni putovanje",
+    haveAccount: "Već imaš nalog? Prijavi se.",
     example: "Pogledaj primer",
-    haveAccount: "Već imaš nalog?",
     triptychLabel: "Primer tri trenutka jedne Smoki priče",
-    howTitle: "Kako funkcioniše",
+    motto: "Vreme prolazi. Pravi prijatelji ostaju.",
+    howEyebrow: "Tvoja fotografija. Naša avantura.",
+    howTitle: "Kako radi Smoki vremeplov?",
     steps: [
-      { title: "Jedna fotografija", text: "Jasna fotografija tvog lica dovoljna je za celu priču." },
-      { title: "Tvoj Smoki momenat", text: "Filmsko veče, muzika, gejming, navijanje ili iznenađenje." },
-      { title: "Tri kadra, jedna priča", text: "Juče, danas i jednog dana, i film koji možeš da podeliš." }
+      { title: "Sve počinje jednom fotografijom", text: "Fotografiši se ili izaberi svoju omiljenu fotografiju iz galerije." },
+      {
+        title: "Putujmo kroz vreme",
+        text: "Uz pomoć veštačke inteligencije, Smoki vremeplov kreira naše zajedničke trenutke u prošlosti, sadašnjosti i dalekoj budućnosti."
+      },
+      {
+        title: "Oživi našu priču",
+        text: "Pretvori svoje trenutke u jedinstveni film o prijateljstvu koje traje čitav život. Sačuvaj ga i podeli sa prijateljima."
+      }
     ],
-    friendsNote: "Jedna fotografija je dovoljna za celu priču. Prijatelji dolaze posle tvoje solo priče.",
+    readyTitle: "Spremni za avanturu?",
     campaign: "Kampanja traje od 1. januara do 31. marta 2027.",
     minAge: "Aplikacija je namenjena korisnicima od 12 godina."
   },

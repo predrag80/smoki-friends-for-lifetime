@@ -1,17 +1,18 @@
-import { lifePeriods } from "@sffl/shared";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/700.css";
+import "@fontsource-variable/ibm-plex-sans";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AppShell } from "./components/app-shell";
+import { PolaroidsArt, StepArt } from "./components/landing-art";
 import screen from "./components/screen.module.css";
 import { getMessages } from "./lib/messages";
-import { momentFrameImage } from "./lib/placeholders";
 import { getRequestLocale } from "./lib/request-locale";
 import { SESSION_COOKIE_NAME } from "./lib/session-cookie";
 import styles from "./home.module.css";
 
-/** Landing page for visitors; signed-in users go straight to their story. */
+/** Landing page for visitors (client design "01.01 Dobrodošlica"); signed-in users go straight to their story. */
 export default async function HomePage() {
   if ((await cookies()).get(SESSION_COOKIE_NAME)) redirect("/story");
 
@@ -19,65 +20,68 @@ export default async function HomePage() {
   const home = messages.home;
 
   return (
-    <AppShell guest>
+    <main className={styles.landing}>
       <section className={styles.hero}>
         <div className={styles.heroInner}>
           <div className={styles.heroText}>
-            <span className={styles.eyebrow}>{home.eyebrow}</span>
+            <p className={styles.eyebrow}>{home.eyebrow}</p>
             <h1 className={styles.headline}>
-              {home.headline}
-              <br />
-              <em>{home.headlineAccent}</em>
+              <span>{home.headline}</span> {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset */}
+              <img src="/landing/smoki-logo.webp" alt="Smoki" width={800} height={343} /> <span>{home.headlineEnd}</span>
             </h1>
-            <p className={styles.lead}>
-              {home.lead[0]}
-              <br />
-              {home.lead[1]}
-            </p>
+            <p className={styles.lead}>{home.lead}</p>
           </div>
 
-          <ol className={styles.triptych} aria-label={home.triptychLabel}>
-            {lifePeriods.map((period) => (
-              <li key={period}>
-                <figure>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
-                  <img src={momentFrameImage("MUSIC", period)} alt="" />
-                  <figcaption>{messages.story.periods[period]}</figcaption>
-                </figure>
-              </li>
-            ))}
-          </ol>
+          <div className={styles.heroArt}>
+            <PolaroidsArt label={home.triptychLabel} />
+          </div>
 
           <div className={styles.heroActions}>
             <Link href="/register" className={screen.yellow}>
               {home.cta}
             </Link>
-            <Link href="/example" className={styles.exampleLink}>
-              {home.example}
+            <Link href="/login" className={styles.login}>
+              {home.haveAccount}
             </Link>
-            <p className={styles.login}>
-              {home.haveAccount} <Link href="/login">{messages.nav.login}</Link>
-            </p>
+          </div>
+
+          <div className={styles.brand}>
+            <p className={styles.motto}>{home.motto}</p>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset */}
+            <img src="/landing/smoki-logo.webp" alt="Smoki" width={800} height={343} />
+            <p className={styles.tagline}>{messages.nav.tagline}</p>
           </div>
         </div>
       </section>
 
-      <section className={`${screen.page} ${screen.wide} ${styles.how}`}>
-        <h2 className={screen.sectionTitle}>{home.howTitle}</h2>
+      <section className={styles.how}>
+        <p className={styles.howEyebrow}>{home.howEyebrow}</p>
+        <h2 className={styles.howTitle}>{home.howTitle}</h2>
         <ol className={styles.steps}>
           {home.steps.map((step, index) => (
-            <li key={step.title} className={styles.step}>
-              <span className={styles.stepNumber} aria-hidden="true">
-                {index + 1}
-              </span>
+            <li key={step.title}>
+              <StepArt step={index} />
               <h3>{step.title}</h3>
               <p>{step.text}</p>
             </li>
           ))}
         </ol>
-        <p className={screen.note}>{home.friendsNote}</p>
-        <p className={`${screen.mini} ${styles.minAge}`}>{home.minAge}</p>
+
+        <div className={styles.ready}>
+          <h2>{home.readyTitle}</h2>
+          <Link href="/register" className={screen.primary}>
+            {home.cta}
+          </Link>
+          <Link href="/example" className={screen.textButton}>
+            {home.example}
+          </Link>
+        </div>
+
+        <footer className={styles.footer}>
+          <p>{home.minAge}</p>
+          <p>{home.campaign}</p>
+        </footer>
       </section>
-    </AppShell>
+    </main>
   );
 }

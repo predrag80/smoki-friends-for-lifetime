@@ -1,29 +1,33 @@
-/* Smoki V2 palette (clickable prototype, 2026-11). Older variable names stay as aliases for existing modules. */
+/* Smoki palette from the client's Figma design (2026-12). Older variable names stay as aliases for existing modules. */
 :root {
-  --red: #d91120;
+  --red: #de211f;
   --red-deep: #b70a1a;
   --red-deeper: #8f0814;
   --red-tint: #fff2ee;
+  --gold: #ffc32a;
   --yellow: #ffcd4d;
   --yellow-soft: #ffe7a6;
   --cream: #fff9ef;
   --paper: #fff9ef;
   --white: #ffffff;
   --ink: #342119;
-  --ink-soft: #7e6c60;
-  --line: #e9ddd0;
+  --ink-soft: #695347;
+  --line: #e5d6c5;
+  --nav: #fffdf9;
   --on-red-soft: #ffe1db;
   --success: #1b6e42;
   --danger: #a3161c;
 
   --font-body: "Roboto Variable", "Segoe UI", system-ui, sans-serif;
+  /* Titles. The design uses the licensed "Bebas Neue Rounded"; Bebas Neue stands in until the font file arrives. */
+  --font-heading: "Bebas Neue", "Nunito Variable", system-ui, sans-serif;
   --font-display: "Nunito Variable", "Arial Rounded MT Bold", system-ui, sans-serif;
 
   --page-gutter: clamp(1.25rem, 4vw, 2.5rem);
   --content-width: 72rem;
   --radius-card: 18px;
   --radius-button: 16px;
-  --tabbar-height: 76px;
+  --tabbar-height: 81px;
 }
 
 *,

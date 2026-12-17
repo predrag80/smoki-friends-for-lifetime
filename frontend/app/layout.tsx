@@ -1,3 +1,4 @@
+import "@fontsource/bebas-neue";
 import "@fontsource-variable/nunito";
 import "@fontsource-variable/roboto";
 import type { Metadata, Viewport } from "next";
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: messages.appName, description: messages.tagline };
 }
 
-export const viewport: Viewport = { themeColor: "#d91120", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#de211f", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getRequestLocale();

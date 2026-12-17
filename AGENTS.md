@@ -370,6 +370,17 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     visual gag per frame, past = childhood memory in the look of a family photo of that era, imaginative but warm
     future, packaging per period (old / current / evolved), everyone the same age in shared photos, continuity across
     the three periods, a quality check for likeness, hands and duplicate products (done in steps 2b and 2c).
+- Client design (Figma "SMOKI PREZENTOVANJE", 2026-12-17): applied screen by screen as the client's selections arrive,
+  UI only. The flow stays as built (the design's flow is still being worked on), so what only the design has (tabs for
+  visitors, levels and cards, unlocking scenes, new moments) is not built. The frames are 390 px wide; tablet and
+  desktop are our adaptation.
+  - Tokens in `globals.css`: `--red` #de211f, `--gold` #ffc32a (yellow buttons), `--yellow` #ffcd4d (text on red),
+    `--ink-soft` #695347, `--line` #e5d6c5, `--nav` #fffdf9; titles `--font-heading`, buttons Nunito Black, text Roboto.
+  - Titles: the design uses "Bebas Neue Rounded", a font we have no file or web license for; "Bebas Neue" (OFL) stands
+    in. With the real file, put it first in `--font-heading` and take back the baseline corrections (comments in
+    `home.module.css` and `landing-art.module.css`). Neither has Cyrillic, so Macedonian titles fall back to Nunito.
+  - Done: landing page (01.01; `page.tsx`, `components/landing-art.tsx` with the design's own coordinates scaled by
+    `--u`, images in `public/landing/`, IBM Plex loaded only there), tab bar, buttons, page titles.
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /
   Galerija) and the same tabs in the header on desktop, plus Novosti and Nalog. Screens: `/` (landing), `/example`,
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
