@@ -1,7 +1,8 @@
 /* Rendered film (16:9 MP4 from the worker). */
 
 .player {
-  margin: 1.25rem 0;
+  position: relative;
+  margin: 12px 0 0;
   overflow: hidden;
   background: var(--ink);
   border-radius: 20px;
@@ -10,8 +11,41 @@
 .player video {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #211711;
+  aspect-ratio: 346 / 205;
+  background: var(--ink);
+}
+
+/* Picture and "Pusti film" of the client design 01.09, above the player until the film starts. */
+.cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.cover:focus-visible {
+  outline-offset: -5px;
+}
+
+.cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  filter: brightness(0.8);
+}
+
+.cover .coverButton {
+  position: relative;
+  width: 167px;
 }
 
 .status {
@@ -28,8 +62,24 @@
 
 .share {
   display: grid;
-  gap: 0.625rem;
-  margin-top: 0.75rem;
+  gap: 10px;
+  margin-top: 17px;
+}
+
+.share .share {
+  margin-top: 0;
+}
+
+.retry {
+  padding: 0.5rem 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: var(--red-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .link {

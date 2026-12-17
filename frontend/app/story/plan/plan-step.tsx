@@ -28,7 +28,7 @@ import { errorMessage, format } from "../../lib/messages";
 import { usePhotoUpload } from "../../lib/photo-upload";
 import { seededRandom } from "../../lib/random";
 import { storyHref, storyQueryKey, useAvailableScenes, type SceneOption } from "../../lib/story";
-import { togetherHref } from "../../lib/story-links";
+import { newStoryHref, togetherHref } from "../../lib/story-links";
 import { StepBars, StoryGate } from "../story-gate";
 import { PlanCard } from "./plan-card";
 import { PlanFriends, PlanPhoto } from "./plan-extras";
@@ -50,7 +50,7 @@ export function PlanStep({ moment, friends = [] }: { moment: SmokiMoment | null;
       ) : (
         <div className={screen.stack}>
           <p className={screen.note}>{messages.story.chooseMoment}</p>
-          <Link className={screen.primary} href="/story">
+          <Link className={screen.primary} href={newStoryHref}>
             {messages.story.newMoment}
           </Link>
         </div>

@@ -1,7 +1,6 @@
 "use client";
 
-import { MAX_FILM_FRIENDS, type FriendsResponse, type SmokiMoment, type StoryResponse } from "@sffl/shared";
-import { useQuery } from "@tanstack/react-query";
+import { MAX_FILM_FRIENDS, type SmokiMoment, type StoryResponse } from "@sffl/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,11 +8,12 @@ import { useState } from "react";
 import { useMessages } from "../../components/messages-provider";
 import { MomentPicker } from "../../components/moment-picker";
 import screen from "../../components/screen.module.css";
-import { apiFetch, errorCode } from "../../lib/api";
+import { errorCode } from "../../lib/api";
+import { useFriends } from "../../lib/friends";
 import { errorMessage, format } from "../../lib/messages";
 import { initial } from "../../lib/shared";
 import { planHref } from "../../lib/story-links";
-import { FilmsConsent, friendsQueryKey } from "../../people/friends-section";
+import { FilmsConsent } from "../../people/friends-section";
 import peopleStyles from "../../people/people.module.css";
 import { StoryGate } from "../story-gate";
 import styles from "../story.module.css";
@@ -33,11 +33,11 @@ function Together({ data, chosen, initialMoment }: TogetherProps & { data: Story
   const { messages } = useMessages();
   const t = messages.together;
   const router = useRouter();
-  const friends = useQuery({ queryKey: friendsQueryKey, queryFn: () => apiFetch<FriendsResponse>("/friends") });
+  const friends = useFriends();
   const [picked, setPicked] = useState<string[]>(chosen.slice(0, MAX_FILM_FRIENDS));
   const [moment, setMoment] = useState<SmokiMoment | null>(initialMoment);
 
-  if (friends.isError) {
+  if (friends.isError && !friends.data) {
     return (
       <p className={screen.error} role="alert">
         {errorMessage(messages, errorCode(friends.error))}
@@ -75,7 +75,7 @@ function Together({ data, chosen, initialMoment }: TogetherProps & { data: Story
           </Link>
         </div>
       ) : (
-        <fieldset className={screen.stack}>
+        <fieldset className={`${peopleStyles.fieldset} ${styles.friendList}`}>
           <legend className={peopleStyles.label}>{format(t.max, { count: MAX_FILM_FRIENDS })}</legend>
           <ul className={peopleStyles.people}>
             {ready.map((friend) => {

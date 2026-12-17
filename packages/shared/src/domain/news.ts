@@ -24,8 +24,8 @@ export type NewsKind = (typeof newsKinds)[number];
  * Until the client sends campaign content, two cards modeled on the V2 prototype.
  */
 export const newsInspirations = [
-  { id: "music-encore", from: "2026-12-01", href: "/story" },
-  { id: "gaming-piece", from: "2026-12-01", href: "/story" }
+  { id: "music-encore", from: "2026-12-01", href: "/story#novi-momenat" },
+  { id: "gaming-piece", from: "2026-12-01", href: "/story#novi-momenat" }
 ] as const;
 export type NewsInspirationId = (typeof newsInspirations)[number]["id"];
 

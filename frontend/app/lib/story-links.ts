@@ -20,6 +20,10 @@ export function togetherHref(moment: SmokiMoment, friends: readonly string[] = [
   return stepHref("/story/together", moment, friends);
 }
 
+/** Where a new story starts: the choice of a moment on "Moja priča" (below the stories once there are some). */
+export const NEW_STORY_ID = "novi-momenat";
+export const newStoryHref = `/story#${NEW_STORY_ID}`;
+
 /** Result screen of one story. */
 export function storyHref(storyId: string): string {
   return `/story/result?story=${encodeURIComponent(storyId)}`;

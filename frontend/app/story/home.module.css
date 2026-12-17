@@ -1,0 +1,211 @@
+/* "Moja priča": the client's design 01.08 and 01.09 (390 px wide); from 720 px two columns. */
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 0.875rem 1rem;
+  font-weight: 600;
+  background: var(--yellow-soft);
+  border-radius: 16px;
+}
+
+.banner a {
+  margin-left: auto;
+  font-weight: 800;
+  color: var(--red-deep);
+}
+
+/* The film's place while there is no film: dots on dark, or a photo with a way to the story. */
+.box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-top: 12px;
+  aspect-ratio: 346 / 205;
+  text-decoration: none;
+  background: var(--ink);
+  border-radius: 20px;
+}
+
+.box img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  filter: brightness(0.8);
+}
+
+.boxNote {
+  position: absolute;
+  bottom: 14px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--yellow);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.box .boxButton {
+  position: relative;
+  width: auto;
+}
+
+/* Sections under a line, each with a muted kicker. */
+.shelf {
+  margin-top: 18px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+
+.newStory {
+  scroll-margin-top: 64px;
+}
+
+.kicker {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0 0 18px;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 1.1px;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+}
+
+.friendsKicker {
+  margin-bottom: 11px;
+}
+
+.badge {
+  min-width: 18px;
+  height: 18px;
+  margin-top: -3px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--white);
+  text-align: center;
+  background: var(--red);
+  border-radius: 9px;
+}
+
+/* As high as the loaded cards, so nothing below jumps. */
+.friendsLoading {
+  min-height: 359px;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 17px;
+  font-weight: 700;
+  line-height: 21px;
+  text-decoration: none;
+  border-radius: var(--radius-button);
+}
+
+.more:hover {
+  color: var(--red);
+}
+
+.more svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* Story tiles */
+
+.still {
+  position: relative;
+  display: block;
+}
+
+.still::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.2);
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+.play svg {
+  width: 38px;
+  height: 38px;
+  padding: 8px;
+  color: var(--white);
+  background: var(--red);
+  border-radius: 50%;
+}
+
+.blank {
+  background: var(--nav);
+  border-radius: 12px;
+}
+
+/* New story and photo */
+
+.source {
+  max-width: 24rem;
+}
+
+.photoCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.photoCard img {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+@media (min-width: 720px) {
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 0 2rem;
+    align-items: start;
+  }
+
+  /* Beside the film there is no line above the friends. */
+  .hero + .shelf {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (min-width: 960px) {
+  .columns {
+    column-gap: 2.5rem;
+  }
+
+  .shelf {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { FilmDto, SharedMomentDto, StoryResponse } from "@sffl/shared";
-import { Download, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -10,7 +10,9 @@ import { FilmShare } from "../components/film-share";
 import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { errorMessage, format } from "../lib/messages";
-import { momentFor, storyDate, storyHref } from "../lib/story";
+import { storyDate, storyHref } from "../lib/story";
+import { newStoryHref } from "../lib/story-links";
+import { otherPeople, storyPhoto } from "../lib/story-view";
 import { StoryFrames } from "../story/story-frames";
 import { StoryGate } from "../story/story-gate";
 import styles from "./library.module.css";
@@ -28,7 +30,7 @@ function Films({ data }: { data: StoryResponse }) {
   const { messages } = useMessages();
   const f = messages.films;
   const stories = data.stories.flatMap((story) => {
-    const poster = momentFor(story, "TODAY")?.photoUrl ?? story.moments.find((moment) => moment.photoUrl)?.photoUrl;
+    const poster = storyPhoto(story);
     return poster ? [{ story, poster }] : [];
   });
   const shared = [data.shared.mine, ...data.shared.joined].filter(
@@ -41,7 +43,7 @@ function Films({ data }: { data: StoryResponse }) {
       <h1 className={screen.title}>{f.title}</h1>
       <p className={screen.description}>{f.intro}</p>
       <div className={styles.topAction}>
-        <Link className={screen.primary} href="/story">
+        <Link className={screen.primary} href={newStoryHref}>
           {f.newMoment}
         </Link>
       </div>
@@ -75,9 +77,7 @@ function Films({ data }: { data: StoryResponse }) {
                     <h3>{title}</h3>
                     {story.group ? (
                       <p className={screen.mini}>
-                        {format(messages.story.withFriends, {
-                          names: story.people.filter((person) => !person.isMe).map((person) => person.name).join(", ")
-                        })}
+                        {format(messages.story.withFriends, { names: otherPeople(story) })}
                       </p>
                     ) : null}
                     <StoryFrames story={story} />
@@ -147,7 +147,7 @@ function Films({ data }: { data: StoryResponse }) {
 function MasterFilm({ film }: { film: FilmDto }) {
   const { messages } = useMessages();
   const f = messages.films;
-  const actions = useFilmActions(film, "smoki-master-film");
+  const actions = useFilmActions(film);
   const [confirming, setConfirming] = useState(false);
   const title = format(f.masterItem, { date: storyDate(film.createdAt) });
 
@@ -163,12 +163,6 @@ function MasterFilm({ film }: { film: FilmDto }) {
       <FilmShare film={film} filename="smoki-master-film" owner />
       <h3>{title}</h3>
       <p className={screen.mini}>{format(f.masterFrames, { count: film.frameCount })}</p>
-      {film.videoUrl ? (
-        <button className={screen.secondary} type="button" disabled={actions.download.isPending} onClick={() => actions.download.mutate()}>
-          <Download aria-hidden="true" />
-          {messages.film.download}
-        </button>
-      ) : null}
       {confirming ? (
         <div className={screen.stack}>
           <p className={screen.mini}>{messages.film.deleteText}</p>

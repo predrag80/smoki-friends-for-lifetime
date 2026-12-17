@@ -1,0 +1,135 @@
+/* The client's design 01.07 "Obrada": red over the whole width, a narrow column in the middle. */
+
+.progress {
+  position: relative;
+  min-height: calc(100dvh - 64px - var(--tabbar-height) - env(safe-area-inset-bottom));
+  color: var(--cream);
+  text-align: center;
+  background: linear-gradient(180deg, #ea1424 0%, #930913 100%);
+}
+
+.progress::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/landing/pattern.png") 0 0 / 6px 6px;
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.inner {
+  position: relative;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 44px var(--page-gutter) 21px;
+}
+
+/* Coordinates of the design, around the dots in the middle. */
+.art {
+  position: relative;
+  width: 218px;
+  height: 119px;
+  margin: 0 auto 34px;
+}
+
+.art img {
+  position: absolute;
+  max-width: none;
+}
+
+.art svg {
+  position: absolute;
+  top: 18px;
+  left: 85px;
+}
+
+.left {
+  top: 20px;
+  left: 11px;
+  width: 77px;
+  transform: rotate(-15.63deg);
+}
+
+.right {
+  top: 32px;
+  left: 134px;
+  width: 66px;
+  transform: rotate(-84.65deg);
+}
+
+.eyebrow {
+  color: inherit;
+}
+
+.title {
+  color: var(--gold);
+}
+
+.text,
+.strong,
+.hint {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.strong {
+  margin-top: 25px;
+  font-weight: 700;
+}
+
+.lines {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 32px 0 24px;
+  font-size: 0.6875rem;
+  line-height: 15px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.lines div {
+  min-width: 166px;
+}
+
+.lines div span {
+  display: block;
+  opacity: 0.4;
+}
+
+.lines .now {
+  opacity: 1;
+}
+
+.ring {
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+}
+
+.frames {
+  color: var(--ink);
+}
+
+.year {
+  text-align: center;
+}
+
+.failure {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.536;
+}
+
+.hint {
+  margin-top: 25px;
+  color: var(--gold);
+}
+
+@media (min-width: 960px) {
+  .progress {
+    min-height: calc(100dvh - 64px);
+  }
+}

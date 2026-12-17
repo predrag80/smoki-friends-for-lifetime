@@ -1,0 +1,157 @@
+/* Friends as in the client's design 01.08 / 01.09: the red card and, tucked under it, the circle with its places. */
+
+.red {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  padding: 20px;
+  color: var(--white);
+  background: var(--red);
+  border-radius: 20px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 900;
+  background: rgb(255 255 255 / 0.14);
+  border-radius: 14px;
+}
+
+.icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.text {
+  min-height: 101px;
+}
+
+.text h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 28px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.text p {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.536;
+}
+
+.actions {
+  grid-column: 1 / -1;
+}
+
+.yes {
+  color: var(--ink);
+  background: var(--green);
+}
+
+.yes:hover {
+  background: var(--green);
+}
+
+.circle {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 154px;
+  padding: 10px 10px 14px;
+  text-align: center;
+  text-decoration: none;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.red + .circle {
+  margin-top: -20px;
+  padding-top: 30px;
+  border-radius: 0 0 18px 18px;
+}
+
+.tag {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 900;
+  line-height: 16px;
+  color: var(--red-dark);
+  text-transform: uppercase;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 15px;
+}
+
+.person {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.waiting {
+  opacity: 0.4;
+}
+
+.taken,
+.more,
+.empty {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 900;
+  border-radius: 12px;
+}
+
+.taken {
+  color: var(--white);
+  background: var(--red);
+}
+
+.more {
+  font-size: 1.25rem;
+  color: var(--red-dark);
+  background: var(--red-tint);
+}
+
+.empty {
+  color: var(--line);
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+}
+
+.empty svg {
+  width: 36px;
+  height: 36px;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 17px;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.none {
+  margin: 14px 0 -6px;
+  font-size: 0.75rem;
+  line-height: 17px;
+  color: var(--ink-soft);
+}

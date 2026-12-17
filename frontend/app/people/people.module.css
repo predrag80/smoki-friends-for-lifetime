@@ -1,3 +1,61 @@
+/* "Moj krug prijatelja" */
+
+.friends {
+  display: grid;
+  gap: 1rem;
+}
+
+.friends h2,
+.friends ul {
+  margin: 0;
+}
+
+.circle {
+  display: grid;
+  gap: 12px;
+  padding: 10px 14px 14px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+/* Name and status on one line, what can be done with the friend under them. */
+.circle .people li {
+  display: grid;
+  grid-template-columns: 44px auto 1fr;
+  gap: 0 14px;
+}
+
+.circle .avatar {
+  grid-row: 1 / span 2;
+}
+
+.circle .personName {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+.circle .linkButton {
+  justify-self: start;
+  padding: 0.25rem 0;
+  text-align: left;
+}
+
+.circle .removeBox {
+  grid-column: 1 / -1;
+}
+
+.circleCount {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 900;
+  line-height: 16px;
+  color: var(--red-dark);
+  text-align: center;
+  text-transform: uppercase;
+}
+
 /* "Moji ljudi": crew card, shared moment cards, invites and the shared-moment sheet. */
 
 .crew {
@@ -27,6 +85,7 @@
   list-style: none;
 }
 
+/* A person: the first letter on red, as on the friends card of the client design. */
 .avatar {
   display: grid;
   place-items: center;
@@ -35,12 +94,12 @@
   height: 44px;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 900;
-  color: var(--red);
-  background: var(--cream);
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  color: var(--white);
+  background: var(--red);
+  border: 0;
+  border-radius: 12px;
 }
 
 .avatar svg {
@@ -49,12 +108,13 @@
 }
 
 .avatarSelf {
-  border: 2px solid var(--red);
+  color: var(--ink);
+  background: var(--gold);
 }
 
 .avatarEmpty {
-  color: var(--ink-soft);
-  border-style: dashed;
+  color: var(--warm);
+  background: color-mix(in srgb, var(--line) 40%, transparent);
 }
 
 /* Empty place in the crew: a button that leads to the next step of inviting a friend. */
@@ -63,21 +123,17 @@
   cursor: pointer;
   transition:
     color 0.15s ease,
-    border-color 0.15s ease,
     background-color 0.15s ease;
 }
 
 .avatarAdd:hover {
   color: var(--red);
-  border-color: var(--red);
-  background: var(--white);
+  background: var(--red-tint);
 }
 
 /* Friend invited, answer pending. */
 .avatarInvited {
-  color: var(--ink-soft);
-  border-style: dashed;
-  border-color: var(--red);
+  opacity: 0.4;
 }
 
 .sharedBody {
@@ -154,13 +210,6 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-}
-
-.people .avatar,
-.invites .avatar {
-  width: 36px;
-  height: 36px;
-  font-size: 0.9375rem;
 }
 
 .inviteText {
@@ -272,6 +321,10 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.fieldset > .label {
+  padding: 0;
 }
 
 .legend {

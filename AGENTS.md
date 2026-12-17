@@ -396,9 +396,27 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     Nalog are two screens), form fields and checkboxes, sign-in and registration without the card, `LegalFooter` (names
     of the legal texts as plain text until the client sends them). The design's "Pol", consent texts and "Sačuvaj na
     uređaju" are not used; our own fields stay. "Pogledaj primer" is gone from the landing page (2026-12-17).
+  - Done: processing (01.07; `story/result/progress.tsx`): red over the whole width while photos are made; the three
+    taking-turns lines are decoration, the tiles under them show the real state of every frame (dots, photo, "Nije
+    uspelo" with the reason). The dots (`components/smoki-loader.tsx`) are drawn as SVG after the design's GIF (sharp on
+    every screen, 12 positions, 1.6 s a turn).
+  - Done: home (01.08 while a story is made, 01.09 when it is ready; `story/story-home.tsx`). `/story` without stories is
+    the choice of a moment (01.04); with stories the one being made, otherwise the newest, is on top (`storyState`,
+    `featuredStory` in `lib/story-view.ts`: READY, MAKING, PHOTOS, FAILED), then friends, its three frames, the three
+    newest stories, and the choice of a moment as the last section (`/story#novi-momenat`, `newStoryHref`), where the
+    design has "Otključaj nove scene". Not built: the three tickets (cards, master card, level), unlocking scenes, the
+    "new" badge on Moje priče (we do not record what was seen). "Zdravo, <username>" instead of "Dobrodošla Ivana" (we
+    ask for no name and no gender). Frames carry their year (`frameYear`); a film made by a friend shows the period
+    instead, because the years would give away the friend's age.
+  - Done: friends as in 01.08/01.09 (`people/friend-cards.tsx`, on home, on `/people` and on the story): the red card
+    "<name> te zove" with DA / NE (an invite is a friendship, so the text is ours), otherwise "Neko ti nedostaje?", and
+    "Tvoji prijatelji 2 / 20" with the first four places. Friends are shown by their initial (their photos are private),
+    open invites are pale.
+  - Done: films start behind their picture with "Pusti film" (`FilmPlayer`), "Preuzmi" and "Podeli" are one row
+    (`FilmButtons`) everywhere.
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /
   Galerija) and the same tabs in the header on desktop, plus Novosti and Nalog. Screens: `/` (landing), `/example`,
-  `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
+  `/story` (the newest story, friends, gallery and stories; the moment picker, alone until the first story), `/story/photo`, `/story/plan?moment=` (scene and age per period,
   one request), `/story/result?story=` (progress, then a slideshow preview until the film exists; delete story),
   `/story/frame/[period]?story=` (make again, "Zameni kadar", another age), `/people`, `/films`, `/gallery`, `/news`,
   `/account`, `/story/together?with=&moment=` (friends and moment of a film with friends; the plan is `/story/plan?moment=&with=`).

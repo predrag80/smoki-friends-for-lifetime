@@ -2,22 +2,25 @@
 
 import { lifePeriods, type StoryDto, type StoryResponse } from "@sffl/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { FilmPlayer, FilmStatus, useFilmActions } from "../../components/film-player";
-import { FilmShare } from "../../components/film-share";
+import { FilmPlayer, FilmStatus } from "../../components/film-player";
+import { FilmButtons, FilmShare } from "../../components/film-share";
 import { FilmPreview, type FilmFrame } from "../../components/film-preview";
 import { useMessages } from "../../components/messages-provider";
 import screen from "../../components/screen.module.css";
 import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
 import { findStory, isStoryPending, momentFor, storyDate, storyQueryKey } from "../../lib/story";
+import { newStoryHref } from "../../lib/story-links";
+import { otherPeople, storyState } from "../../lib/story-view";
+import { MissingFriendCard } from "../../people/friend-cards";
 import { StoryFrames } from "../story-frames";
 import { StoryGate } from "../story-gate";
 import styles from "../story.module.css";
+import { Progress } from "./progress";
 
 /**
  * One story: progress while its frames are made, then "Tvoja priča je spremna" with the film preview.
@@ -25,7 +28,7 @@ import styles from "../story.module.css";
  */
 export function ResultView({ storyId }: { storyId: string | null }) {
   return (
-    <div className={`${screen.page} ${screen.wide}`}>
+    <div className={`${screen.page} ${screen.wide} ${styles.result}`}>
       <StoryGate requireCreate={false}>{(data) => <Result data={data} storyId={storyId} />}</StoryGate>
     </div>
   );
@@ -40,13 +43,14 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
     return (
       <div className={screen.stack}>
         <p className={screen.note}>{storyId ? s.storyMissing : s.noStory}</p>
-        <Link className={screen.primary} href="/story">
+        <Link className={screen.primary} href={newStoryHref}>
           {s.newMoment}
         </Link>
       </div>
     );
   }
   if (isStoryPending(story)) return <Progress story={story} />;
+  const state = storyState(story);
 
   const frames: FilmFrame[] = lifePeriods.flatMap((period) => {
     const moment = momentFor(story, period);
@@ -70,8 +74,8 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
       <span className={screen.eyebrow}>
         {messages.moments[story.moment]} · {storyDate(story.createdAt)}
       </span>
-      <h1 className={screen.title}>{s.resultTitle}</h1>
-      <p className={styles.claim}>{s.resultClaim}</p>
+      <h1 className={screen.title}>{(story.group ? s.groupStates : s.states)[state]}</h1>
+      {state === "FAILED" ? null : <p className={styles.claim}>{s.resultClaim}</p>}
       {story.group ? <FilmPeople story={story} /> : null}
 
       <div className={styles.resultColumns}>
@@ -80,26 +84,16 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
         </div>
 
         <div>
-          <section className={styles.missing}>
-            <span className={styles.missingIcon}>
-              <UserPlus aria-hidden="true" />
-            </span>
-            <div>
-              <h2>{s.missingTitle}</h2>
-              <p>{s.missingText}</p>
-            </div>
-            <Link className={screen.yellow} href="/people">
-              {s.missingCta}
-            </Link>
-          </section>
-
           <StoryFrames story={story} />
+          <div className={styles.missing}>
+            <MissingFriendCard />
+          </div>
 
-          <div className={`${screen.stack} ${screen.section}`}>
+          <div className={screen.stack}>
             <Link className={screen.secondary} href="/films">
               {s.myFilms}
             </Link>
-            <Link className={screen.textButton} href="/story">
+            <Link className={screen.textButton} href={newStoryHref}>
               {s.newMoment}
             </Link>
             <Link className={screen.textButton} href="/story/photo">
@@ -116,10 +110,9 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
 /** The story's film once it exists; until then (or if it failed) the in-app preview of the frames. */
 function StoryFilm({ story, frames }: { story: StoryDto; frames: FilmFrame[] }) {
   const { messages } = useMessages();
-  const s = messages.story;
   const f = messages.film;
   const film = story.film;
-  const actions = useFilmActions(film, `smoki-${story.moment.toLowerCase()}`);
+  const filename = `smoki-${story.moment.toLowerCase()}`;
 
   return (
     <>
@@ -128,22 +121,12 @@ function StoryFilm({ story, frames }: { story: StoryDto; frames: FilmFrame[] }) 
       ) : (
         <FilmPreview frames={frames} note={film ? f.previewNote : f.soon} />
       )}
-      <FilmStatus film={film} canRetry />
-      <button
-        className={screen.secondary}
-        type="button"
-        disabled={!film?.videoUrl || actions.download.isPending}
-        onClick={() => actions.download.mutate()}
-      >
-        <Download aria-hidden="true" />
-        {s.downloadFilm}
-      </button>
-      {film ? <FilmShare film={film} filename={`smoki-${story.moment.toLowerCase()}`} owner={story.isAuthor} /> : null}
-      {actions.error ? (
-        <p className={screen.error} role="alert">
-          {errorMessage(messages, actions.error)}
-        </p>
-      ) : null}
+      <FilmStatus film={film} canRetry={story.isAuthor} />
+      {film?.videoUrl ? (
+        <FilmShare film={film} filename={filename} owner={story.isAuthor} />
+      ) : (
+        <FilmButtons film={film} filename={filename} />
+      )}
     </>
   );
 }
@@ -175,9 +158,7 @@ function FilmPeople({ story }: { story: StoryDto }) {
     <section className={screen.stack} aria-label={s.peopleTitle}>
       {story.isAuthor ? null : <p className={screen.note}>{format(s.byFriend, { name: author?.name ?? "" })}</p>}
       <p className={screen.mini}>
-        {format(s.withFriends, {
-          names: story.people.filter((person) => !person.isMe).map((person) => person.name).join(", ")
-        })}
+        {format(s.withFriends, { names: otherPeople(story) })}
       </p>
       {story.isAuthor ? (
         <ul className={styles.filmPeople}>
@@ -297,54 +278,5 @@ function DeleteStory({ story }: { story: StoryDto }) {
         {messages.shared.cancel}
       </button>
     </div>
-  );
-}
-
-function Progress({ story }: { story: StoryDto }) {
-  const { messages } = useMessages();
-  const s = messages.story;
-  return (
-    <>
-      <span className={screen.eyebrow}>{s.progressEyebrow}</span>
-      <h1 className={screen.title}>{s.progressTitle}</h1>
-      <p className={screen.description}>{s.progressIntro}</p>
-      <ul className={styles.statusList} aria-live="polite">
-        {lifePeriods.map((period) => {
-          const moment = momentFor(story, period);
-          const state = !moment
-            ? "empty"
-            : moment.pending
-              ? "working"
-              : moment.photoUrl
-                ? "ready"
-                : moment.error
-                  ? "failed"
-                  : "waiting";
-          return (
-            <li key={period} className={styles.status}>
-              {state === "ready" && moment?.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
-                <img src={moment.photoUrl} alt="" />
-              ) : (
-                <span className={styles.statusIcon} aria-hidden="true">
-                  {state === "working" ? <span className={screen.spinner} /> : null}
-                  {state === "failed" ? <TriangleAlert /> : null}
-                  {state === "ready" ? <Check /> : null}
-                </span>
-              )}
-              <span>
-                <strong>{s.periods[period]}</strong>
-                {state === "working" ? s.statusWorking : null}
-                {state === "ready" ? s.statusReady : null}
-                {state === "waiting" ? s.statusWaiting : null}
-                {state === "empty" ? s.statusEmpty : null}
-                {state === "failed" && moment?.error ? errorMessage(messages, moment.error) : null}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className={screen.mini}>{s.pendingPastHint}</p>
-    </>
   );
 }

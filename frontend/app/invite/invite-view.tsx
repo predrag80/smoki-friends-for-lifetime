@@ -11,7 +11,7 @@ import { apiFetch, ApiError, errorCode } from "../lib/api";
 import { errorMessage, format } from "../lib/messages";
 import { forgetInvite, rememberInvite } from "../lib/pending-invite";
 import { formatShortDateTime, sharedWhen } from "../lib/shared";
-import { FriendBridge } from "../people/friends-section";
+import { FriendBridge } from "../people/friend-cards";
 
 type Preview = { kind: "FRIEND"; data: FriendInvitePreview } | { kind: "SHARED"; data: InvitePreview };
 

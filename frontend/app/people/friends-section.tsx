@@ -1,7 +1,7 @@
 "use client";
 
-import type { FriendAcceptResponse, FriendDto, FriendsResponse, InviteFriendResponse, MeResponse } from "@sffl/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MAX_FRIENDS, type FriendDto, type FriendsResponse, type InviteFriendResponse, type MeResponse } from "@sffl/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link2, Share2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -10,37 +10,19 @@ import { useMessages } from "../components/messages-provider";
 import screen from "../components/screen.module.css";
 import { TextField } from "../components/text-field";
 import { apiFetch, errorCode } from "../lib/api";
+import { filmWithHref, useFriends, useFriendsAction } from "../lib/friends";
 import { errorMessage, format } from "../lib/messages";
 import { formatShortDateTime, initial, parseInviteTarget } from "../lib/shared";
+import { FriendSlots, IncomingInvites } from "./friend-cards";
 import styles from "./people.module.css";
-
-export const friendsQueryKey = ["friends"] as const;
-
-/** Where "Kreiraj film sa …" leads: the group story plan with that friend chosen. */
-export function filmWithHref(userId: string): string {
-  return `/story/together?with=${encodeURIComponent(userId)}`;
-}
-
-/** Runs an action against the API, refreshes the circle and keeps the last error code. */
-function useFriendsAction<T = void, R = unknown>(run: (input: T) => Promise<R>) {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const mutation = useMutation({
-    mutationFn: run,
-    onMutate: () => setError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: friendsQueryKey }),
-    onError: (failure) => setError(errorCode(failure))
-  });
-  return { ...mutation, error };
-}
 
 /** "Moj krug prijatelja" (client document of 2026-12-09): friends, invites and the consent for films with friends. */
 export function FriendsSection() {
   const { messages } = useMessages();
   const f = messages.friends;
-  const friends = useQuery({ queryKey: friendsQueryKey, queryFn: () => apiFetch<FriendsResponse>("/friends") });
+  const friends = useFriends();
 
-  if (friends.isError) {
+  if (friends.isError && !friends.data) {
     return (
       <p className={screen.error} role="alert">
         {errorMessage(messages, errorCode(friends.error))}
@@ -51,21 +33,27 @@ export function FriendsSection() {
   const data = friends.data;
 
   return (
-    <section className={screen.section} aria-labelledby="friends-title">
+    <section className={`${screen.section} ${styles.friends}`} aria-labelledby="friends-title">
       <h2 id="friends-title" className={screen.sectionTitle}>
         {f.title}
       </h2>
       <p className={screen.description}>{f.intro}</p>
       {data.filmsAllowed ? null : <FilmsConsent />}
-      {data.incoming.length > 0 ? <IncomingInvites invites={data.incoming} /> : null}
+      <IncomingInvites invites={data.incoming} />
       {data.friends.length === 0 ? (
-        <p className={screen.note}>{f.empty}</p>
+        <>
+          <FriendSlots friends={[]} invites={data.invites} />
+          <p className={screen.mini}>{f.empty}</p>
+        </>
       ) : (
-        <ul className={styles.people}>
-          {data.friends.map((friend) => (
-            <FriendRow key={friend.userId} friend={friend} filmsAllowed={data.filmsAllowed} />
-          ))}
-        </ul>
+        <div className={styles.circle}>
+          <p className={styles.circleCount}>{format(f.circleCount, { count: data.friends.length, max: MAX_FRIENDS })}</p>
+          <ul className={styles.people}>
+            {data.friends.map((friend) => (
+              <FriendRow key={friend.userId} friend={friend} filmsAllowed={data.filmsAllowed} />
+            ))}
+          </ul>
+        </div>
       )}
       {data.placesLeft > 0 ? (
         <>
@@ -85,8 +73,9 @@ export function FilmsConsent() {
   const { messages } = useMessages();
   const f = messages.friends;
   const queryClient = useQueryClient();
-  const grant = useFriendsAction(() =>
-    apiFetch<MeResponse>("/me/consents", { method: "POST", body: { type: "FRIENDS_AI", granted: true } })
+  const grant = useFriendsAction(
+    () => apiFetch<MeResponse>("/me/consents", { method: "POST", body: { type: "FRIENDS_AI", granted: true } }),
+    (me) => queryClient.setQueryData(["me"], me)
   );
   return (
     <div className={screen.card}>
@@ -96,7 +85,7 @@ export function FilmsConsent() {
         className={screen.primary}
         type="button"
         disabled={grant.isPending}
-        onClick={() => grant.mutate(undefined, { onSuccess: (me) => queryClient.setQueryData(["me"], me) })}
+        onClick={() => grant.mutate()}
       >
         {f.consentGrant}
       </button>
@@ -153,79 +142,6 @@ function FriendRow({ friend, filmsAllowed }: { friend: FriendDto; filmsAllowed: 
         </div>
       ) : null}
     </li>
-  );
-}
-
-function IncomingInvites({ invites }: { invites: FriendsResponse["incoming"] }) {
-  const { messages } = useMessages();
-  const f = messages.friends;
-  const [connected, setConnected] = useState<FriendDto | null>(null);
-  const answer = useFriendsAction(({ id, action }: { id: string; action: "accept" | "decline" }) =>
-    apiFetch<FriendAcceptResponse | undefined>(`/friends/invites/${id}/${action}`, { method: "POST" })
-  );
-
-  if (connected) return <FriendBridge friend={connected} />;
-  return (
-    <div className={screen.stack}>
-      <p className={styles.label}>{f.incomingTitle}</p>
-      {invites.map((invite) => (
-        <div key={invite.id} className={screen.card}>
-          <p>{format(f.incomingFrom, { from: invite.from })}</p>
-          <div className={screen.two}>
-            <button
-              className={screen.primary}
-              type="button"
-              disabled={answer.isPending}
-              onClick={() =>
-                answer.mutate(
-                  { id: invite.id, action: "accept" },
-                  { onSuccess: (result) => (result ? setConnected(result.friend) : undefined) }
-                )
-              }
-            >
-              {f.accept}
-            </button>
-            <button
-              className={screen.secondary}
-              type="button"
-              disabled={answer.isPending}
-              onClick={() => answer.mutate({ id: invite.id, action: "decline" })}
-            >
-              {f.decline}
-            </button>
-          </div>
-        </div>
-      ))}
-      {answer.error ? (
-        <p className={screen.error} role="alert">
-          {errorMessage(messages, answer.error)}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * Right after connecting (client document, page 7): two equal ways on, without waiting for the other to start a film.
- * The film with the new friend is the main one; both stay visible without scrolling.
- */
-export function FriendBridge({ friend }: { friend: FriendDto }) {
-  const { messages } = useMessages();
-  const f = messages.friends;
-  return (
-    <div className={screen.stack} role="status">
-      <h2 className={screen.sectionTitle}>{f.bridgeTitle}</h2>
-      <p>{format(f.bridgeText, { name: friend.name })}</p>
-      <Link className={screen.primary} href={filmWithHref(friend.userId)}>
-        {format(f.bridgeTogether, { name: friend.name })}
-      </Link>
-      <Link className={screen.secondary} href="/story">
-        {f.bridgeSolo}
-      </Link>
-      <Link className={screen.textButton} href="/">
-        {f.bridgeHome}
-      </Link>
-    </div>
   );
 }
 

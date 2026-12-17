@@ -23,6 +23,7 @@ import { downloadMedia } from "../../../lib/download";
 import { errorMessage, format } from "../../../lib/messages";
 import { seededRandom, seedFromText } from "../../../lib/random";
 import { findStory, momentFor, storyHref, storyQueryKey, useAvailableScenes } from "../../../lib/story";
+import { newStoryHref } from "../../../lib/story-links";
 import { AgeStepper } from "../../age-stepper";
 import { StoryGate } from "../../story-gate";
 import styles from "../../story.module.css";
@@ -76,7 +77,7 @@ function Frame({ data, period, storyId }: { data: StoryResponse; period: LifePer
       <div className={screen.stack}>
         <span className={screen.eyebrow}>{s.periods[period]}</span>
         <p className={screen.note}>{story ? s.frameMissing : s.storyMissing}</p>
-        <Link className={screen.primary} href="/story">
+        <Link className={screen.primary} href={newStoryHref}>
           {s.newMoment}
         </Link>
       </div>

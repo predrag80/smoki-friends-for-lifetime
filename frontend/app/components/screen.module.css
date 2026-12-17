@@ -200,19 +200,19 @@
 .frames {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Photo tile of the client design: a picture of 110 × 125 and a caption of 30 px. */
 .frame {
   display: block;
   overflow: hidden;
   color: inherit;
   text-decoration: none;
   background: var(--white);
-  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
@@ -220,29 +220,42 @@
 .frameEmpty {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 110 / 125;
   object-fit: cover;
 }
 
 .frameEmpty {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
   padding: 0.5rem;
   font-size: 0.75rem;
   line-height: 1.35;
   text-align: center;
   color: var(--ink-soft);
-  background: var(--cream);
+  background: var(--line);
+}
+
+.frameEmpty svg {
+  width: 24px;
+  height: 24px;
+}
+
+.frameEmpty .frameLoader {
+  width: 32px;
+  height: 32px;
 }
 
 .frameLabel {
   display: block;
-  padding: 0.5rem 0.375rem;
-  font-family: var(--font-display);
-  font-size: 0.6875rem;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  overflow: hidden;
+  padding: 8px 5px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spinner {
@@ -274,6 +287,11 @@
 
   .title {
     font-size: 3rem;
+  }
+
+  .frameLabel {
+    font-size: 0.8125rem;
+    line-height: 18px;
   }
 }
 
