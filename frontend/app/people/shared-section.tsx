@@ -92,11 +92,15 @@ function SharedPhoto({ moment }: { moment: SharedMomentDto }) {
         ) : null}
       </div>
       {/* The group film (phase 5) under the photo, for everyone on it. */}
-      {moment.film?.videoUrl ? (
-        <FilmPlayer film={moment.film} label={format(messages.film.player, { title: messages.film.groupTitle })} />
+      {moment.film ? (
+        <div className={styles.groupFilm}>
+          {moment.film.videoUrl ? (
+            <FilmPlayer film={moment.film} label={format(messages.film.player, { title: messages.film.groupTitle })} />
+          ) : null}
+          <FilmStatus film={moment.film} canRetry={moment.isOwner} />
+          <FilmShare film={moment.film} filename="smoki-zajednicki-film" owner={moment.isOwner} />
+        </div>
       ) : null}
-      <FilmStatus film={moment.film} canRetry={moment.isOwner} />
-      {moment.film ? <FilmShare film={moment.film} filename="smoki-zajednicki-film" owner={moment.isOwner} /> : null}
     </>
   );
 }

@@ -63,7 +63,7 @@ export function IncomingInvites({ invites, fallback = null, max = invites.length
     (result) => setConnected(result?.friend ?? null)
   );
 
-  if (connected) return <FriendBridge friend={connected} />;
+  if (connected) return <FriendBridge friend={connected} onClose={() => setConnected(null)} />;
   if (invites.length === 0) return <>{fallback}</>;
   return (
     <div className={screen.stack}>
@@ -157,9 +157,10 @@ export function FriendSlots({ friends, invites, href }: Pick<FriendsResponse, "f
 
 /**
  * Right after connecting (client document, page 7): two equal ways on, without waiting for the other to start a film.
- * The film with the new friend is the main one; both stay visible without scrolling.
+ * The film with the new friend is the main one; both stay visible without scrolling. Inside another screen it can be
+ * closed (the next invite may be waiting behind it); on the invite page it leads to the home screen.
  */
-export function FriendBridge({ friend }: { friend: FriendDto }) {
+export function FriendBridge({ friend, onClose }: { friend: FriendDto; onClose?: () => void }) {
   const { messages } = useMessages();
   const f = messages.friends;
   return (
@@ -172,9 +173,15 @@ export function FriendBridge({ friend }: { friend: FriendDto }) {
       <Link className={screen.secondary} href={newStoryHref}>
         {f.bridgeSolo}
       </Link>
-      <Link className={screen.textButton} href="/">
-        {f.bridgeHome}
-      </Link>
+      {onClose ? (
+        <button className={screen.textButton} type="button" onClick={onClose}>
+          {messages.story.close}
+        </button>
+      ) : (
+        <Link className={screen.textButton} href="/">
+          {f.bridgeHome}
+        </Link>
+      )}
     </div>
   );
 }

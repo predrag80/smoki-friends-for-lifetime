@@ -21,15 +21,22 @@ export function StoryFrames({ story }: { story: StoryDto }) {
         const moment = momentFor(story, period);
         const label = s.periods[period];
         const year = moment ? frameYear(story, moment) : null;
+        // Danas of a film with friends: everyone their own age, so no single age.
+        const alt = story.group && period === "TODAY" ? s.momentAltGroup : s.momentAlt;
         return (
           <li key={period}>
             <Link className={screen.frame} href={frameHref(story.id, period)}>
               {moment?.photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies
-                <img
-                  src={moment.photoUrl}
-                  alt={format(s.momentAlt, { period: label, scene: moment.scene.title, age: moment.targetAge })}
-                />
+                <span className={moment.pending ? screen.frameAgain : undefined}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private image served by the API with cookies */}
+                  <img src={moment.photoUrl} alt={format(alt, { period: label, scene: moment.scene.title, age: moment.targetAge })} />
+                  {moment.pending ? (
+                    <>
+                      <SmokiLoader className={screen.frameLoader} />
+                      <span className="visually-hidden">{s.statusWorking}</span>
+                    </>
+                  ) : null}
+                </span>
               ) : moment?.pending ? (
                 <span className={screen.frameEmpty}>
                   <SmokiLoader className={screen.frameLoader} />

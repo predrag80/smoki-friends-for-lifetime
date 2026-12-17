@@ -242,9 +242,24 @@
   height: 24px;
 }
 
-.frameEmpty .frameLoader {
+.frame .frameLoader {
   width: 32px;
   height: 32px;
+}
+
+/* A photo that is being made again: the old one stays, darker, under the dots. */
+.frameAgain {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.frameAgain img {
+  filter: brightness(0.45);
+}
+
+.frameAgain .frameLoader {
+  position: absolute;
 }
 
 .frameLabel {

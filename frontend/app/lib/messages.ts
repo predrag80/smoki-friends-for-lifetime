@@ -486,6 +486,7 @@ const sr = {
     left: "još {count} danas",
     limitReached: "Za danas si iskoristio/la sve pokušaje za ovaj trenutak.",
     momentAlt: "{period}: {scene}, {age} godina",
+    momentAltGroup: "{period}: {scene}",
     close: "Zatvori",
     continue: "Nastavi",
 
@@ -502,6 +503,7 @@ const sr = {
     },
     inProgress: "Tvoja priča se upravo pravi.",
     inProgressCta: "Prati napredak",
+    frameAgain: "Jedan kadar se pravi ponovo.",
     hello: "ZDRAVO",
     helloName: "ZDRAVO, {name}",
     states: {

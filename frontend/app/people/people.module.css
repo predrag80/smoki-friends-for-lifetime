@@ -151,8 +151,16 @@
 
 .photo {
   position: relative;
-  min-height: 220px;
   background: var(--cream);
+}
+
+/* Room for the text while there is no photo. */
+.photo:not(:has(img)) {
+  min-height: 220px;
+}
+
+.groupFilm {
+  padding: 4px 17px 0;
 }
 
 .photo img {

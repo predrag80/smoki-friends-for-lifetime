@@ -49,8 +49,9 @@ function Result({ data, storyId }: { data: StoryResponse; storyId: string | null
       </div>
     );
   }
-  if (isStoryPending(story)) return <Progress story={story} />;
   const state = storyState(story);
+  // A frame made again in a story that already has its film: the film stays, the frame shows that it is being made.
+  if (isStoryPending(story) && state === "MAKING") return <Progress story={story} />;
 
   const frames: FilmFrame[] = lifePeriods.flatMap((period) => {
     const moment = momentFor(story, period);

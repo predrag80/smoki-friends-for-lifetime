@@ -155,6 +155,7 @@ export function FilmShare({ film, filename, owner }: FilmShareProps) {
           onFocus={() => prepare(story)}
           onClick={() => {
             setError(null);
+            setCopied(false);
             share.mutate(story, { onError: (failure) => setError(errorCode(failure)) });
           }}
         >

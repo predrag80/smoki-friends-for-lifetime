@@ -28,15 +28,17 @@ export default async function ExamplePage() {
         <h1 className={screen.title}>{example.title}</h1>
         <p className={screen.description}>{example.intro}</p>
         <FilmPreview frames={frames} note={messages.film.example} />
-        <ol className={screen.frames}>
-          {frames.map((frame) => (
-            <li key={frame.period} className={screen.frame}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
-              <img src={frame.src} alt="" />
-              <span className={screen.frameLabel}>{frame.period}</span>
-            </li>
-          ))}
-        </ol>
+        <div className={screen.section}>
+          <ol className={screen.frames}>
+            {frames.map((frame) => (
+              <li key={frame.period} className={screen.frame}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
+                <img src={frame.src} alt="" />
+                <span className={screen.frameLabel}>{frame.period}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
         <div className={screen.section}>
           <Link href={signedIn ? "/story" : "/register"} className={screen.primary}>
             {example.cta}

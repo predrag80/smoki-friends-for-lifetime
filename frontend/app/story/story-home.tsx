@@ -84,7 +84,7 @@ function OtherWork({ data, story }: { data: StoryResponse; story: StoryDto | nul
   return (
     <div className={styles.banner} role="status">
       <span className={screen.spinner} aria-hidden="true" />
-      <span>{s.inProgress}</span>
+      <span>{pendingStory && storyState(pendingStory) === "READY" ? s.frameAgain : s.inProgress}</span>
       {pendingStory ? <Link href={storyHref(pendingStory.id)}>{s.inProgressCta}</Link> : null}
     </div>
   );

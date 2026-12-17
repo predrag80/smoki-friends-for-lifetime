@@ -311,7 +311,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   - Endpoints: `POST /films/master`, `DELETE /films/:id` (master films), `POST /films/:id/retry`; films are part of
     `GET /story` (`stories[].film`, `shared.*.film`, `masterFilms`, `masterFilmsLeft`).
 - Sharing (phase 7, agreed 2026-12-02; nothing is published by default):
-  - "Podeli film" shares the MP4 file through the phone's share sheet (Web Share API), as in the V2 prototype; where
+  - "Podeli" shares the MP4 file through the phone's share sheet (Web Share API), as in the V2 prototype; where
     that is not possible the file is downloaded to share by hand.
   - 9:16 version (1080×1920, photo across the full width, caption above the area where social apps draw their
     buttons) for Instagram/TikTok stories, made on request (`POST /films/:id/vertical`, job `FILM_VERTICAL`) by the
@@ -398,7 +398,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     uređaju" are not used; our own fields stay. "Pogledaj primer" is gone from the landing page (2026-12-17).
   - Done: processing (01.07; `story/result/progress.tsx`): red over the whole width while photos are made; the three
     taking-turns lines are decoration, the tiles under them show the real state of every frame (dots, photo, "Nije
-    uspelo" with the reason). The dots (`components/smoki-loader.tsx`) are drawn as SVG after the design's GIF (sharp on
+    uspelo" with the reason). A frame made again in a story that has its film keeps the story on the screen, with the
+    dots over that frame. The dots (`components/smoki-loader.tsx`) are drawn as SVG after the design's GIF (sharp on
     every screen, 12 positions, 1.6 s a turn).
   - Done: home (01.08 while a story is made, 01.09 when it is ready; `story/story-home.tsx`). `/story` without stories is
     the choice of a moment (01.04); with stories the one being made, otherwise the newest, is on top (`storyState`,
