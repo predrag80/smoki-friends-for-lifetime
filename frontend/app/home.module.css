@@ -161,7 +161,7 @@
 
 .howEyebrow {
   padding: 0 var(--landing-gutter);
-  color: #bb0b09;
+  color: var(--red-dark);
 }
 
 .howTitle {

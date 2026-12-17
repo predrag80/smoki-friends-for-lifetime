@@ -72,9 +72,6 @@ export default async function HomePage() {
           <Link href="/register" className={screen.primary}>
             {home.cta}
           </Link>
-          <Link href="/example" className={screen.textButton}>
-            {home.example}
-          </Link>
         </div>
 
         <footer className={styles.footer}>

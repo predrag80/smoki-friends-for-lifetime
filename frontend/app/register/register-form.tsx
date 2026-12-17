@@ -118,6 +118,7 @@ export function RegisterForm({ invite }: { invite: string | null }) {
           value={email}
           onChange={setEmail}
           error={accountErrors.email}
+          required
         />
         <TextField
           label={messages.form.password}
@@ -128,6 +129,7 @@ export function RegisterForm({ invite }: { invite: string | null }) {
           onChange={setPassword}
           hint={messages.form.passwordHint}
           error={accountErrors.password}
+          required
         />
         <TextField
           label={messages.form.passwordConfirm}
@@ -137,6 +139,7 @@ export function RegisterForm({ invite }: { invite: string | null }) {
           value={passwordConfirm}
           onChange={setPasswordConfirm}
           error={accountErrors.passwordConfirm}
+          required
         />
 
         <ProfileFields
@@ -168,6 +171,7 @@ export function RegisterForm({ invite }: { invite: string | null }) {
               ? messages.register.submitting
               : messages.register.submit}
         </button>
+        <p className={ui.required}>{messages.form.required}</p>
       </form>
 
       <GoogleButton />

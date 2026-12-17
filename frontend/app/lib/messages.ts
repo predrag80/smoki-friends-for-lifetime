@@ -19,7 +19,8 @@ const sr = {
     newsUnread: "Novosti ({count} novih)",
     back: "Nazad",
     main: "Glavna navigacija",
-    tagline: "FRIEND FOR A LIFETIME"
+    tagline: "FRIEND FOR A LIFETIME",
+    legal: ["Uslovi upotrebe", "Politika privatnosti", "Politika kolačića"]
   },
   home: {
     eyebrow: "Tri vremena. Jedno prijateljstvo.",
@@ -28,7 +29,6 @@ const sr = {
     lead: "Uz samo jednu tvoju fotografiju, Smoki nas vodi u prošlost, sadašnjost i daleku budućnost. Kreiraj naše zajedničke trenutke i oživi ih u svojoj jedinstvenoj priči.",
     cta: "Započni putovanje",
     haveAccount: "Već imaš nalog? Prijavi se.",
-    example: "Pogledaj primer",
     triptychLabel: "Primer tri trenutka jedne Smoki priče",
     motto: "Vreme prolazi. Pravi prijatelji ostaju.",
     howEyebrow: "Tvoja fotografija. Naša avantura.",
@@ -293,6 +293,7 @@ const sr = {
     acceptTerms: "Prihvatam uslove korišćenja",
     acceptPrivacy: "Pročitao/la sam politiku privatnosti",
     marketing: "Želim da dobijam vesti i ponude Smokija (opciono)",
+    required: "Polja označena zvezdicom (*) su obavezna",
     legalPending: "Pravni tekstovi biće objavljeni pre početka kampanje.",
     photo: "Tvoja fotografija",
     photoHint: "Samo ti, lice okrenuto ka kameri, dobro osvetljenje, bez naočara za sunce. Od nje pravimo sve tvoje AI fotografije.",
@@ -501,14 +502,16 @@ const sr = {
     photoCardAdd: "Dodaj fotografiju",
 
     photoEyebrow: "JEDNA FOTOGRAFIJA",
-    photoTitle: "Dodaj fotografiju na kojoj si baš ti.",
-    photoIntro: "Dobro svetlo, jasno lice i samo ti u kadru. Fotografiju vidiš samo ti.",
+    photoTitle: "Dodaj fotografiju na kojoj si ti baš ti.",
+    photoIntro: "Dobro svetlo, jasno lice, neutralna pozadina i samo ti u kadru. Fotografija za sva vremena.",
     photoTips: [
       "Samo ti na fotografiji, lice okrenuto ka kameri",
       "Dobro osvetljenje, bez naočara za sunce, maske i filtera",
-      "JPG, PNG ili WebP, najviše 10 MB"
+      "JPG, PNG ili WebP, najviše 10 MB",
+      "Ovu fotografiju vidiš samo ti"
     ],
-    photoPlaceholder: "Tvoja fotografija za sva tri kadra",
+    photoPlaceholder: "Dodaj fotografiju",
+    removePhoto: "Ukloni fotografiju",
     takeSelfie: "Snimi selfi",
     chooseFromGallery: "Izaberi iz galerije",
     changePhoto: "Promeni fotografiju",

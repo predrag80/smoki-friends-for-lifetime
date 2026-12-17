@@ -50,10 +50,11 @@ export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: 
         onChange={(next) => set("username", next)}
         hint={f.usernameHint}
         error={errors.username}
+        required
       />
 
       <fieldset className={ui.fieldset} aria-describedby={birthError ? "birth-error" : undefined}>
-        <legend className={ui.label}>{f.birth}</legend>
+        <legend className={ui.label}>{f.birth} *</legend>
         <div className={ui.row}>
           <label>
             <span className="visually-hidden">{f.month}</span>
@@ -96,7 +97,7 @@ export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: 
       </fieldset>
 
       <label className={ui.field}>
-        <span className={ui.label}>{f.market}</span>
+        <span className={ui.label}>{f.market} *</span>
         <select
           className={ui.select}
           value={value.market}
@@ -128,12 +129,13 @@ export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: 
           onChange={(next) => set("guardianEmail", next)}
           hint={format(f.guardianHint, { age: derived.consentAge ?? "" })}
           error={errors.guardianEmail}
+          required
         />
       ) : null}
 
       {beforeConsents}
 
-      <div className={ui.stack}>
+      <div className={ui.checks}>
         <label className={ui.check}>
           <input
             type="checkbox"
@@ -141,7 +143,7 @@ export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: 
             aria-invalid={errors.accept && !value.acceptTerms ? true : undefined}
             onChange={(event) => set("acceptTerms", event.target.checked)}
           />
-          <span>{f.acceptTerms}</span>
+          <span>* {f.acceptTerms}</span>
         </label>
         <label className={ui.check}>
           <input
@@ -150,7 +152,7 @@ export function ProfileFields({ value, onChange, errors = {}, beforeConsents }: 
             aria-invalid={errors.accept && !value.acceptPrivacy ? true : undefined}
             onChange={(event) => set("acceptPrivacy", event.target.checked)}
           />
-          <span>{f.acceptPrivacy}</span>
+          <span>* {f.acceptPrivacy}</span>
         </label>
         {errors.accept ? <p className={ui.fieldError}>{errorMessage(messages, errors.accept)}</p> : null}
         {derived.marketingAllowed ? (

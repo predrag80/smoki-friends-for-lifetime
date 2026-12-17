@@ -1,0 +1,21 @@
+.brand {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  gap: 2px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand img {
+  display: block;
+  width: 100px;
+  height: auto;
+}
+
+.brand span {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 15px;
+  white-space: nowrap;
+}

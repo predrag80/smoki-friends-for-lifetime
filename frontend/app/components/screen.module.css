@@ -3,7 +3,7 @@
 .page {
   max-width: 34rem;
   margin: 0 auto;
-  padding: 1.25rem var(--page-gutter) 2rem;
+  padding: 17px var(--page-gutter) 2rem;
 }
 
 .wide {
@@ -12,21 +12,23 @@
 
 .eyebrow {
   display: block;
-  font-size: 0.8125rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 1.1px;
   text-transform: uppercase;
   color: var(--red);
 }
 
 .title {
-  margin: 0.625rem 0 0.75rem;
+  margin: 12px 0;
   font-family: var(--font-heading);
   font-size: 2.125rem;
   font-weight: 400;
   line-height: 1.09;
   letter-spacing: -0.5px;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .title:focus {
@@ -62,7 +64,7 @@
 .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.625rem;
+  gap: 10px;
 }
 
 .card {
@@ -85,8 +87,8 @@
 
 .mini {
   margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.536;
   color: var(--ink-soft);
 }
 
@@ -156,8 +158,17 @@
 .yellow:disabled,
 .secondary:disabled,
 .textButton:disabled {
-  opacity: 0.45;
+  opacity: 0.44;
   cursor: not-allowed;
+}
+
+/* Smaller button, two in a row ("Snimi selfi", "Izaberi iz galerije"). */
+.small {
+  gap: 5px;
+  min-height: 44px;
+  padding: 4px;
+  font-size: 0.875rem;
+  line-height: 19px;
 }
 
 .primary svg,
@@ -172,14 +183,14 @@
 .steps {
   display: flex;
   gap: 6px;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .steps span {
   flex: 1;
   height: 4px;
   background: var(--line);
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .steps .stepActive {

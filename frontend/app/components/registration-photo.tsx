@@ -2,18 +2,15 @@
 
 import type { MeResponse } from "@sffl/shared";
 import { useMutation } from "@tanstack/react-query";
-import { Camera, Images, ScanFace } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { errorCode } from "../lib/api";
 import { errorMessage } from "../lib/messages";
 import { checkPhotoFile, uploadSourcePhoto } from "../lib/photo-upload";
 import type { DerivedProfile } from "../lib/profile";
 import { useMessages } from "./messages-provider";
-import styles from "./registration-photo.module.css";
+import { PhotoPicker } from "./photo-picker";
 import ui from "./ui.module.css";
-
-const ACCEPT = "image/jpeg,image/png,image/webp";
 
 type FieldProps = {
   derived: Pick<DerivedProfile, "photoAllowed" | "guardianRequired">;
@@ -32,9 +29,6 @@ type FieldProps = {
 export function RegistrationPhotoField({ derived, photo, onPhoto, consent, error, disabled }: FieldProps) {
   const { messages } = useMessages();
   const f = messages.form;
-  const s = messages.story;
-  const camera = useRef<HTMLInputElement>(null);
-  const gallery = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
@@ -48,10 +42,7 @@ export function RegistrationPhotoField({ derived, photo, onPhoto, consent, error
   if (derived.guardianRequired) return <p className={ui.hint}>{f.photoLater}</p>;
   if (!derived.photoAllowed) return null;
 
-  function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  function onFile(file: File) {
     const problem = checkPhotoFile(file);
     setFileError(problem);
     onPhoto(problem ? null : file);
@@ -61,35 +52,13 @@ export function RegistrationPhotoField({ derived, photo, onPhoto, consent, error
 
   return (
     <fieldset className={ui.fieldset} aria-describedby={shownError ? "photo-error" : "photo-hint"}>
-      <legend className={ui.label}>{f.photo}</legend>
+      <legend className={ui.label}>{f.photo} *</legend>
       <p id="photo-hint" className={ui.hint}>
         {f.photoHint}
       </p>
-      <div className={styles.frame}>
-        {preview ? (
-          // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file
-          <img src={preview} alt={s.photoAlt} />
-        ) : (
-          <span className={styles.placeholder}>
-            <ScanFace aria-hidden="true" />
-            {s.photoPlaceholder}
-          </span>
-        )}
-      </div>
-      <input ref={camera} className="visually-hidden" type="file" accept={ACCEPT} capture="user" onChange={onFile} tabIndex={-1} />
-      <input ref={gallery} className="visually-hidden" type="file" accept={ACCEPT} onChange={onFile} tabIndex={-1} />
-      <div className={styles.buttons}>
-        <button className={ui.secondary} type="button" disabled={disabled} onClick={() => camera.current?.click()}>
-          <Camera aria-hidden="true" />
-          {s.takeSelfie}
-        </button>
-        <button className={ui.secondary} type="button" disabled={disabled} onClick={() => gallery.current?.click()}>
-          <Images aria-hidden="true" />
-          {photo ? s.changePhoto : s.chooseFromGallery}
-        </button>
-      </div>
+      <PhotoPicker image={preview} onFile={onFile} onRemove={() => onPhoto(null)} disabled={disabled} />
       {consent ? (
-        <label className={ui.check}>
+        <label className={`${ui.check} ${ui.checkApart}`}>
           <input
             type="checkbox"
             checked={consent.checked}
@@ -97,7 +66,7 @@ export function RegistrationPhotoField({ derived, photo, onPhoto, consent, error
             onChange={(event) => consent.onChange(event.target.checked)}
           />
           <span>
-            {f.photoConsent} <span className={ui.hint}>{messages.account.photoText}</span>
+            * {f.photoConsent} <span className={ui.hint}>{messages.account.photoText}</span>
           </span>
         </label>
       ) : null}

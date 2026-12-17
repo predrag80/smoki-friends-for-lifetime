@@ -124,6 +124,7 @@ export function CompleteSignupForm({ token }: { token: string }) {
             ? messages.complete.submitting
             : messages.complete.submit}
       </button>
+      <p className={ui.required}>{messages.form.required}</p>
     </form>
   );
 }

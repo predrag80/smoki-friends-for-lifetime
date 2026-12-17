@@ -381,6 +381,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     `home.module.css` and `landing-art.module.css`). Neither has Cyrillic, so Macedonian titles fall back to Nunito.
   - Done: landing page (01.01; `page.tsx`, `components/landing-art.tsx` with the design's own coordinates scaled by
     `--u`, images in `public/landing/`, IBM Plex loaded only there), tab bar, buttons, page titles.
+  - Done: photo step (01.02, 01.03; `components/photo-picker.tsx`, shared with the registration), header with the logo in
+    the middle (`brand-logo.tsx`; the design has the news badge on the account icon, the bell stays because Novosti and
+    Nalog are two screens), form fields and checkboxes, sign-in and registration without the card, `LegalFooter` (names
+    of the legal texts as plain text until the client sends them). The design's "Pol", consent texts and "Sačuvaj na
+    uređaju" are not used; our own fields stay. "Pogledaj primer" is gone from the landing page (2026-12-17).
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /
   Galerija) and the same tabs in the header on desktop, plus Novosti and Nalog. Screens: `/` (landing), `/example`,
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,

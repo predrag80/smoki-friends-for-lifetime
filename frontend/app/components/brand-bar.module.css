@@ -1,32 +1,8 @@
 .bar {
-  background: var(--cream);
-  border-bottom: 1px solid var(--line);
-}
-
-.inner {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  max-width: var(--content-width);
+  justify-content: center;
   min-height: 64px;
-  margin: 0 auto;
-  padding: 0.5rem var(--page-gutter);
-}
-
-.logo {
-  display: block;
-  width: 96px;
-}
-
-.logo img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.tagline {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--ink-soft);
+  background: var(--cream);
+  border-bottom: 1px solid var(--line);
 }

@@ -7,30 +7,38 @@
 
 .field {
   display: grid;
-  gap: 0.375rem;
+  gap: 11px;
 }
 
 .label {
-  font-weight: 600;
-  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 21px;
 }
 
 .hint {
   margin: 0;
   font-size: 0.875rem;
+  line-height: 1.536;
   color: var(--ink-soft);
 }
 
 .input,
 .select {
   width: 100%;
-  height: 3.25rem;
-  padding: 0 0.875rem;
+  height: 50px;
+  padding: 0 12px;
   font: inherit;
   color: var(--ink);
-  background: #fffdf9;
-  border: 1px solid #d9c7b4;
-  border-radius: 14px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.select {
+  padding-right: 36px;
+  text-overflow: ellipsis;
+  appearance: none;
+  background: var(--white) url("/ui/select-arrow.svg") right 12px center no-repeat;
 }
 
 .input:focus,
@@ -41,23 +49,56 @@
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: 6px;
 }
 
 .check {
   display: grid;
-  grid-template-columns: 1.25rem 1fr;
-  gap: 0.625rem;
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
   align-items: start;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  line-height: 1.536;
   cursor: pointer;
 }
 
 .check input {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0.125rem 0 0;
-  accent-color: var(--red);
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  cursor: inherit;
+  background: var(--white);
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+}
+
+.check input:checked {
+  background: var(--red) url("/ui/check.svg") center no-repeat;
+  border-color: var(--red);
+}
+
+.check input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* A consent under another control of the same field. */
+.checkApart {
+  margin-top: 11px;
+}
+
+.checks {
+  display: grid;
+  gap: 22px;
+}
+
+/* "Polja označena zvezdicom (*) su obavezna" */
+.required {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--red-dark);
 }
 
 .error {
@@ -106,7 +147,7 @@
 }
 
 .primary:disabled {
-  opacity: 0.6;
+  opacity: 0.44;
   cursor: progress;
 }
 
@@ -166,7 +207,7 @@
 
 .fieldset {
   display: grid;
-  gap: 0.375rem;
+  gap: 11px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -180,7 +221,7 @@
 
 .fieldset legend {
   padding: 0;
-  margin-bottom: 0.375rem;
+  margin-bottom: 11px;
 }
 
 .fieldError {

@@ -10,6 +10,8 @@ import { apiFetch } from "../lib/api";
 import { format } from "../lib/messages";
 import { newsQueryKey } from "../lib/story";
 import styles from "./app-shell.module.css";
+import { BrandLogo } from "./brand-logo";
+import { LegalFooter } from "./legal-footer";
 import { useMessages } from "./messages-provider";
 import { PendingInviteNotice } from "./pending-invite-notice";
 
@@ -17,7 +19,7 @@ type Tab = { href: string; label: string; icon: LucideIcon; prefixes: string[] }
 
 type AppShellProps = {
   children: React.ReactNode;
-  /** Shows a back button to this path (on phones it takes the logo's place). */
+  /** Shows a back button to this path. */
   back?: string;
   /** Signed-out pages: no tabs, a login link instead of news and account. */
   guest?: boolean;
@@ -71,14 +73,12 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
         <div className={styles.headerInner}>
           {back ? (
             <Link href={back} className={`${styles.iconButton} ${styles.back}`} aria-label={nav.back}>
-              <ChevronLeft aria-hidden="true" />
+              <ChevronLeft aria-hidden="true" strokeWidth={1.8} />
             </Link>
           ) : null}
-          <Link href={guest ? "/" : "/story"} className={back ? `${styles.logo} ${styles.logoBehindBack}` : styles.logo}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- static brand asset */}
-            <img src="/email/smoki-logo.png" alt="Smoki" width={480} height={207} />
-          </Link>
-          <span className={styles.tagline}>{nav.tagline}</span>
+          <div className={styles.brand}>
+            <BrandLogo href={guest ? "/" : "/story"} tagline={nav.tagline} />
+          </div>
 
           {guest ? null : (
             <nav className={styles.desktopNav} aria-label={nav.main}>
@@ -98,7 +98,7 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
                   className={styles.iconButton}
                   aria-label={unread ? format(nav.newsUnread, { count: unread }) : nav.news}
                 >
-                  <Bell aria-hidden="true" />
+                  <Bell aria-hidden="true" strokeWidth={1.8} />
                   {unread ? (
                     <span className={styles.badge} aria-hidden="true">
                       {unread}
@@ -106,7 +106,7 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
                   ) : null}
                 </Link>
                 <Link href="/account" className={`${styles.iconButton} ${styles.account}`} aria-label={nav.account}>
-                  <UserRound aria-hidden="true" />
+                  <UserRound aria-hidden="true" strokeWidth={1.8} />
                 </Link>
               </>
             )}
@@ -117,10 +117,7 @@ export function AppShell({ children, back, guest = false }: AppShellProps) {
       {guest ? null : <PendingInviteNotice />}
       <main className={styles.main}>{children}</main>
 
-      <footer className={styles.footer}>
-        <p>SMOKI · {nav.tagline}</p>
-        <p>{messages.home.campaign}</p>
-      </footer>
+      <LegalFooter items={nav.legal} />
 
       {guest ? null : (
         <nav className={styles.tabbar} aria-label={nav.main}>

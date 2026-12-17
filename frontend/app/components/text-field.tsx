@@ -16,10 +16,13 @@ type TextFieldProps = {
   /** Key of messages.errors. */
   error?: string;
   maxLength?: number;
+  /** Marks the label with the * of required fields. */
+  required?: boolean;
 };
 
 /** Labelled input with hint and inline error, wired for screen readers. */
-export function TextField({ label, type = "text", value, onChange, autoComplete, hint, error, maxLength }: TextFieldProps) {
+export function TextField(props: TextFieldProps) {
+  const { label, type = "text", value, onChange, autoComplete, hint, error, maxLength, required } = props;
   const { messages } = useMessages();
   const id = useId();
   const hintId = `${id}-hint`;
@@ -29,7 +32,7 @@ export function TextField({ label, type = "text", value, onChange, autoComplete,
   return (
     <div className={ui.field}>
       <label className={ui.label} htmlFor={id}>
-        {label}
+        {required ? `${label} *` : label}
       </label>
       <input
         id={id}
@@ -38,6 +41,7 @@ export function TextField({ label, type = "text", value, onChange, autoComplete,
         value={value}
         autoComplete={autoComplete}
         maxLength={maxLength}
+        aria-required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.value)}
