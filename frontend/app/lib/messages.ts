@@ -212,8 +212,8 @@ const sr = {
     limit: "Danas si napravio/la {count} filma sa prijateljima. Pokušaj ponovo sutra.",
     withNames: "Sa: {names}",
     loadingOptions: "Proveravamo šta možete zajedno…",
-    planIntro: "Svi ste na sva tri kadra. Zameni kadar ili promeni uzrast ako želiš: ponuđeni su samo oni koji odgovaraju svima.",
-    generate: "Napravi zajednički film"
+    planIntro:
+      "Svi ste na sva tri kadra. Strelicama menjaš godinu i kadar: ponuđeni su samo oni koji odgovaraju svima."
   },
   friends: {
     title: "Moj krug prijatelja",
@@ -484,11 +484,17 @@ const sr = {
     close: "Zatvori",
     continue: "Nastavi",
 
-    homeEyebrow: "TVOJ SMOKI MOMENAT",
-    homeTitle: "Koji je tvoj Smoki momenat?",
+    homeEyebrow: "SMOKI TRENUTAK",
+    homeTitle: "Seti se, kada je Smoki obavezno uz tebe?",
     homeIntro: "Jedan izbor. Tri različite situacije. Ostavi malo prostora za iznenađenje.",
     momentsLabel: "Smoki momenti",
-    createStory: "Napravi moju priču",
+    momentTiles: {
+      MOVIE: "Uz Film",
+      MUSIC: "Uz Muziku",
+      GAMING: "Uz Igrice",
+      CHEERING: "Uz Navijanje",
+      SURPRISE: "Iznenadi me"
+    },
     inProgress: "Tvoja priča se upravo pravi.",
     inProgressCta: "Prati napredak",
     soFarEyebrow: "TVOJI TRENUCI OSTAJU",
@@ -520,9 +526,19 @@ const sr = {
     yourAge: "Tvoje godine: {age}",
     yourAgeHint: "Iz tvog naloga. Na osnovu njih predlažemo uzrast za tri perioda.",
 
-    planEyebrow: "TVOJA TRI TRENUTKA",
-    planTitle: "Evo predloga tvoje priče.",
-    planIntro: "Zameni kadar ili promeni uzrast ako želiš. Tvoja fotografija važi za sva tri.",
+    planEyebrow: "SPREMNI ZA POLAZAK",
+    planTitle: "Poslednja provera. Uskoro krećemo!",
+    planIntro:
+      "Pogledaj da li je sve baš kako želiš. Strelicama menjaš godinu i kadar, a možeš da zameniš i fotografiju pre nego što oživimo našu priču.",
+    replacePhoto: "Zameni fotografiju",
+    planAge: "Uzrast",
+    planYears: "Godina",
+    planDate: "Datum",
+    previousScene: "Prethodni kadar za {period}",
+    nextScene: "Sledeći kadar za {period}",
+    planFriends: "Uključi prijatelja {count} / {max}",
+    planNoFriends: "Trenutno nemaš dodate prijatelje.",
+    planClaim: "To je to. Meni savršeno!",
     swap: "Zameni kadar",
     ageToday: "{age} godina",
     ageValue: "{age} godina",
@@ -533,8 +549,7 @@ const sr = {
     noScene: "Za ovaj momenat nema scene za tvoje godine.",
     noSceneForAge: "Za ovaj uzrast nema scene u ovom momentu. Promeni uzrast.",
     surpriseMoment: "Iznenađenje: tvoj momenat je {moment}.",
-    planNote: "Slike su primeri scena. Tvoji kadrovi nastaju od tvoje fotografije.",
-    generate: "Napravi moju priču",
+    generate: "Pokreni vremeplov",
     generating: "Šaljemo…",
     scenesLoading: "Učitavamo scene…",
     chooseMoment: "Izaberi Smoki momenat.",

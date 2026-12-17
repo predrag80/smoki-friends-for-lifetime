@@ -10,8 +10,9 @@ import { MomentPicker } from "../components/moment-picker";
 import screen from "../components/screen.module.css";
 import { format } from "../lib/messages";
 import { isGenerating, isStoryPending, storyDate, storyHref } from "../lib/story";
+import { planHref } from "../lib/story-links";
 import { StoryFrames } from "./story-frames";
-import { StoryGate } from "./story-gate";
+import { StepBars, StoryGate } from "./story-gate";
 import styles from "./story.module.css";
 
 /** "Moja priča": pick a Smoki moment for a new story, see the photo and the stories so far. */
@@ -30,14 +31,17 @@ function Dashboard({ data }: { data: StoryResponse }) {
   const [moment, setMoment] = useState<SmokiMoment | null>(null);
   const pendingStory = data.stories.find(isStoryPending);
   const limitReached = data.storiesLeft <= 0;
+  // Without a photo the moment comes first and the photo step follows it.
+  const step = data.sourcePhoto ? 2 : 1;
 
   function start() {
     if (!moment) return;
-    router.push(data.sourcePhoto ? `/story/plan?moment=${moment}` : `/story/photo?moment=${moment}`);
+    router.push(data.sourcePhoto ? planHref(moment) : `/story/photo?moment=${moment}`);
   }
 
   return (
     <>
+      <StepBars step={step} />
       {isGenerating(data) ? (
         <div className={styles.banner} role="status">
           <span className={screen.spinner} aria-hidden="true" />
@@ -47,7 +51,9 @@ function Dashboard({ data }: { data: StoryResponse }) {
       ) : null}
 
       <section aria-labelledby="moment-title">
-        <span className={screen.eyebrow}>{s.homeEyebrow}</span>
+        <span className={screen.eyebrow}>
+          {step}/3 — {s.homeEyebrow}
+        </span>
         <h1 id="moment-title" className={screen.title}>
           {s.homeTitle}
         </h1>
@@ -58,7 +64,7 @@ function Dashboard({ data }: { data: StoryResponse }) {
             <p className={screen.note}>{format(s.storyLimit, { count: data.limits.storiesPerDay })}</p>
           ) : null}
           <button className={screen.primary} type="button" disabled={!moment || limitReached} onClick={start}>
-            {s.createStory}
+            {s.continue}
           </button>
           <Link className={screen.secondary} href="/story/together">
             {s.togetherCta}

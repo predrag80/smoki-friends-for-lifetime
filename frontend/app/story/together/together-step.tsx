@@ -12,27 +12,30 @@ import screen from "../../components/screen.module.css";
 import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
 import { initial } from "../../lib/shared";
+import { planHref } from "../../lib/story-links";
 import { FilmsConsent, friendsQueryKey } from "../../people/friends-section";
 import peopleStyles from "../../people/people.module.css";
 import { StoryGate } from "../story-gate";
 import styles from "../story.module.css";
 
+type TogetherProps = { chosen: string[]; initialMoment: SmokiMoment | null };
+
 /** The author chooses up to MAX_FILM_FRIENDS ready friends and a moment; the plan with the frames follows. */
-export function TogetherStep({ chosen }: { chosen: string[] }) {
+export function TogetherStep({ chosen, initialMoment }: TogetherProps) {
   return (
     <div className={`${screen.page} ${screen.wide}`}>
-      <StoryGate>{(data) => <Together data={data} chosen={chosen} />}</StoryGate>
+      <StoryGate>{(data) => <Together data={data} chosen={chosen} initialMoment={initialMoment} />}</StoryGate>
     </div>
   );
 }
 
-function Together({ data, chosen }: { data: StoryResponse; chosen: string[] }) {
+function Together({ data, chosen, initialMoment }: TogetherProps & { data: StoryResponse }) {
   const { messages } = useMessages();
   const t = messages.together;
   const router = useRouter();
   const friends = useQuery({ queryKey: friendsQueryKey, queryFn: () => apiFetch<FriendsResponse>("/friends") });
   const [picked, setPicked] = useState<string[]>(chosen.slice(0, MAX_FILM_FRIENDS));
-  const [moment, setMoment] = useState<SmokiMoment | null>(null);
+  const [moment, setMoment] = useState<SmokiMoment | null>(initialMoment);
 
   if (friends.isError) {
     return (
@@ -120,7 +123,7 @@ function Together({ data, chosen }: { data: StoryResponse; chosen: string[] }) {
           className={screen.primary}
           type="button"
           disabled={!moment || selected.length === 0 || limitReached || !data.sourcePhoto || !friends.data.filmsAllowed}
-          onClick={() => moment && router.push(`/story/plan?moment=${moment}&with=${selected.join(",")}`)}
+          onClick={() => moment && router.push(planHref(moment, selected))}
         >
           {t.next}
         </button>

@@ -1,4 +1,4 @@
-import { momentRituals, type CatalogMoment, type LifePeriod, type Territory } from "@sffl/shared";
+import { momentRituals, momentYear, type CatalogMoment, type LifePeriod, type Territory } from "@sffl/shared";
 
 export type PromptInput = {
   scenePrompt: string;
@@ -55,11 +55,6 @@ function lifeStage(age: number): string {
   if (age < 30) return "a young adult";
   if (age < 60) return "an adult";
   return "an older adult";
-}
-
-/** Calendar year in which the person is `targetAge`. */
-export function momentYear(targetAge: number, currentAge: number, now: Date = new Date()): number {
-  return now.getUTCFullYear() - (currentAge - targetAge);
 }
 
 function ageInstruction(targetAge: number, currentAge: number): string {

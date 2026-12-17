@@ -1,14 +1,19 @@
 import { AppShell } from "../../components/app-shell";
+import { parseMomentParam } from "../../lib/moment-param";
+import { planHref } from "../../lib/story-links";
 import { TogetherStep } from "./together-step";
 
-type PageProps = { searchParams: Promise<{ with?: string }> };
+type PageProps = { searchParams: Promise<{ with?: string; moment?: string }> };
 
 /** A film with friends: who is in it and which Smoki moment (client document of 2026-12-09). */
 export default async function TogetherPage({ searchParams }: PageProps) {
-  const chosen = ((await searchParams).with ?? "").split(",").filter(Boolean);
+  const params = await searchParams;
+  const chosen = (params.with ?? "").split(",").filter(Boolean);
+  // Coming from the proposal the moment is already chosen, and "back" returns there.
+  const moment = parseMomentParam(params.moment);
   return (
-    <AppShell back="/people">
-      <TogetherStep chosen={chosen} />
+    <AppShell back={moment ? planHref(moment, chosen) : "/people"}>
+      <TogetherStep chosen={chosen} initialMoment={moment} />
     </AppShell>
   );
 }

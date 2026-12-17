@@ -8,6 +8,8 @@ import { apiFetch, errorCode } from "./api";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/** The same types for the file inputs. */
+export const PHOTO_ACCEPT = ACCEPTED_TYPES.join(",");
 /** Longest side sent to the server; the server keeps at most 1600 px anyway, so nothing is lost. */
 const UPLOAD_MAX_SIDE = 1600;
 /** Upload + face check normally take a few seconds; never leave the user waiting forever. */

@@ -1,5 +1,6 @@
 import { AppShell } from "../../components/app-shell";
 import { parseMomentParam } from "../../lib/moment-param";
+import { togetherHref } from "../../lib/story-links";
 import { PlanStep } from "./plan-step";
 
 type PageProps = { searchParams: Promise<{ moment?: string; with?: string }> };
@@ -10,7 +11,7 @@ export default async function PlanPage({ searchParams }: PageProps) {
   // A film with friends: the friends chosen on /story/together.
   const friends = (params.with ?? "").split(",").filter(Boolean);
   return (
-    <AppShell back={friends.length ? `/story/together?with=${friends.join(",")}` : "/story"}>
+    <AppShell back={moment && friends.length ? togetherHref(moment, friends) : "/story"}>
       <PlanStep moment={moment} friends={friends} />
     </AppShell>
   );

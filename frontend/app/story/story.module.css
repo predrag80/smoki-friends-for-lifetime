@@ -22,8 +22,17 @@
   max-width: 24rem;
 }
 
+/* What follows the choice of a moment, under a line. */
 .homeColumns {
   display: grid;
+  gap: 2.25rem;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.homeColumns > section {
+  margin-top: 0;
 }
 
 .photoCard {
@@ -106,83 +115,6 @@
   line-height: 21px;
 }
 
-/* Plan */
-
-.plan {
-  display: grid;
-  gap: 0.75rem;
-  margin: 1.25rem 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-.planCard {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-}
-
-.planCard > img {
-  width: 82px;
-  height: 120px;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.planBody {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.planHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.625rem;
-}
-
-.planHead h2 {
-  margin: 0;
-  font-size: 0.9375rem;
-  letter-spacing: 0.05em;
-  color: var(--red);
-  text-transform: uppercase;
-}
-
-.planHead span {
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.sceneTitle {
-  margin: 0.25rem 0 0;
-  font-weight: 700;
-}
-
-.sceneText {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: var(--ink-soft);
-}
-
-.swap {
-  justify-self: start;
-  padding: 0.5rem 0;
-  font-family: var(--font-display);
-  font-weight: 900;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
 /* Age stepper: − 9 godina + */
 
 .age {
@@ -218,10 +150,6 @@
 .age svg {
   width: 1rem;
   height: 1rem;
-}
-
-.planUnavailable {
-  opacity: 0.6;
 }
 
 .confirmBox {
@@ -377,19 +305,6 @@
   .homeColumns {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
     gap: 2.5rem;
-  }
-
-  .plan {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .planCard {
-    grid-template-columns: 1fr;
-  }
-
-  .planCard > img {
-    width: 100%;
-    height: 220px;
   }
 
   .resultColumns {

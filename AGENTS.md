@@ -381,6 +381,16 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     `home.module.css` and `landing-art.module.css`). Neither has Cyrillic, so Macedonian titles fall back to Nunito.
   - Done: landing page (01.01; `page.tsx`, `components/landing-art.tsx` with the design's own coordinates scaled by
     `--u`, images in `public/landing/`, IBM Plex loaded only there), tab bar, buttons, page titles.
+  - Done: choice of a moment (01.04, selected state 01.05; `components/moment-picker.tsx`, pictures in `public/moments/`,
+    `lib/moment-art.ts`). Still one moment per story, so the numbers 1–3, the faded moments and "Otključaj nove scene"
+    are not built; the tiles say "Uz Film" (`story.momentTiles`), everywhere else a moment keeps its name ("Filmsko
+    veče"). The steps count what is left: 2/3 with a photo, 1/3 without one (the photo step is then 2/3).
+  - Done: proposal (01.06; `story/plan/plan-card.tsx`, `plan-extras.tsx`). The arrows around the year change the age (year
+    and age move together, `momentYear` in `@sffl/shared`, the same year as in the prompt; Danas has none), the arrows
+    around the object change the scene ("Zameni kadar"). Ours, not in the design: period, scene title and text under
+    each card. "Zameni fotografiju" uploads another photo on the spot (the design's X is a replace icon, a photo cannot
+    be removed). "Uključi prijatelja" leads to `/story/together` and back. The design has no ball without a background,
+    so "Uz Navijanje" shows its red tile until the designer sends one.
   - Done: photo step (01.02, 01.03; `components/photo-picker.tsx`, shared with the registration), header with the logo in
     the middle (`brand-logo.tsx`; the design has the news badge on the account icon, the bell stays because Novosti and
     Nalog are two screens), form fields and checkboxes, sign-in and registration without the card, `LegalFooter` (names
@@ -391,7 +401,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   `/story` (moment picker and the list of stories), `/story/photo`, `/story/plan?moment=` (scene and age per period,
   one request), `/story/result?story=` (progress, then a slideshow preview until the film exists; delete story),
   `/story/frame/[period]?story=` (make again, "Zameni kadar", another age), `/people`, `/films`, `/gallery`, `/news`,
-  `/account`, `/story/together?with=` (friends and moment of a film with friends; the plan is `/story/plan?moment=&with=`).
+  `/account`, `/story/together?with=&moment=` (friends and moment of a film with friends; the plan is `/story/plan?moment=&with=`).
   Without `?story=` the newest story is shown. `error.tsx`, `global-error.tsx` and `not-found.tsx` show
   the app's own messages. A failed background refresh keeps the screen and its data; only a first load that fails
   shows the error with "Pokušaj ponovo". Queries retry only network and server errors (twice). While something is

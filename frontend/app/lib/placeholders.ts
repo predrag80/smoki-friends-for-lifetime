@@ -18,10 +18,6 @@ const periodKey: Record<LifePeriod, string> = {
   SOMEDAY: "future"
 };
 
-export function momentImage(moment: SmokiMoment): string {
-  return `/placeholders/moments/${momentKey[moment]}.webp`;
-}
-
 export function momentFrameImage(moment: SmokiMoment, period: LifePeriod): string {
   return `/placeholders/frames/${momentKey[moment]}-${periodKey[period]}.webp`;
 }

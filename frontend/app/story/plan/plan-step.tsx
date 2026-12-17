@@ -4,7 +4,7 @@ import {
   getPeriodAgeRange,
   lifePeriods,
   momentSceneOptions,
-  nextMomentScene,
+  momentYear,
   pickSurpriseMoment,
   proposeFrameAge,
   proposeGroupAge,
@@ -25,12 +25,14 @@ import { useMessages } from "../../components/messages-provider";
 import screen from "../../components/screen.module.css";
 import { apiFetch, errorCode } from "../../lib/api";
 import { errorMessage, format } from "../../lib/messages";
-import { momentFrameImage } from "../../lib/placeholders";
+import { usePhotoUpload } from "../../lib/photo-upload";
 import { seededRandom } from "../../lib/random";
 import { storyHref, storyQueryKey, useAvailableScenes, type SceneOption } from "../../lib/story";
-import { AgeStepper } from "../age-stepper";
+import { togetherHref } from "../../lib/story-links";
 import { StepBars, StoryGate } from "../story-gate";
-import styles from "../story.module.css";
+import { PlanCard } from "./plan-card";
+import { PlanFriends, PlanPhoto } from "./plan-extras";
+import styles from "./plan.module.css";
 
 /**
  * Step 3: one moment, a proposal for all three periods, then one tap creates the whole story. With friends (a film
@@ -96,6 +98,7 @@ function Plan({ data, moment, group = null }: { data: StoryResponse; moment: Smo
   const [ages, setAges] = useState<Partial<Record<LifePeriod, number>>>({});
   const [picked, setPicked] = useState<Partial<Record<LifePeriod, string>>>({});
   const [error, setError] = useState<string | null>(null);
+  const photo = usePhotoUpload();
 
   useEffect(() => {
     if (!data.sourcePhoto) router.replace(`/story/photo?moment=${moment}`);
@@ -168,113 +171,102 @@ function Plan({ data, moment, group = null }: { data: StoryResponse; moment: Smo
     onError: (failure) => setError(errorCode(failure))
   });
 
-  function swap(period: LifePeriod) {
-    const { age, sceneId } = frames[period];
-    if (age === null || !sceneId) return;
-    const fitting = fittingScenes(period, age);
-    const next = nextMomentScene(sceneMoment, sceneId, period, fitting, random());
-    if (next) setPicked((current) => ({ ...current, [period]: next }));
+  /** "Zameni kadar": the next or previous scene of the moment at this age. */
+  function swap(period: LifePeriod, step: 1 | -1) {
+    const { sceneId, options } = frames[period];
+    if (!sceneId) return;
+    const next = options[(options.indexOf(sceneId) + step + options.length) % options.length];
+    setPicked((current) => ({ ...current, [period]: next }));
   }
 
   return (
     <>
-      <span className={screen.eyebrow}>{s.planEyebrow}</span>
+      <span className={screen.eyebrow}>3/3 — {s.planEyebrow}</span>
       <h1 className={screen.title}>{s.planTitle}</h1>
       <p className={screen.description}>{group ? messages.together.planIntro : s.planIntro}</p>
-      {group ? (
-        <p className={screen.note}>
-          {format(messages.together.withNames, { names: group.friends.map((friend) => friend.name).join(", ") })}
-        </p>
-      ) : null}
-      {moment === "SURPRISE" ? (
-        <p className={screen.note}>{format(s.surpriseMoment, { moment: messages.moments[sceneMoment] })}</p>
-      ) : null}
 
-      {available.loading ? (
-        <p className={screen.mini} role="status">
-          {s.scenesLoading}
-        </p>
-      ) : null}
-      {available.error ? (
-        <p className={screen.error} role="alert">
-          {errorMessage(messages, errorCode(available.error))}
-        </p>
-      ) : null}
-
-      {!available.loading ? (
-        <ol className={styles.plan}>
-          {lifePeriods.map((period) => {
-            const { age, sceneId, options } = frames[period];
-            const scene = sceneId ? scenesById.get(sceneId) : null;
-            const range = rangeFor(period);
-            return (
-              <li key={period} className={scene ? styles.planCard : `${styles.planCard} ${styles.planUnavailable}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- static placeholder illustration */}
-                <img src={momentFrameImage(sceneMoment, period)} alt="" />
-                <div className={styles.planBody}>
-                  <div className={styles.planHead}>
-                    <h2>{s.periods[period]}</h2>
-                    {period === "TODAY" && age !== null ? <span>{format(s.ageToday, { age })}</span> : null}
-                  </div>
-                  {range && age !== null && period !== "TODAY" ? (
-                    <AgeStepper
-                      value={age}
-                      min={range.min}
-                      max={range.max}
-                      label={format(s.ageLabel, { period: s.periods[period] })}
-                      onChange={(value) => setAges((current) => ({ ...current, [period]: value }))}
-                    />
-                  ) : null}
-                  {scene ? (
-                    <>
-                      <p className={styles.sceneTitle}>{scene.title}</p>
-                      <p className={styles.sceneText}>{scene.description}</p>
-                      {options.length > 1 ? (
-                        <button type="button" className={styles.swap} onClick={() => swap(period)}>
-                          {s.swap}
-                        </button>
-                      ) : null}
-                    </>
-                  ) : (
-                    <p className={styles.sceneText}>
-                      {!range ? s.unavailable : age === null ? s.noScene : s.noSceneForAge}
-                    </p>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
-
-      <p className={screen.mini}>{s.planNote}</p>
-
-      <div className={`${screen.stack} ${screen.section}`}>
-        {group ? (
-          limitReached ? (
-            <p className={screen.note}>{format(messages.together.limit, { count: data.limits.groupStoriesPerDay })}</p>
-          ) : (
-            <p className={screen.mini}>{format(messages.together.left, { count: group.groupStoriesLeft })}</p>
-          )
-        ) : limitReached ? (
-          <p className={screen.note}>{format(s.storyLimit, { count: data.limits.storiesPerDay })}</p>
-        ) : (
-          <p className={screen.mini}>{format(s.storiesLeft, { count: data.storiesLeft })}</p>
-        )}
-        {error ? (
+      <div className={styles.layout}>
+        {data.sourcePhoto ? (
+          <PlanPhoto image={data.sourcePhoto.url} pending={photo.pending} onFile={photo.pick} />
+        ) : null}
+        {photo.error ? (
           <p className={screen.error} role="alert">
-            {errorMessage(messages, error)}
+            {errorMessage(messages, photo.error)}
           </p>
         ) : null}
-        <div className={styles.narrowAction}>
+        {moment === "SURPRISE" ? (
+          <p className={`${screen.note} ${styles.wide}`}>{format(s.surpriseMoment, { moment: messages.moments[sceneMoment] })}</p>
+        ) : null}
+
+        {available.loading ? (
+          <p className={`${screen.mini} ${styles.wide}`} role="status">
+            {s.scenesLoading}
+          </p>
+        ) : null}
+        {available.error ? (
+          <p className={`${screen.error} ${styles.wide}`} role="alert">
+            {errorMessage(messages, errorCode(available.error))}
+          </p>
+        ) : null}
+
+        {!available.loading ? (
+          <ol className={styles.cards}>
+            {lifePeriods.map((period) => {
+              const { age, sceneId, options } = frames[period];
+              const range = rangeFor(period);
+              return (
+                <PlanCard
+                  key={period}
+                  period={period}
+                  moment={sceneMoment}
+                  age={age}
+                  year={age === null ? null : momentYear(age, data.currentAge)}
+                  range={range}
+                  scene={(sceneId && scenesById.get(sceneId)) || null}
+                  note={!range ? s.unavailable : age === null ? s.noScene : s.noSceneForAge}
+                  onAge={(value) => setAges((current) => ({ ...current, [period]: value }))}
+                  onScene={options.length > 1 ? (step) => swap(period, step) : undefined}
+                />
+              );
+            })}
+          </ol>
+        ) : null}
+
+        <PlanFriends
+          names={group ? group.friends.map((friend) => friend.name) : []}
+          href={togetherHref(moment, group ? group.friends.map((friend) => friend.userId) : [])}
+        />
+
+        <div className={styles.finish}>
+          {limitReached ? (
+            <p className={screen.note}>
+              {group
+                ? format(messages.together.limit, { count: data.limits.groupStoriesPerDay })
+                : format(s.storyLimit, { count: data.limits.storiesPerDay })}
+            </p>
+          ) : (
+            <p className={styles.claim}>{s.planClaim}</p>
+          )}
+          {error ? (
+            <p className={screen.error} role="alert">
+              {errorMessage(messages, error)}
+            </p>
+          ) : null}
           <button
-            className={screen.primary}
+            className={`${screen.primary} ${styles.start}`}
             type="button"
-            disabled={available.loading || submit.isPending || request.length === 0 || limitReached}
+            disabled={available.loading || photo.pending || submit.isPending || request.length === 0 || limitReached}
             onClick={() => submit.mutate()}
           >
-            {submit.isPending ? s.generating : group ? messages.together.generate : s.generate}
+            {submit.isPending ? s.generating : s.generate}
           </button>
+          {limitReached ? null : (
+            <p className={`${screen.mini} ${styles.left}`}>
+              {group
+                ? format(messages.together.left, { count: group.groupStoriesLeft })
+                : format(s.storiesLeft, { count: data.storiesLeft })}
+            </p>
+          )}
         </div>
       </div>
     </>

@@ -1,20 +1,23 @@
 /*
  * The picker sizes itself to the space it gets (the story page or the shared-moment sheet), not to the screen:
- * 2 columns with a wide "Iznenadi me", then 3 columns, then all five in one row.
+ * 2 columns as in the design with a wide "Iznenadi me" (we have five moments), then 3 columns, then five in one row.
  */
 .picker {
   container-type: inline-size;
-  margin: 1.375rem 0;
+  margin: 20px 0 28px;
 }
 
 .grid {
+  --columns: 2;
+  --tile: calc((100cqw - (var(--columns) - 1) * 12px) / var(--columns));
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 12px;
 }
 
-/* A button centres its content vertically; the cards keep the picture on top whatever the label length. */
-.card {
+/* A button centres its content vertically; the tiles keep the picture on top whatever the label length. */
+.tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -22,96 +25,83 @@
   padding: 0;
   overflow: hidden;
   color: var(--ink);
-  text-align: left;
   background: var(--white);
   border: 2px solid var(--line);
   border-radius: var(--radius-card);
   cursor: pointer;
 }
 
-.card img {
+/* The picture lies under the border; on the wide tile its red goes on to both sides. */
+.tile img {
   display: block;
   flex-shrink: 0;
-  width: 100%;
-  height: 104px;
-  object-fit: cover;
-  object-position: center 35%;
+  width: calc(100% + 4px);
+  max-width: none;
+  height: calc(var(--tile) * 129 / 167);
+  margin: -2px -2px 0;
+  object-fit: contain;
+  background: var(--red);
 }
 
 .label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  padding: 0.875rem 0.75rem;
+  width: 100%;
+  margin: auto 0;
+  padding: 14.5px 6px 16.5px;
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 900;
-  line-height: 1.25;
+  line-height: 21px;
+  text-align: center;
   overflow-wrap: break-word;
 }
 
-.label svg {
-  flex-shrink: 0;
-  width: 19px;
-  height: 19px;
-}
-
-/* "Iznenadi me": a wide card with the picture on the left. */
-.card:last-child {
-  flex-direction: row;
+.tile:last-child {
   grid-column: 1 / -1;
-  align-items: center;
-  gap: 0.75rem;
 }
 
-.card:last-child img {
-  width: 96px;
-  height: 76px;
-}
-
-.card:hover {
-  border-color: var(--ink-soft);
+.tile:hover {
+  border-color: var(--warm);
 }
 
 .selected,
 .selected:hover {
-  background: var(--red-tint);
-  border-color: var(--red);
+  border-color: var(--red-dark);
+}
+
+.badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--red-dark);
+  background: var(--gold);
+  border-radius: 50%;
+}
+
+.badge svg {
+  width: 11px;
+  height: 11px;
 }
 
 @container (min-width: 32rem) {
   .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --columns: 3;
   }
 
-  .card:last-child {
+  .tile:last-child {
     grid-column: span 2;
-    align-items: stretch;
-  }
-
-  .card:last-child img {
-    width: 50%;
-    height: auto;
-    min-height: 104px;
   }
 }
 
 @container (min-width: 46rem) {
   .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    --columns: 5;
   }
 
-  .card:last-child {
-    flex-direction: column;
+  .tile:last-child {
     grid-column: auto;
-    gap: 0;
-  }
-
-  .card img,
-  .card:last-child img {
-    width: 100%;
-    height: 120px;
-    min-height: 0;
   }
 }

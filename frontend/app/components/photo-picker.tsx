@@ -3,11 +3,10 @@
 import { Camera, Images, ScanFace, X } from "lucide-react";
 import { useRef, type ChangeEvent } from "react";
 
+import { PHOTO_ACCEPT } from "../lib/photo-upload";
 import { useMessages } from "./messages-provider";
 import styles from "./photo-picker.module.css";
 import screen from "./screen.module.css";
-
-const ACCEPT = "image/jpeg,image/png,image/webp";
 
 type PhotoPickerProps = {
   /** Address of the chosen photo, or null while there is none. */
@@ -51,8 +50,8 @@ export function PhotoPicker({ image, onFile, onRemove, disabled }: PhotoPickerPr
         </button>
       )}
 
-      <input ref={camera} className="visually-hidden" type="file" accept={ACCEPT} capture="user" onChange={onChange} tabIndex={-1} />
-      <input ref={gallery} className="visually-hidden" type="file" accept={ACCEPT} onChange={onChange} tabIndex={-1} />
+      <input ref={camera} className="visually-hidden" type="file" accept={PHOTO_ACCEPT} capture="user" onChange={onChange} tabIndex={-1} />
+      <input ref={gallery} className="visually-hidden" type="file" accept={PHOTO_ACCEPT} onChange={onChange} tabIndex={-1} />
 
       <div className={`${screen.two} ${styles.actions}`}>
         <button

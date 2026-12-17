@@ -8,6 +8,7 @@ import { PhotoPicker } from "../../components/photo-picker";
 import screen from "../../components/screen.module.css";
 import { errorMessage, format } from "../../lib/messages";
 import { usePhotoUpload } from "../../lib/photo-upload";
+import { planHref } from "../../lib/story-links";
 import { StepBars, StoryGate } from "../story-gate";
 import styles from "../story.module.css";
 
@@ -33,7 +34,7 @@ function PhotoForm({ data, moment, step }: PhotoFormProps) {
   return (
     <>
       <span className={screen.eyebrow}>
-        {step}/3 {s.photoEyebrow}
+        {step}/3 — {s.photoEyebrow}
       </span>
       <h1 className={screen.title}>{s.photoTitle}</h1>
       <p className={screen.description}>{s.photoIntro}</p>
@@ -64,7 +65,7 @@ function PhotoForm({ data, moment, step }: PhotoFormProps) {
         </div>
 
         {photo && !upload.pending ? (
-          <Link className={screen.primary} href={moment ? `/story/plan?moment=${moment}` : "/story"}>
+          <Link className={screen.primary} href={moment ? planHref(moment) : "/story"}>
             {s.continue}
           </Link>
         ) : (

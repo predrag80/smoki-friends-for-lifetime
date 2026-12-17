@@ -51,6 +51,11 @@ export function getProposalAgeRange(period: LifePeriod, currentAge: number): Age
   return { min: range.min, max: Math.min(range.max, currentAge + SOMEDAY_PROPOSAL_MAX_YEARS_AHEAD) };
 }
 
+/** Calendar year in which the person is `targetAge`; the same year goes into the prompt and on the screen. */
+export function momentYear(targetAge: number, currentAge: number, now: Date = new Date()): number {
+  return now.getUTCFullYear() - (currentAge - targetAge);
+}
+
 /** Ages that fit both the period and the scene, or null when the scene cannot be used for this period. */
 export function getSceneAgeRange(
   period: LifePeriod,

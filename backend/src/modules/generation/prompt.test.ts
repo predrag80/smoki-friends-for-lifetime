@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildAgedPortraitPrompt, buildPhotoPrompt, buildSharedPhotoPrompt, momentYear } from "./prompt.js";
+import { momentYear } from "@sffl/shared";
+
+import { buildAgedPortraitPrompt, buildPhotoPrompt, buildSharedPhotoPrompt } from "./prompt.js";
 
 const now = new Date("2026-10-09T12:00:00Z");
 const base = { scenePrompt: "a bench in a park", territory: "SOCIALIZING" as const, period: "YESTERDAY" as const, now };
