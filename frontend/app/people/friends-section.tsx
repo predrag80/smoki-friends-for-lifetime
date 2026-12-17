@@ -280,6 +280,10 @@ function FriendLinkInvite() {
   );
 }
 
+/**
+ * Invites of this account. A link is listed as soon as it is made; whether it was sent to anyone is not known, so it
+ * never says "poslat" or "čeka odgovor".
+ */
 function SentInvites({ invites }: { invites: FriendsResponse["invites"] }) {
   const { messages } = useMessages();
   const f = messages.friends;
@@ -294,8 +298,9 @@ function SentInvites({ invites }: { invites: FriendsResponse["invites"] }) {
               {invite.label || f.inviteLink}
               <span className={screen.mini}>
                 {" · "}
-                {invite.problem ? (f.problems[invite.problem] ?? f.statuses[invite.status]) : f.statuses[invite.status]}
-                {invite.status === "PENDING" ? ` · ${formatShortDateTime(invite.expiresAt)}` : ""}
+                {(invite.problem && f.problems[invite.problem]) ||
+                  (invite.channel === "LINK" && invite.status === "PENDING" ? f.inviteLinkOpen : f.statuses[invite.status])}
+                {invite.status === "PENDING" ? ` · ${format(f.inviteExpires, { date: formatShortDateTime(invite.expiresAt) })}` : ""}
               </span>
             </span>
             {invite.status === "PENDING" ? (

@@ -412,7 +412,8 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   - Done: friends as in 01.08/01.09 (`people/friend-cards.tsx`, on home, on `/people` and on the story): the red card
     "<name> te zove" with DA / NE (an invite is a friendship, so the text is ours), otherwise "Neko ti nedostaje?", and
     "Tvoji prijatelji 2 / 20" with the first four places. Friends are shown by their initial (their photos are private),
-    open invites are pale.
+    open invites are pale. A link invite is listed as soon as the link is made, so it says "još nije prihvaćen" (never
+    sent or waiting: we do not know whether it was sent) and has no place on the card.
   - Done: films start behind their picture with "Pusti film" (`FilmPlayer`), "Preuzmi" and "Podeli" are one row
     (`FilmButtons`) everywhere.
 - Frontend (V2): `AppShell` with a bottom tab bar on phones (Moja priča / Moji ljudi / Moji filmovi /

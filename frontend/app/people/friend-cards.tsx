@@ -107,10 +107,11 @@ export function IncomingInvites({ invites, fallback = null, max = invites.length
 export function FriendSlots({ friends, invites, href }: Pick<FriendsResponse, "friends" | "invites"> & { href?: string }) {
   const { messages } = useMessages();
   const f = messages.friends;
-  const open = invites.filter((invite) => invite.status === "PENDING");
+  // An open link has no name yet, and may not have been sent to anyone.
+  const open = invites.filter((invite) => invite.status === "PENDING" && invite.channel !== "LINK");
   const people = [
     ...friends.map((friend) => ({ id: friend.userId, name: friend.name, waiting: false })),
-    ...open.map((invite) => ({ id: invite.id, name: invite.label || f.slotLink, waiting: true }))
+    ...open.map((invite) => ({ id: invite.id, name: invite.label, waiting: true }))
   ];
   const shown = people.length > SLOTS ? people.slice(0, SLOTS - 1) : people;
   const more = people.length - shown.length;

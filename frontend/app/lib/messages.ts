@@ -249,8 +249,10 @@ const sr = {
     linkInviteCopy: "Kopiraj link",
     linkInviteCopied: "Link je kopiran.",
     linkInviteDone: "Gotovo",
-    invitesTitle: "Poslati pozivi",
+    invitesTitle: "Pozivi prijateljima",
     inviteLink: "poziv preko linka",
+    inviteLinkOpen: "još nije prihvaćen",
+    inviteExpires: "važi do {date}",
     statuses: { PENDING: "čeka odgovor", DECLINED: "odbijen", EXPIRED: "istekao" } as Record<string, string>,
     problems: {
       INVITE_AGE_RULE: "ne može da prihvati: punoletni i maloletni mogu biti prijatelji samo uz potvrđenog roditelja"
@@ -258,7 +260,6 @@ const sr = {
     cancelInvite: "Povuci",
     placesLeft: "Još {count} mesta u krugu.",
     circleCount: "Tvoji prijatelji {count} / {max}",
-    slotLink: "Link",
     incomingCall: "{from} te zove",
     incomingText: "Prihvati poziv i postajete prijatelji. Posle toga možete da pravite zajedničke filmove.",
     yes: "DA",
@@ -648,7 +649,7 @@ const sr = {
     people: "Na fotografiji",
     owner: "pokreće",
     me: "ti",
-    invitesTitle: "Poslati pozivi",
+    invitesTitle: "Pozivi prijateljima",
     inviteExpires: "važi do {date}",
     inviteExpired: "istekao",
     cancelInvite: "Povuci",
