@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef } from "react";
 
 import { useMessages } from "../../components/messages-provider";
+import { useFriends } from "../../lib/friends";
 import { format } from "../../lib/messages";
 import { PHOTO_ACCEPT } from "../../lib/photo-upload";
 import { initial } from "../../lib/shared";
@@ -43,10 +44,15 @@ export function PlanPhoto({ image, pending, onFile }: PlanPhotoProps) {
   );
 }
 
-/** Who is on the film besides the author; choosing friends has its own screen. */
+/**
+ * Who is on the film besides the author; choosing friends has its own screen. Without friends on the film the text
+ * says whether the user has none at all or has not chosen any (nothing until the circle is known).
+ */
 export function PlanFriends({ names, href }: { names: string[]; href: string }) {
   const { messages } = useMessages();
   const s = messages.story;
+  const circle = useFriends();
+  const empty = !circle.data ? " " : circle.data.friends.length ? s.planNoFriendsChosen : s.planNoFriends;
   return (
     <Link className={styles.friends} href={href}>
       <span className={styles.tag}>{format(s.planFriends, { count: names.length, max: MAX_FILM_FRIENDS })}</span>
@@ -64,7 +70,7 @@ export function PlanFriends({ names, href }: { names: string[]; href: string }) 
         )}
       </span>
       <span className={styles.friendNames}>
-        {names.length ? format(messages.together.withNames, { names: names.join(", ") }) : s.planNoFriends}
+        {names.length ? format(messages.together.withNames, { names: names.join(", ") }) : empty}
       </span>
     </Link>
   );

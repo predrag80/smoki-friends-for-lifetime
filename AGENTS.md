@@ -389,8 +389,9 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     and age move together, `momentYear` in `@sffl/shared`, the same year as in the prompt; Danas has none), the arrows
     around the object change the scene ("Zameni kadar"). Ours, not in the design: period, scene title and text under
     each card. "Zameni fotografiju" uploads another photo on the spot (the design's X is a replace icon, a photo cannot
-    be removed). "Uključi prijatelja" leads to `/story/together` and back. The design has no ball without a background,
-    so "Uz Navijanje" shows its red tile until the designer sends one.
+    be removed). "Uključi prijatelja" leads to `/story/together` and back; without friends on the film it says
+    whether the user has no friends ("Trenutno nemaš dodate prijatelje.", the design's text) or has chosen none. The
+    design has no ball without a background, so "Uz Navijanje" shows its red tile until the designer sends one.
   - Done: photo step (01.02, 01.03; `components/photo-picker.tsx`, shared with the registration), header with the logo in
     the middle (`brand-logo.tsx`; the design has the news badge on the account icon, the bell stays because Novosti and
     Nalog are two screens), form fields and checkboxes, sign-in and registration without the card, `LegalFooter` (names

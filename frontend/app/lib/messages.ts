@@ -563,6 +563,7 @@ const sr = {
     nextScene: "Sledeći kadar za {period}",
     planFriends: "Uključi prijatelja {count} / {max}",
     planNoFriends: "Trenutno nemaš dodate prijatelje.",
+    planNoFriendsChosen: "Na ovom filmu još nema prijatelja. Izaberi ih ovde.",
     planClaim: "To je to. Meni savršeno!",
     swap: "Zameni kadar",
     ageToday: "{age} godina",
