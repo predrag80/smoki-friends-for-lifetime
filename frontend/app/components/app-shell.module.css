@@ -115,7 +115,8 @@
   z-index: 20;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
+  padding: 8px max(6px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
   background: var(--nav);
   border-top: 1px solid var(--line);
 }
@@ -152,6 +153,23 @@
 @media (max-width: 359px) {
   .tab {
     font-size: 0.75rem;
+  }
+}
+
+/* A phone on its side has little height: the header scrolls away and the tab bar is one row (8 + 40 + 10 + 1 px). */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 959px) {
+  .shell {
+    --tabbar-height: 59px;
+  }
+
+  .header {
+    position: static;
+  }
+
+  .tab {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 40px;
   }
 }
 

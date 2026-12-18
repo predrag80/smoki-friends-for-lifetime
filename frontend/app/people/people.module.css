@@ -448,20 +448,23 @@
   min-width: 0;
   padding: 0.75rem 0.875rem;
   font: inherit;
-  font-size: 0.875rem;
+  /* 16 px: a smaller field makes Safari on the iPhone zoom in when it gets the focus. */
+  font-size: 1rem;
   color: var(--ink);
   background: #fff;
   border: 1px solid #d8bda8;
   border-radius: 14px;
 }
 
+/* Three in a row where they fit; on the narrowest phones or with large text fewer per row. */
 .linkApps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
   gap: 0.5rem;
 }
 
 .linkApps a {
+  padding-inline: 0.375rem;
   text-align: center;
   text-decoration: none;
 }
@@ -471,6 +474,8 @@
 .personName {
   flex: 1;
   min-width: 0;
+  /* A masked email ("a*****************@hotmail.com") has no place to break. */
+  overflow-wrap: anywhere;
 }
 
 .removeBox {

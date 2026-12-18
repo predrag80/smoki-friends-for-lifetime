@@ -429,6 +429,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   made the app polls the small `GET /story/status` (pending jobs and a version, one query; every 3 s, every 10 s after
   the first minute) and loads `GET /story` again only when the version changes. Pages opened with a token are noindex;
   signing out forgets an invite kept in the browser.
+- Responsive rules (check of 2026-12-18: every screen at 320–1920 px, phones on their side, text at 125 %; Chrome
+  only, Safari and real phones not tested): `--page-gutter` and the tab bar keep out of the iPhone notch
+  (`env(safe-area-inset-*)`, the page uses `viewport-fit=cover`); a phone on its side (height up to 500 px) gets a
+  header that scrolls away and a one-row tab bar; text fields are at least 16 px (smaller ones make Safari zoom in);
+  names and masked emails wrap (`overflow-wrap: anywhere` with `min-width: 0` on flex items), never widen the page.
 
 ## Local Development
 - Domains: `app.smoki.local` (Next.js :3100) and `api.smoki.local` (Fastify :4100) through the local nginx

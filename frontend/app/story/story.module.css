@@ -174,12 +174,15 @@
 
 .friendChoice {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   cursor: pointer;
 }
 
 .friendChoice input {
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
   accent-color: var(--red);
@@ -188,6 +191,7 @@
 /* People on a film with friends (the author may remove them). */
 .filmPeople {
   list-style: none;
+  max-width: 30rem;
   margin: 0;
   padding: 0;
   display: grid;
@@ -199,4 +203,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* The name takes the room the button leaves and wraps a long name; the button keeps its own width. */
+.filmPeople li span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filmPeople li button {
+  flex: 0 0 auto;
+  width: auto;
 }

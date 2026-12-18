@@ -144,6 +144,7 @@
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 900;
+  overflow-wrap: anywhere;
 }
 
 .choice > b {
@@ -204,6 +205,8 @@
 
 .newsItem strong {
   display: block;
+  /* Names and masked emails ("a*****************@hotmail.com") have no place to break. */
+  overflow-wrap: anywhere;
 }
 
 /* Already seen: no red edge. */

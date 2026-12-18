@@ -92,7 +92,8 @@
   min-width: 0;
   padding: 0.625rem 0.75rem;
   font: inherit;
-  font-size: 0.875rem;
+  /* 16 px: a smaller field makes Safari on the iPhone zoom in when it gets the focus. */
+  font-size: 1rem;
   color: var(--ink);
   background: var(--white);
   border: 1px solid var(--line);
