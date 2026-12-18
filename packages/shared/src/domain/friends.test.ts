@@ -9,9 +9,11 @@ test("a friendship is stored once per pair, whoever invited whom", () => {
 });
 
 test("friends and open invites both take a place in the circle", () => {
+  assert.equal(MAX_FRIENDS, 50);
   assert.equal(friendPlacesLeft(0, 0), MAX_FRIENDS);
-  assert.equal(friendPlacesLeft(15, 5), 0);
-  assert.equal(friendPlacesLeft(19, 5), 0);
+  assert.equal(friendPlacesLeft(10, 5), MAX_FRIENDS - 15);
+  assert.equal(friendPlacesLeft(MAX_FRIENDS - 5, 5), 0);
+  assert.equal(friendPlacesLeft(MAX_FRIENDS - 1, 5), 0);
 });
 
 test("a film with friends: Juče up to five years before the youngest, Jednog dana from ten years after the oldest", () => {

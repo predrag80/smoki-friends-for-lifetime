@@ -258,7 +258,7 @@ const sr = {
       INVITE_AGE_RULE: "ne može da prihvati: punoletni i maloletni mogu biti prijatelji samo uz potvrđenog roditelja"
     } as Record<string, string>,
     cancelInvite: "Povuci",
-    placesLeft: "Još {count} mesta u krugu.",
+    placesLeft: "Još {count} mesta u krugu prijatelja.",
     circleCount: "Tvoji prijatelji {count} / {max}",
     incomingCall: "{from} te zove",
     incomingText: "Prihvati poziv i postajete prijatelji. Posle toga možete da pravite zajedničke filmove.",
@@ -277,7 +277,7 @@ const sr = {
     title: "Moji ljudi.",
     intro: "Pozovi ljude koji su uvek deo tvoje priče.",
     crewTitle: "Tvoja ekipa",
-    crewText: "Ti i jedan prijatelj ste dovoljni. Možeš da pozoveš do {count} prijatelja.",
+    crewText: "Ti i jedan prijatelj ste dovoljni. U jednoj sceni može biti najviše {count} prijatelja.",
     you: "Ti",
     invited: "Pozvan/a: {name}, čeka odgovor"
   },
@@ -853,7 +853,7 @@ const sr = {
     NOT_PARTICIPANT: "Nisi na ovom filmu.",
     ALREADY_FRIENDS: "Već ste prijatelji.",
     NOT_FRIENDS: "Niste povezani.",
-    FRIENDS_LIMIT_REACHED: "Krug prijatelja je pun: najviše 20 prijatelja i otvorenih poziva.",
+    FRIENDS_LIMIT_REACHED: "Krug prijatelja je pun: najviše 50 prijatelja i otvorenih poziva.",
     FRIEND_NOT_FOUND: "Prijatelj nije pronađen.",
     FRIEND_INVITE_NOT_POSSIBLE: "Ovu osobu ne možeš da pozoveš u svoj krug prijatelja.",
     FRIEND_NOT_POSSIBLE: "Ovaj poziv ne možeš da prihvatiš. Osoba koja te je pozvala vidi zašto.",

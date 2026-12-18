@@ -239,10 +239,11 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   (`Friendship`, one row per pair; `FriendInvite` by email, username or a one-time link, with the protections of the
   shared invites: email bound to the verified address, self check first, one answer for the person accepting
   `FRIEND_NOT_POSSIBLE`, a declined link stays open, limits and the age rule checked again under a lock). Accepting
-  needs a verified email; at most `MAX_FRIENDS` (20) friends and open invites. Either friend may then start a film with
-  friends: a `Story` with `group` and `StoryParticipant` rows (`POST /stories` with `friends`, up to `MAX_FILM_FRIENDS`
-  = 4, 5 people in all). Who started it is its author (only the author chooses people, moment, ages, makes frames
-  again, removes friends or deletes it); the others view, download, share as a file or 9:16, and may leave. Every
+  needs a verified email; at most `MAX_FRIENDS` (50 for now, raised from 20 on 2026-12-18) friends and open invites.
+  Either friend may then start a film with friends: a `Story` with `group` and `StoryParticipant` rows (`POST /stories`
+  with `friends`, up to `MAX_FILM_FRIENDS` = 4, 5 people in all; the app says "at most 4 friends in one scene", so it is
+  not read as the size of the circle). Who started it is its author (only the author chooses people, moment, ages, makes
+  frames again, removes friends or deletes it); the others view, download, share as a file or 9:16, and may leave. Every
   frame shows everyone (`processGroupPhotoJob`: PHOTO jobs of group stories, the shared-photo generation and checks);
   Juče and Jednog dana everyone the same age (`groupAgeRange`), Danas everyone their own (`GET /stories/group-options`
   gives the ranges and the Danas scenes that fit everyone). Rules (`modules/story/group.ts`, checked on create, on
@@ -251,13 +252,13 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   for every pair. `GROUP_STORIES_PER_DAY` (2) films with friends per author, apart from `STORIES_PER_DAY`. Someone who
   leaves, is removed, ends the friendship, loses a parent link or deletes the account disappears at once
   (`removeFromGroupStory`: photos and the videos showing them go, the frames are made again; without friends left the
-  film is deleted). Films with friends are never public (`canSharePublicly`), their frames may go into everyone's
-  master film, and everyone on one gets the "film ready" email (the friends a version naming the author). Novosti tell
-  the friends on a film when it starts (`GROUP_FILM_STARTED`) and when its film is ready (`GROUP_FILM_READY`), and
-  show friend invites (`FRIEND_INVITE`) and accepted invites (`FRIEND_CONNECTED`); a film with friends is listed on
-  every person's Moja priča, Moji filmovi and Galerija. Open for the client (questions document): link
-  forwarding, invite lifetime, blocking, the parent email when a child adds a friend, adding people after a film is
-  made, 16:9 group frames.
+  film is deleted). Films with friends are never public (`canSharePublicly`), their frames may go into everyone's master
+  film, and everyone on one gets the "film ready" email (the friends a version naming the author). Novosti tell the
+  friends on a film when it starts (`GROUP_FILM_STARTED`) and when its film is ready (`GROUP_FILM_READY`), and show
+  friend invites (`FRIEND_INVITE`) and accepted invites (`FRIEND_CONNECTED`); a film with friends is listed on every
+  person's Moja priča, Moji filmovi and Galerija. Open for the client (questions document): link forwarding, invite
+  lifetime, blocking, the parent email when a child adds a friend, adding people after a film is made, 16:9 group
+  frames.
 - "Zajednički trenutak" (shared moment, `modules/shared`): unlocks when one story has a photo for all three periods
   and the user has a username (chosen at registration or on the account page). One per user: a period (Juče / Danas /
   Jednog dana), a scene of that period and, since V2 step 2c (2026-12-01), one age for everyone (visual direction):
@@ -412,7 +413,7 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
     instead, because the years would give away the friend's age.
   - Done: friends as in 01.08/01.09 (`people/friend-cards.tsx`, on home, on `/people` and on the story): the red card
     "<name> te zove" with DA / NE (an invite is a friendship, so the text is ours), otherwise "Neko ti nedostaje?", and
-    "Tvoji prijatelji 2 / 20" with the first four places. Friends are shown by their initial (their photos are private),
+    "Tvoji prijatelji 2 / 50" with the first four places. Friends are shown by their initial (their photos are private),
     open invites are pale. A link invite is listed as soon as the link is made, so it says "još nije prihvaćen" (never
     sent or waiting: we do not know whether it was sent) and has no place on the card.
   - Done: films start behind their picture with "Pusti film" (`FilmPlayer`), "Preuzmi" and "Podeli" are one row
@@ -429,11 +430,12 @@ user can combine 1–9 favourite frames into a master film in the Galerija.
   made the app polls the small `GET /story/status` (pending jobs and a version, one query; every 3 s, every 10 s after
   the first minute) and loads `GET /story` again only when the version changes. Pages opened with a token are noindex;
   signing out forgets an invite kept in the browser.
-- Responsive rules (check of 2026-12-18: every screen at 320–1920 px, phones on their side, text at 125 %; Chrome
-  only, Safari and real phones not tested): `--page-gutter` and the tab bar keep out of the iPhone notch
-  (`env(safe-area-inset-*)`, the page uses `viewport-fit=cover`); a phone on its side (height up to 500 px) gets a
-  header that scrolls away and a one-row tab bar; text fields are at least 16 px (smaller ones make Safari zoom in);
-  names and masked emails wrap (`overflow-wrap: anywhere` with `min-width: 0` on flex items), never widen the page.
+- Responsive rules (check of 2026-12-18: every screen at 320–1920 px, phones on their side, text at 125 %; Chrome and
+  WebKit, Safari's engine, as an iPhone; real phones are tested by QA, section 19 of the QA plan): `--page-gutter` and
+  the tab bar keep out of the iPhone notch (`env(safe-area-inset-*)`, the page uses `viewport-fit=cover`); a phone on
+  its side (height up to 500 px) gets a header that scrolls away and a one-row tab bar; text fields are at least 16 px
+  (smaller ones make Safari zoom in); names and masked emails wrap (`overflow-wrap: anywhere` with `min-width: 0` on
+  flex items), never widen the page.
 
 ## Local Development
 - Domains: `app.smoki.local` (Next.js :3100) and `api.smoki.local` (Fastify :4100) through the local nginx

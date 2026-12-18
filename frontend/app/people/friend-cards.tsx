@@ -101,7 +101,7 @@ export function IncomingInvites({ invites, fallback = null, max = invites.length
 }
 
 /**
- * "Tvoji prijatelji 2 / 20" with the first places of the circle: friends by their initial (their photos are private),
+ * "Tvoji prijatelji 2 / 50" with the first places of the circle: friends by their initial (their photos are private),
  * then people who have not answered yet, then empty places. With `href` the card leads there.
  */
 export function FriendSlots({ friends, invites, href }: Pick<FriendsResponse, "friends" | "invites"> & { href?: string }) {

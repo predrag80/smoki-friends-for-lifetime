@@ -7,8 +7,8 @@ import { fitsSharedPhoto } from "./shared-moment.js";
  * lasting, mutual friendship; the invite is about connecting accounts, never about one film.
  */
 
-/** Friends plus open invites per account (open client question 2; our proposal). */
-export const MAX_FRIENDS = 20;
+/** Friends plus open invites per account: 50 for now (raised from 20 on 2026-12-18; open client question 2). */
+export const MAX_FRIENDS = 50;
 
 /** One row per pair: the smaller user id first. */
 export function friendPair(a: string, b: string): { userAId: string; userBId: string } {
